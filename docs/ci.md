@@ -22,7 +22,7 @@ submodule update --init --recursive`.
 
 | Lane            | Workflow          | When                                 | Runs                                                  | Time limit                       |
 | --------------- | ----------------- | ------------------------------------ | ----------------------------------------------------- | -------------------------------- |
-| Feedback        | `ci.yml`          | each pull request and push to `main` | selected policy, Rust, and Android jobs               | 3–35 minutes per job             |
+| Feedback        | `ci.yml`          | each pull request and push to `main` | selected policy, Rust, and Android jobs               | 3–60 minutes per job             |
 | Full acceptance | `acceptance.yml`  | nightly at 03:17 UTC, and by hand    | every phase of `scripts/ci/phases.json`, in five jobs | per-job timeouts in the workflow |
 | Live Gboard     | `gboard-live.yml` | nightly at 04:47 UTC, and by hand    | the real keyboard on the emulator                     | 90 minutes                       |
 
