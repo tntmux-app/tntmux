@@ -18,7 +18,7 @@ repository = "https://github.com/tntmux-app/tntmux"
 # Exact pins per docs/practices/dependencies.md; versions pass the 3-day cooling-off.
 # docs/toolchain-pins.md records each pin's publication and vetting.
 [workspace.dependencies]
-tokio = { version = "=1.54.2", default-features = false, features = [
+tokio = { version = "=1.55.0", default-features = false, features = [
     "rt", "rt-multi-thread", "io-util", "time", "macros", "sync",
 ] }
 async-trait = "=0.1.92"
