@@ -29,7 +29,7 @@ DEPENDENCY_BOTS = {
 # agents' GitHub accounts wrote it. Optional GitHub logins for dedicated agent machine-user accounts live in
 # AGENT_ACCOUNTS.
 AGENT_COAUTHORS = {"noreply@anthropic.com"}
-AGENT_ACCOUNTS = set()
+AGENT_ACCOUNTS = {"tntmux-agent"}
 # An optional area prefix, such as `ci: ` or `docs/ci: `.
 AREA = re.compile(r"[a-z0-9][a-z0-9/._-]*: ")
 # Orders whose ending looks like a past tense, a gerund, or the third person. A prefix such as re- or un- keeps them
