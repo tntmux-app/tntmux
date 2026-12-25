@@ -30,7 +30,7 @@ log = "=0.4.35"
 russh = { version = "=0.66.2" }
 # uniffi 0.32.2 published 2026-09-23 (cooling-off OK as of 2026-10-10);
 # MPL-2.0 under the scoped FFI/bindings exception (docs/practices/dependencies.md, deny.toml).
-uniffi = { version = "=0.32.2" }
+uniffi = { version = "=0.33.0" }
 # Host-key verification uses the same ssh-key version as russh. The ed25519
 # and getrandom features support generating the app's device key.
 ssh-key = { version = "=0.7.0", features = ["ed25519", "getrandom"] }
