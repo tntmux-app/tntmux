@@ -8,9 +8,9 @@ Sets: jdk, shellcheck, zizmor, vale (with its grammars), reviewdog, ast-grep,
 lychee, ruff, shfmt, dprint (with its Markdown plugin), tmux, gitleaks
 (on-demand secret scanner), rust (rustup, rust-toolchain.toml's toolchain and
 the Android targets), crates (cargo-ndk and cargo-deny, also available
-individually), cargo-about, platform (the Android compile platform), sdk (the
-Android SDK packages a build needs), emulator (the emulator and the API 36 and
-37 images), or all.
+individually), cargo-about, platform (the Android compile platform),
+build-tools (the Android build tools), sdk (the Android SDK packages a build
+needs), emulator (the emulator and the API 36 and 37 images), or all.
 
 The installer checks every archive against its pinned SHA-256 before use,
 deletes any mismatched download and refuses, and refuses archives whose entries
@@ -58,6 +58,7 @@ ALL_SETS = (
 )
 VALID_SETS = set(ALL_SETS) | {
     "all",
+    "build-tools",
     "cargo-deny",
     "cargo-ndk",
     "cargo-about",
@@ -592,8 +593,10 @@ def main(argv=None):
         sdk_names = []
         if "sdk" in wanted:
             sdk_names.extend(pins["sdk"])
-        elif "platform" in wanted:
-            sdk_names.append("platform")
+        else:
+            for name in ("build-tools", "platform"):
+                if name in wanted:
+                    sdk_names.append(name)
         if "emulator" in wanted:
             sdk_names.extend(pins["emulator"])
         for name in sdk_names:
