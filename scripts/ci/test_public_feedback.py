@@ -10,11 +10,14 @@ from unittest.mock import patch
 
 import feedback
 import public_feedback
+import test_measure
 
 
 class PublicFeedbackTest(unittest.TestCase):
-    def plan(self, *paths):
-        return feedback.plan_for(paths, "HEAD", using_pins=True)
+    def plan(self, *paths, pull_request=True):
+        return feedback.plan_for(
+            paths, "HEAD", pull_request=pull_request, using_pins=True
+        )
 
     def test_documentation_needs_no_sdk_rust_jdk_or_shellcheck(self):
         outputs = public_feedback.plan_outputs(self.plan("docs/user-guide.md"))
@@ -76,6 +79,44 @@ class PublicFeedbackTest(unittest.TestCase):
     def test_wrapper_guard_selects_the_jdk_for_its_real_wrapper_fixture(self):
         plan = self.plan("scripts/android/GradleWrapper.java")
         self.assertTrue(public_feedback.plan_outputs(plan)["policy_jdk"])
+
+    def test_signing_fixture_selects_the_signing_sdk_tools_and_jdk(self):
+        pr_outputs = public_feedback.plan_outputs(
+            self.plan("scripts/android/sign-release.py")
+        )
+        self.assertTrue(pr_outputs["policy_signing"])
+        self.assertTrue(pr_outputs["policy_jdk"])
+        self.assertFalse(pr_outputs["policy_formatter"])
+        self.assertFalse(pr_outputs["android_compile"])
+        main_outputs = public_feedback.plan_outputs(
+            self.plan("docs/user-guide.md", pull_request=False)
+        )
+        self.assertTrue(main_outputs["policy_signing"])
+        self.assertTrue(main_outputs["policy_jdk"])
+        jobs = test_measure.workflow_jobs(
+            (feedback.ROOT / ".github/workflows/ci.yml").read_text()
+        )
+        self.assertIn(
+            "policy_signing: ${{ steps.select.outputs.policy_signing }}",
+            jobs["select"],
+        )
+        policy = jobs["policy"]
+        platform = "scripts/toolchain/install.py --github-env platform"
+        build_tools = "scripts/toolchain/install.py --github-env build-tools"
+        self.assertIn(
+            "if: needs.select.outputs.policy_formatter == 'true'"
+            " || needs.select.outputs.policy_signing == 'true'\n        run: "
+            + platform,
+            policy,
+        )
+        self.assertIn(
+            "if: needs.select.outputs.policy_signing == 'true'\n        run: "
+            + build_tools,
+            policy,
+        )
+        run_step = policy.index("public_feedback.py run --lane policy")
+        self.assertLess(policy.index(platform), run_step)
+        self.assertLess(policy.index(build_tools), run_step)
 
     def test_wire_changes_and_unknown_paths_use_harness_and_known_pins(self):
         wire = public_feedback.plan_outputs(

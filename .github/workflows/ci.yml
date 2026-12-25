@@ -28,6 +28,7 @@ jobs:
       policy_jdk: ${{ steps.select.outputs.policy_jdk }}
       policy_rust: ${{ steps.select.outputs.policy_rust }}
       policy_formatter: ${{ steps.select.outputs.policy_formatter }}
+      policy_signing: ${{ steps.select.outputs.policy_signing }}
       rust_jdk: ${{ steps.select.outputs.rust_jdk }}
       rust_compiler: ${{ steps.select.outputs.rust_compiler }}
       rust_deny: ${{ steps.select.outputs.rust_deny }}
@@ -72,9 +73,12 @@ jobs:
       - name: Install the pinned JDK
         if: needs.select.outputs.policy_jdk == 'true'
         run: scripts/toolchain/install.py --github-env jdk
-      - name: Install the pinned Android platform for Kotlin imports
-        if: needs.select.outputs.policy_formatter == 'true'
+      - name: Install the pinned Android platform for Kotlin imports and signing
+        if: needs.select.outputs.policy_formatter == 'true' || needs.select.outputs.policy_signing == 'true'
         run: scripts/toolchain/install.py --github-env platform
+      - name: Install the pinned Android build-tools for release signing
+        if: needs.select.outputs.policy_signing == 'true'
+        run: scripts/toolchain/install.py --github-env build-tools
       - name: Install pinned Rust for the Cargo artifact fixture
         if: needs.select.outputs.policy_rust == 'true'
         run: scripts/toolchain/install.py --github-env rust

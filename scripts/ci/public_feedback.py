@@ -87,6 +87,7 @@ def plan_outputs(plan):
         **{lane: bool(phases) for lane, phases in lanes.items()},
         "policy_shellcheck": "shellcheck" in policy,
         "policy_formatter": "kotlin-format" in policy,
+        "policy_signing": bool(fixtures.SIGNING.intersection(policy_fixtures)),
         "policy_jdk": "kotlin-format" in policy
         or bool(
             (fixtures.SIGNING | fixtures.WRAPPER).intersection(policy_fixtures)
