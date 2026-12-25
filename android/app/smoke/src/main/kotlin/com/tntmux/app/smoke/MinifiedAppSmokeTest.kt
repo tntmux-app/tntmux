@@ -47,28 +47,28 @@ class MinifiedAppSmokeTest {
         shell("pm grant $APP android.permission.POST_NOTIFICATIONS")
         launch()
         act(labeled("Virtual desktop"), "Open workspace menu")
-        click(labeled("Connections"))
-        click(labeled("Add host"))
-        click(labeled("Password (device key tried first)"))
+        click("Connections")
+        click("Add host")
+        click("Password (device key tried first)")
         type(field("Name"), "Harness")
         type(field("Host or MagicDNS name"), checkNotNull(address))
         type(field("SSH port"), port)
         type(field("SSH user"), user)
         type(field("SSH password"), password)
-        click(labeled("Save"))
+        click("Save")
         // The first contact shows the key the harness presents.
-        click(labeled("Open sessions for Harness"))
+        click("Open sessions for Harness")
         labeled("Fingerprint: $fingerprint")
-        click(labeled("Pin & connect"))
+        click("Pin & connect")
         // The first connection, which the pin lets through, lists the host's sessions and offers
         // creating the first session inline.
         waitUntil("the host's sessions", 60_000) {
             val labels = appNodes().map { it.label }.toSet()
             "Session list" in labels && "Loading sessions" !in labels
         }
-        click(labeled("+ New session…"))
+        click("+ New session…")
         type(field("Session name"), "smoke")
-        click(labeled("Create session"))
+        click("Create session")
 
         tap(labeled("Live terminal", 60_000))
         // The shell computes the name, so the tile shows it only once the command has run.
@@ -162,11 +162,15 @@ class MinifiedAppSmokeTest {
         settle()
     }
 
-    /** Clicks the node, or the control that holds it. */
-    private fun click(node: AccessibilityNodeInfo) {
-        val control = node.ancestors().first { it.isClickable }
-        check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            "${node.label} took no click"
+    /** Waits for an enabled control holding [label] and clicks it. */
+    private fun click(label: String) {
+        waitUntil("enabled $label to take a click") {
+            appNodes()
+                .filter { it.label == label }
+                .mapNotNull { node ->
+                    node.ancestors().firstOrNull { it.isClickable }?.takeIf { it.isEnabled }
+                }
+                .any { control -> control.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
         }
         settle()
     }
