@@ -191,15 +191,20 @@ UNPACKED = tuple(
 )
 
 # `install.py`'s sdk and emulator sets.
-SDK = (
+SDK_MINIMAL = (
     "cmdline-tools",
     "platform-tools",
     "build-tools",
     "platform",
+)
+SDK_NATIVE = (
     "ndk",
     "cmake",
 )
-EMULATOR = ("emulator", "system-image", "system-image-37")
+SDK = SDK_MINIMAL + SDK_NATIVE
+EMULATOR_36 = ("emulator", "system-image")
+EMULATOR_37 = ("emulator", "system-image-37")
+EMULATOR = tuple(dict.fromkeys((*EMULATOR_36, *EMULATOR_37)))
 
 CRATES = {
     "cargo-ndk": "4.1.2",

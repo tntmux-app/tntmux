@@ -9,14 +9,18 @@ lychee, ruff, shfmt, dprint (with its Markdown plugin), tmux, gitleaks
 (on-demand secret scanner), rust (rustup, rust-toolchain.toml's toolchain and
 the Android targets), crates (cargo-ndk and cargo-deny, also available
 individually), cargo-about, platform (the Android compile platform),
-build-tools (the Android build tools), sdk (the Android SDK packages a build
-needs), emulator (the emulator and the API 36 and 37 images), or all.
+build-tools (the Android build tools), sdk-minimal (cmdline-tools,
+platform-tools, build-tools, and platform), sdk-native (ndk and cmake), sdk
+(sdk-minimal plus sdk-native), emulator-36 (the emulator and API 36 image),
+emulator-37 (the emulator and API 37 image), emulator (emulator-36 plus
+emulator-37), or all.
 
 The installer checks every archive against its pinned SHA-256 before use,
 deletes any mismatched download and refuses, and refuses archives whose entries
-escape their pinned top-level directory. Installs go under TNTMUX_TOOLCHAIN_ROOT
-(default: the build cache's toolchain/), and a pin change reinstalls that
-package. Nothing it runs downloads anything else: sdkmanager is never run.
+escape their pinned top-level directory. Independent downloads and unpacks run
+concurrently; installs go under TNTMUX_TOOLCHAIN_ROOT (default: the build
+cache's toolchain/), and a pin change reinstalls that package. Nothing it runs
+downloads anything else: sdkmanager is never run.
 
 --env prints the environment for the installed sets:
   env=$(scripts/toolchain/install.py --env all) && eval "$env"
@@ -24,6 +28,8 @@ package. Nothing it runs downloads anything else: sdkmanager is never run.
 and xz.
 """
 
+import concurrent.futures
+import contextlib
 import fcntl
 import hashlib
 import importlib.util
@@ -35,10 +41,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 PROG = Path(sys.argv[0]).name
 SRC_ROOT = Path(__file__).resolve().parents[2]
+MAX_WORKERS = 4
 ALL_SETS = (
     "jdk",
     "shellcheck",
@@ -62,9 +70,37 @@ VALID_SETS = set(ALL_SETS) | {
     "cargo-deny",
     "cargo-ndk",
     "cargo-about",
+    "emulator-36",
+    "emulator-37",
     "gitleaks",
     "platform",
+    "sdk-minimal",
+    "sdk-native",
 }
+LINUX_ARCHIVE_TOOLS = (
+    "reviewdog",
+    "ast-grep",
+    "lychee",
+    "ruff",
+    "tmux",
+    "gitleaks",
+)
+LINUX_ONLY_SETS = (
+    "zizmor",
+    "vale",
+    *LINUX_ARCHIVE_TOOLS,
+    "shfmt",
+    "dprint",
+)
+
+
+class InstallError(Exception):
+    """Deterministic failure raised by a toolchain installation step."""
+
+    def __init__(self, message, code=1):
+        super().__init__(message)
+        self.message = message
+        self.code = code
 
 
 def die(message, code=1):
@@ -75,6 +111,10 @@ def die(message, code=1):
 def usage():
     print(__doc__.strip(), file=sys.stderr)
     raise SystemExit(2)
+
+
+def _default_log(message):
+    print(message, file=sys.stderr)
 
 
 def sha256_file(path):
@@ -113,10 +153,46 @@ def load_pins():
         "archives": archives,
         "crates": dict(pins_mod.CRATES),
         "sdk": list(pins_mod.SDK),
+        "sdk_minimal": list(pins_mod.SDK_MINIMAL),
+        "sdk_native": list(pins_mod.SDK_NATIVE),
         "emulator": list(pins_mod.EMULATOR),
+        "emulator_36": list(pins_mod.EMULATOR_36),
+        "emulator_37": list(pins_mod.EMULATOR_37),
         "vale_grammars": list(pins_mod.VALE_GRAMMARS),
         "rust_targets": list(pins_mod.RUST_TARGETS),
     }
+
+
+def expand_sdk_packages(wanted, pins):
+    """Expands requested Android SDK and emulator sets without duplicates."""
+    packages = []
+
+    def add(names):
+        for pkg in names:
+            if pkg not in packages:
+                packages.append(pkg)
+
+    if "sdk" in wanted:
+        add(pins["sdk"])
+    else:
+        if "sdk-minimal" in wanted:
+            add(pins["sdk_minimal"])
+        else:
+            for name in ("build-tools", "platform"):
+                if name in wanted:
+                    add((name,))
+        if "sdk-native" in wanted:
+            add(pins["sdk_native"])
+
+    if "emulator" in wanted:
+        add(pins["emulator"])
+    else:
+        if "emulator-36" in wanted:
+            add(pins["emulator_36"])
+        if "emulator-37" in wanted:
+            add(pins["emulator_37"])
+
+    return packages
 
 
 def host_platform():
@@ -137,7 +213,7 @@ def archive_entries(archive):
     elif name.endswith((".tar.gz", ".tar.xz")):
         cmd = ["tar", "-tf", name]
     else:
-        die(f"unknown archive type: {name}")
+        raise InstallError(f"unknown archive type: {name}")
     proc = subprocess.run(
         cmd,
         stdout=subprocess.PIPE,
@@ -147,7 +223,7 @@ def archive_entries(archive):
         errors="replace",
     )
     if proc.returncode != 0:
-        die(f"could not list {name}: {proc.stderr.strip()}")
+        raise InstallError(f"could not list {name}: {proc.stderr.strip()}")
     return proc.stdout.splitlines()
 
 
@@ -169,19 +245,20 @@ def bad_archive_entries(entries, top):
     return bad
 
 
-def fetch_archive(name, pins, downloads):
+def fetch_archive(name, pins, downloads, log=None):
+    emit = _default_log if log is None else log
     pin = pins["archives"].get(name, {})
     url = pin.get("url", "")
     sha = pin.get("sha256", "")
     filename = pin.get("file", "")
     if not (url and sha and filename):
-        die(f"no pin recorded for {name} (refusing)")
+        raise InstallError(f"no pin recorded for {name} (refusing)")
     dst = downloads / filename
     if dst.is_file() and sha256_file(dst) == sha:
         return dst
     dst.unlink(missing_ok=True)
-    print(f"{PROG}: fetching {url}", file=sys.stderr)
-    tmp = dst.parent / f"{filename}.tmp.{os.getpid()}"
+    emit(f"{PROG}: fetching {url}")
+    tmp = dst.parent / f"{filename}.tmp.{os.getpid()}.{threading.get_ident()}"
     try:
         proc = subprocess.run(
             [
@@ -197,18 +274,27 @@ def fetch_archive(name, pins, downloads):
                 "-o",
                 str(tmp),
                 url,
-            ]
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if proc.returncode != 0:
             tmp.unlink(missing_ok=True)
-            die(f"could not fetch {url}")
+            if proc.stderr.strip():
+                emit(proc.stderr.rstrip())
+            raise InstallError(f"could not fetch {url}")
         if sha256_file(tmp) != sha:
             tmp.unlink(missing_ok=True)
-            die(f"SHA-256 mismatch for {name} (download removed; refusing)")
+            raise InstallError(
+                f"SHA-256 mismatch for {name} (download removed; refusing)"
+            )
         os.replace(tmp, dst)
     except OSError as exc:
         tmp.unlink(missing_ok=True)
-        die(f"could not keep {dst}: {exc}")
+        raise InstallError(f"could not keep {dst}: {exc}") from exc
     return dst
 
 
@@ -223,96 +309,259 @@ def valid_rel_install_path(rel_path, require_subdir=False):
     return True
 
 
-def install_archive(name, pins, root, downloads):
+def install_archive(name, pins, root, downloads, install_lock=None, log=None):
+    emit = _default_log if log is None else log
+    lock = contextlib.nullcontext() if install_lock is None else install_lock
     pin = pins["archives"].get(name, {})
     sha = pin.get("sha256", "")
     top = pin.get("top", "")
     rel_path = pin.get("path", "")
     if not valid_rel_install_path(rel_path):
-        die(
+        raise InstallError(
             f"{name}: no install path pinned, or one outside the root (refusing)"
         )
     if not top:
-        die(f"{name}: no top-level directory pinned (refusing)")
+        raise InstallError(f"{name}: no top-level directory pinned (refusing)")
     if not sha:
-        die(f"no pin recorded for {name} (refusing)")
+        raise InstallError(f"no pin recorded for {name} (refusing)")
     dest = root / rel_path
     stamp = root / ".stamps" / name
-    if dest.is_dir() and stamp.is_file():
-        if stamp.read_text(encoding="utf-8", errors="replace").strip() == sha:
-            return
-    archive = fetch_archive(name, pins, downloads)
+    with lock:
+        if dest.is_dir() and stamp.is_file():
+            if (
+                stamp.read_text(encoding="utf-8", errors="replace").strip()
+                == sha
+            ):
+                return
+    archive = fetch_archive(name, pins, downloads, log=emit)
     bad = bad_archive_entries(archive_entries(archive), top)
     if bad:
-        die(
+        raise InstallError(
             f"{name}: archive entries outside '{top}': {' '.join(bad)} (refusing)"
         )
     unpack = Path(tempfile.mkdtemp(prefix=".unpack.", dir=str(root)))
     try:
-        print(f"{PROG}: installing {name} at {dest}", file=sys.stderr)
+        emit(f"{PROG}: installing {name} at {dest}")
         extract_dir = unpack / "x"
         if str(archive).endswith((".zip", ".whl")):
-            subprocess.run(
-                ["unzip", "-q", str(archive), "-d", str(extract_dir)],
-                check=True,
-            )
+            cmd = ["unzip", "-q", str(archive), "-d", str(extract_dir)]
         else:
             extract_dir.mkdir()
-            subprocess.run(
-                ["tar", "-xf", str(archive), "-C", str(extract_dir)],
-                check=True,
-            )
-        stamp.unlink(missing_ok=True)
-        if dest.is_dir() and not dest.is_symlink():
-            shutil.rmtree(dest)
-        else:
-            dest.unlink(missing_ok=True)
-        dest.parent.mkdir(parents=True, exist_ok=True)
+            cmd = ["tar", "-xf", str(archive), "-C", str(extract_dir)]
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            if proc.stdout.strip():
+                emit(proc.stdout.rstrip())
+            raise InstallError(f"{name}: could not unpack {archive}")
         src_dir = extract_dir if top == "." else extract_dir / top
-        shutil.move(str(src_dir), str(dest))
         # Write each SDK package's package.xml from scripts/toolchain/sdk/.
         pkg_xml = SRC_ROOT / f"scripts/toolchain/sdk/{name}.xml"
         if pkg_xml.is_file():
-            shutil.copy2(pkg_xml, dest / "package.xml")
-        stamp.write_text(f"{sha}\n", encoding="utf-8")
+            shutil.copy2(pkg_xml, src_dir / "package.xml")
+        with lock:
+            stamp.unlink(missing_ok=True)
+            if dest.is_dir() and not dest.is_symlink():
+                shutil.rmtree(dest)
+            else:
+                dest.unlink(missing_ok=True)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src_dir), str(dest))
+            stamp.write_text(f"{sha}\n", encoding="utf-8")
+    except OSError as exc:
+        raise InstallError(f"could not install {dest}: {exc}") from exc
     finally:
         shutil.rmtree(unpack, ignore_errors=True)
 
 
-def install_raw_file(name, pins, root, downloads):
+def install_raw_file(name, pins, root, downloads, install_lock=None, log=None):
+    emit = _default_log if log is None else log
+    lock = contextlib.nullcontext() if install_lock is None else install_lock
     pin = pins["archives"].get(name, {})
     sha = pin.get("sha256", "")
     rel_path = pin.get("path", "")
     if not valid_rel_install_path(rel_path, require_subdir=True):
-        die(
+        raise InstallError(
             f"{name}: no install path pinned, or one outside the root (refusing)"
         )
     if not sha:
-        die(f"no pin recorded for {name} (refusing)")
+        raise InstallError(f"no pin recorded for {name} (refusing)")
     dest = root / rel_path
     stamp = root / ".stamps" / name
-    if (
-        not dest.is_symlink()
-        and dest.is_file()
-        and (not pin.get("executable") or os.access(dest, os.X_OK))
-        and stamp.is_file()
-    ):
-        if stamp.read_text(encoding="utf-8", errors="replace").strip() == sha:
-            return
-    fetched = fetch_archive(name, pins, downloads)
-    print(f"{PROG}: installing {name} at {dest}", file=sys.stderr)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.parent / f".{dest.name}.tmp.{os.getpid()}"
+    with lock:
+        if (
+            not dest.is_symlink()
+            and dest.is_file()
+            and (not pin.get("executable") or os.access(dest, os.X_OK))
+            and stamp.is_file()
+        ):
+            if (
+                stamp.read_text(encoding="utf-8", errors="replace").strip()
+                == sha
+            ):
+                return
+    fetched = fetch_archive(name, pins, downloads, log=emit)
+    emit(f"{PROG}: installing {name} at {dest}")
+    with lock:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = (
+        dest.parent / f".{dest.name}.tmp.{os.getpid()}.{threading.get_ident()}"
+    )
     try:
         shutil.copy2(fetched, tmp)
         if pin.get("executable"):
             tmp.chmod(0o755)
-        stamp.unlink(missing_ok=True)
-        os.replace(tmp, dest)
-        stamp.write_text(f"{sha}\n", encoding="utf-8")
+        with lock:
+            stamp.unlink(missing_ok=True)
+            os.replace(tmp, dest)
+            stamp.write_text(f"{sha}\n", encoding="utf-8")
     except OSError as exc:
         tmp.unlink(missing_ok=True)
-        die(f"could not install {dest}: {exc}")
+        raise InstallError(f"could not install {dest}: {exc}") from exc
+
+
+def run_logged_command(cmd, env, log, failure_message):
+    proc = subprocess.run(
+        cmd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if proc.stdout:
+        log(proc.stdout.rstrip())
+    if proc.returncode != 0:
+        raise InstallError(failure_message)
+
+
+def install_rust_toolchain(
+    pins, downloads, cargo_home, channel, rustup_ver, env, log=None
+):
+    emit = _default_log if log is None else log
+    rustup_bin = cargo_home / "bin/rustup"
+    have_rustup = (
+        run_version([str(rustup_bin), "--version"], env).splitlines()
+        if rustup_bin.is_file()
+        else []
+    )
+    if not any(
+        line.startswith(f"rustup {rustup_ver} ") for line in have_rustup
+    ):
+        init_bin = fetch_archive("rustup-init", pins, downloads, log=emit)
+        init_bin.chmod(init_bin.stat().st_mode | 0o111)
+        run_logged_command(
+            [
+                str(init_bin),
+                "-y",
+                "--quiet",
+                "--no-modify-path",
+                "--profile",
+                "minimal",
+                "--default-toolchain",
+                "none",
+            ],
+            env,
+            emit,
+            f"rustup-init {rustup_ver} failed",
+        )
+    run_logged_command(
+        ["rustup", "set", "auto-self-update", "disable"],
+        env,
+        emit,
+        "rustup could not disable auto-self-update",
+    )
+    # Install rust-toolchain.toml's targets with the toolchain; rustup reads
+    # rust-toolchain.toml on every rustc or cargo call and would otherwise
+    # download missing targets on first use.
+    target_args = []
+    for target in pins["rust_targets"]:
+        target_args.extend(["--target", target])
+    run_logged_command(
+        [
+            "rustup",
+            "toolchain",
+            "install",
+            channel,
+            "--profile",
+            "minimal",
+            "--component",
+            "rustfmt",
+            "--component",
+            "clippy",
+            "--component",
+            "llvm-tools",
+            *target_args,
+        ],
+        env,
+        emit,
+        f"rustup could not install toolchain {channel}",
+    )
+    run_logged_command(
+        ["rustup", "default", channel],
+        env,
+        emit,
+        f"rustup could not set default toolchain {channel}",
+    )
+
+
+def run_parallel(tasks, max_workers=MAX_WORKERS, log=None):
+    """Runs `(name, fn)` tasks concurrently and replays logs in input order."""
+    if not tasks:
+        return
+    emit = _default_log if log is None else log
+    task_logs = [[] for _ in tasks]
+    errors = {}
+    stop = threading.Event()
+    workers = max(1, min(max_workers, len(tasks)))
+
+    def run_task(fn, task_log):
+        if stop.is_set():
+            return
+        try:
+            fn(task_log)
+        except BaseException:
+            stop.set()
+            raise
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        future_to_index = {}
+        futures = []
+        for idx, (_name, fn) in enumerate(tasks):
+            future = pool.submit(run_task, fn, task_logs[idx].append)
+            future_to_index[future] = idx
+            futures.append(future)
+        for future in concurrent.futures.as_completed(futures):
+            idx = future_to_index[future]
+            if future.cancelled():
+                continue
+            exc = future.exception()
+            if exc is not None:
+                errors[idx] = exc
+                stop.set()
+                for pending in futures:
+                    pending.cancel()
+    for lines in task_logs:
+        for line in lines:
+            emit(line)
+    if errors:
+        first_idx = min(errors)
+        first_exc = errors[first_idx]
+        if isinstance(first_exc, InstallError):
+            raise first_exc
+        if isinstance(first_exc, BaseException) and not isinstance(
+            first_exc, Exception
+        ):
+            raise first_exc
+        name = tasks[first_idx][0]
+        raise InstallError(f"{name}: {first_exc}") from first_exc
 
 
 def check_inside(command, root, env):
@@ -343,6 +592,16 @@ def run_version(cmd, env, merge_stderr=False):
     return proc.stdout.strip()
 
 
+def read_rust_channel():
+    toolchain_toml = (SRC_ROOT / "rust-toolchain.toml").read_text(
+        encoding="utf-8"
+    )
+    match = re.search(r'^channel = "(.*)"$', toolchain_toml, re.MULTILINE)
+    if not match or not match.group(1):
+        die("no channel in rust-toolchain.toml")
+    return match.group(1)
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     output_mode = ""
@@ -371,6 +630,19 @@ def main(argv=None):
         if crate in wanted or ("crates" in wanted and crate != "cargo-about")
     ]
     needs_rust = "rust" in wanted or bool(crate_tools)
+    sdk_names = expand_sdk_packages(wanted, pins)
+    sdk_name_set = set(sdk_names)
+
+    # Check platform pins before acquiring locks or starting any downloads.
+    for tool in LINUX_ONLY_SETS:
+        if tool in wanted:
+            require_linux_x86_64(tool)
+
+    channel = ""
+    rustup_ver = ""
+    if needs_rust:
+        channel = read_rust_channel()
+        rustup_ver = pins["archives"]["rustup-init"]["version"]
 
     cache_root = Path(
         os.environ.get("TNTMUX_BUILD_CACHE")
@@ -430,35 +702,102 @@ def main(argv=None):
         ]
         env["PATH"] = ":".join(base_path_entries) + ":" + env.get("PATH", "")
 
-        if "jdk" in wanted:
-            install_archive("jdk", pins, root, downloads)
-        if "shellcheck" in wanted:
-            install_archive("shellcheck", pins, root, downloads)
+        install_lock = threading.Lock()
+        tasks = []
+        scheduled = set()
 
-        zizmor_bin = None
-        if "zizmor" in wanted:
-            require_linux_x86_64("zizmor")
-            install_archive("zizmor", pins, root, downloads)
-            zizmor_ver = pins["archives"]["zizmor"]["version"]
-            zizmor_bin = (
-                root
-                / pins["archives"]["zizmor"]["path"]
-                / f"zizmor-{zizmor_ver}.data/scripts"
+        def queue_archive(name):
+            if name in scheduled:
+                return
+            scheduled.add(name)
+            tasks.append(
+                (
+                    name,
+                    lambda log, pkg=name: install_archive(
+                        pkg,
+                        pins,
+                        root,
+                        downloads,
+                        install_lock=install_lock,
+                        log=log,
+                    ),
+                )
             )
-            if (
-                run_version([str(zizmor_bin / "zizmor"), "--version"], env)
-                != f"zizmor {zizmor_ver}"
-            ):
-                die(f"zizmor is not {zizmor_ver}")
+
+        def queue_raw(name):
+            if name in scheduled:
+                return
+            scheduled.add(name)
+            tasks.append(
+                (
+                    name,
+                    lambda log, pkg=name: install_raw_file(
+                        pkg,
+                        pins,
+                        root,
+                        downloads,
+                        install_lock=install_lock,
+                        log=log,
+                    ),
+                )
+            )
+
+        if "jdk" in wanted:
+            queue_archive("jdk")
+        if "shellcheck" in wanted:
+            queue_archive("shellcheck")
+        if "zizmor" in wanted:
+            queue_archive("zizmor")
 
         vale_grammars_path = root / "vale-grammars/all"
         if "vale" in wanted:
-            require_linux_x86_64("vale")
-            install_archive("vale", pins, root, downloads)
+            queue_archive("vale")
+            for lang in pins["vale_grammars"]:
+                queue_archive(f"vale-grammar-{lang}")
+
+        for linux_tool in LINUX_ARCHIVE_TOOLS:
+            if linux_tool in wanted:
+                queue_archive(linux_tool)
+
+        if "shfmt" in wanted:
+            queue_raw("shfmt")
+
+        dprint_markdown_plugin = (
+            root / pins["archives"]["dprint-plugin-markdown"]["path"]
+        )
+        if "dprint" in wanted:
+            queue_archive("dprint")
+            queue_raw("dprint-plugin-markdown")
+
+        if needs_rust:
+            rust_env = dict(env)
+            tasks.append(
+                (
+                    "rust",
+                    lambda log: install_rust_toolchain(
+                        pins,
+                        downloads,
+                        cargo_home,
+                        channel,
+                        rustup_ver,
+                        rust_env,
+                        log=log,
+                    ),
+                )
+            )
+
+        for name in sdk_names:
+            queue_archive(name)
+
+        try:
+            run_parallel(tasks, max_workers=MAX_WORKERS)
+        except InstallError as exc:
+            die(exc.message, exc.code)
+
+        if "vale" in wanted:
             vale_grammars_path.mkdir(parents=True, exist_ok=True)
             for lang in pins["vale_grammars"]:
                 key = f"vale-grammar-{lang}"
-                install_archive(key, pins, root, downloads)
                 target = (
                     root
                     / pins["archives"][key]["path"]
@@ -469,110 +808,12 @@ def main(argv=None):
                     link.unlink()
                 link.symlink_to(target)
 
-        for linux_tool in (
-            "reviewdog",
-            "ast-grep",
-            "lychee",
-            "ruff",
-            "tmux",
-            "gitleaks",
-        ):
-            if linux_tool in wanted:
-                require_linux_x86_64(linux_tool)
-                install_archive(linux_tool, pins, root, downloads)
-
-        if "shfmt" in wanted:
-            require_linux_x86_64("shfmt")
-            install_raw_file("shfmt", pins, root, downloads)
-
-        dprint_markdown_plugin = (
-            root / pins["archives"]["dprint-plugin-markdown"]["path"]
-        )
-        if "dprint" in wanted:
-            require_linux_x86_64("dprint")
-            install_archive("dprint", pins, root, downloads)
-            install_raw_file("dprint-plugin-markdown", pins, root, downloads)
-
-        channel = ""
-        rustup_ver = pins["archives"]["rustup-init"]["version"]
-        if needs_rust:
-            toolchain_toml = (SRC_ROOT / "rust-toolchain.toml").read_text(
-                encoding="utf-8"
-            )
-            match = re.search(
-                r'^channel = "(.*)"$', toolchain_toml, re.MULTILINE
-            )
-            if not match or not match.group(1):
-                die("no channel in rust-toolchain.toml")
-            channel = match.group(1)
-            rustup_bin = cargo_home / "bin/rustup"
-            have_rustup = (
-                run_version([str(rustup_bin), "--version"], env).splitlines()
-                if rustup_bin.is_file()
-                else []
-            )
-            if not any(
-                line.startswith(f"rustup {rustup_ver} ") for line in have_rustup
-            ):
-                init_bin = fetch_archive("rustup-init", pins, downloads)
-                init_bin.chmod(init_bin.stat().st_mode | 0o111)
-                subprocess.run(
-                    [
-                        str(init_bin),
-                        "-y",
-                        "--quiet",
-                        "--no-modify-path",
-                        "--profile",
-                        "minimal",
-                        "--default-toolchain",
-                        "none",
-                    ],
-                    env=env,
-                    stdout=sys.stderr,
-                    check=True,
-                )
-            subprocess.run(
-                ["rustup", "set", "auto-self-update", "disable"],
-                env=env,
-                stdout=sys.stderr,
-                check=True,
-            )
-            target_args = []
-            for target in pins["rust_targets"]:
-                target_args.extend(["--target", target])
-            subprocess.run(
-                [
-                    "rustup",
-                    "toolchain",
-                    "install",
-                    channel,
-                    "--profile",
-                    "minimal",
-                    "--component",
-                    "rustfmt",
-                    "--component",
-                    "clippy",
-                    "--component",
-                    "llvm-tools",
-                    *target_args,
-                ],
-                env=env,
-                stdout=sys.stderr,
-                check=True,
-            )
-            subprocess.run(
-                ["rustup", "default", channel],
-                env=env,
-                stdout=sys.stderr,
-                check=True,
-            )
-
         for crate in crate_tools:
             ver = pins["crates"].get(crate, "")
             if not ver:
                 die(f"no version pinned for {crate} (refusing)")
             opts = ["--features", "cli"] if crate == "cargo-about" else []
-            subprocess.run(
+            proc = subprocess.run(
                 [
                     "cargo",
                     "install",
@@ -587,20 +828,9 @@ def main(argv=None):
                 ],
                 env=env,
                 stdout=sys.stderr,
-                check=True,
             )
-
-        sdk_names = []
-        if "sdk" in wanted:
-            sdk_names.extend(pins["sdk"])
-        else:
-            for name in ("build-tools", "platform"):
-                if name in wanted:
-                    sdk_names.append(name)
-        if "emulator" in wanted:
-            sdk_names.extend(pins["emulator"])
-        for name in sdk_names:
-            install_archive(name, pins, root, downloads)
+            if proc.returncode != 0:
+                die(f"cargo install {crate} {ver} failed")
 
         # Verify every requested tool resolves inside root at its pinned version.
         if "jdk" in wanted:
@@ -620,6 +850,21 @@ def main(argv=None):
                 ).splitlines()
             ):
                 die(f"shellcheck is not {sc_ver}")
+        zizmor_bin = None
+        if "zizmor" in wanted:
+            zizmor_ver = pins["archives"]["zizmor"]["version"]
+            zizmor_bin = (
+                root
+                / pins["archives"]["zizmor"]["path"]
+                / f"zizmor-{zizmor_ver}.data/scripts"
+            )
+            env["PATH"] = f"{zizmor_bin}:{env['PATH']}"
+            check_inside("zizmor", root, env)
+            if (
+                run_version([str(zizmor_bin / "zizmor"), "--version"], env)
+                != f"zizmor {zizmor_ver}"
+            ):
+                die(f"zizmor is not {zizmor_ver}")
         if "vale" in wanted:
             env["PATH"] = (
                 f"{root / pins['archives']['vale']['path']}:{env['PATH']}"
@@ -748,7 +993,7 @@ def main(argv=None):
                 )
             if not (dest / "package.xml").is_file():
                 die(f"{name}: {dest} has no package.xml")
-        if "sdk" in wanted:
+        if "platform-tools" in sdk_name_set:
             check_inside("adb", root, env)
 
         # Build output environment for requested sets.
@@ -792,12 +1037,14 @@ def main(argv=None):
         if sdk_names:
             out_vars.append(("ANDROID_HOME", str(sdk)))
             out_vars.append(("ANDROID_SDK_ROOT", str(sdk)))
-        if "sdk" in wanted:
+        if "ndk" in sdk_name_set:
             out_vars.append(("ANDROID_NDK_HOME", str(ndk_home)))
             out_vars.append(("ANDROID_NDK_ROOT", str(ndk_home)))
+        if "platform-tools" in sdk_name_set:
             out_bins.append(
                 str(root / pins["archives"]["platform-tools"]["path"])
             )
+        if "cmdline-tools" in sdk_name_set:
             out_bins.append(
                 str(root / pins["archives"]["cmdline-tools"]["path"] / "bin")
             )
