@@ -4,7 +4,7 @@ TNTmux third-party notices
 TNTmux is free software under the MIT License, in the LICENSE file of its source code at https://github.com/tntmux-app/tntmux. The app includes the third-party software below, each under its own license; part 5 has every license's full text.
 
 scripts/ci/third_party_notices.py generates this file from the build's pins, and CI checks it's current, so it isn't edited by hand.
-Fingerprint: 24a258a295ef0c11542e6fd77d4b4f5c3893191071da3524b9e157e7366fb7f8
+Fingerprint: 7621a9ca3df8d51694c55ec05623332abeae21dfc4dd656c9a695c7d25b69ca7
 
 1. Rust crates, for libtntmux_ffi.so
 2. Android libraries
