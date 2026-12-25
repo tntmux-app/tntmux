@@ -6,3 +6,5 @@
 package_name = "com.tntmux.ffi"
 cdylib_name = "tntmux_ffi"
 generate_immutable_records = true
+# minSdk is 26; avoid Java 9 / API 28+ calls such as Reference.reachabilityFence.
+java_8_compatible = true
