@@ -150,7 +150,18 @@ class MinifiedAppSmokeTest {
         waitFor(timeoutMillis) { it.label == label }
 
     /** The text field whose label reads [label]. */
-    private fun field(label: String) = labeled(label).ancestors().first { it.isEditable }
+    private fun field(label: String): AccessibilityNodeInfo {
+        var found: AccessibilityNodeInfo? = null
+        waitUntil("editable $label") {
+            found =
+                appNodes()
+                    .filter { it.label == label }
+                    .mapNotNull { node -> node.ancestors().firstOrNull { it.isEditable } }
+                    .firstOrNull()
+            found != null
+        }
+        return checkNotNull(found)
+    }
 
     /**
      * Taps the middle of the node on the screen, for a view that takes touches but no accessibility
@@ -221,8 +232,13 @@ private val AccessibilityNodeInfo.description: String?
 private val AccessibilityNodeInfo.label: String?
     get() = description ?: hintText?.toString() ?: text?.toString()
 
+/**
+ * The node and the ancestors above it, each parent read afresh. Refreshing a node bypasses
+ * UiAutomation's cache without updating it, so `parent` can otherwise return a stale inactive
+ * control when Compose sends no change events.
+ */
 private fun AccessibilityNodeInfo.ancestors(): Sequence<AccessibilityNodeInfo> =
-    generateSequence(this) { it.parent }
+    generateSequence(this) { it.parent?.takeIf(AccessibilityNodeInfo::refresh) }
 
 /**
  * The node and the nodes under it, each read afresh. A UiAutomation caches the nodes it reads, and
