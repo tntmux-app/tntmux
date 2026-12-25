@@ -119,7 +119,7 @@
 "cargo","p256","0.14.0","2026-07-03T17:56:52.396813Z","Apache-2.0 OR MIT","https://crates.io/api/v1/crates/p256/0.14.0","d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
 "cargo","p384","0.14.0","2026-07-06T16:39:16.314110Z","Apache-2.0 OR MIT","https://crates.io/api/v1/crates/p384/0.14.0","d17b851e6b3e378ab4ecb07fa2ed23f4d15f075735f8fec9fa1e7bdce5f8301f"
 "cargo","p521","0.14.1","2026-12-10T00:52:03.019346Z","Apache-2.0 OR MIT","https://crates.io/api/v1/crates/p521/0.14.1","8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
-"cargo","pageant","0.2.4","2026-10-04T15:26:30.006849Z","Apache-2.0","https://crates.io/api/v1/crates/pageant/0.2.4","f0786409b5aaa884655c9b4065681db0835db0cc185a6fb19fb17a5d38656866"
+"cargo","pageant","0.2.5","2026-10-25T16:41:14.109135Z","Apache-2.0","https://crates.io/api/v1/crates/pageant/0.2.5","e0bc922d9aa8cfcf598de27b3c6122cb2eeda9d6fe71527a22ebcb7f633540ff"
 "cargo","password-hash","0.6.1","2026-04-08T01:00:26.839021Z","MIT OR Apache-2.0","https://crates.io/api/v1/crates/password-hash/0.6.1","aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
 "cargo","pbkdf2","0.13.0","2026-04-21T13:26:45.248211Z","MIT OR Apache-2.0","https://crates.io/api/v1/crates/pbkdf2/0.13.0","112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
 "cargo","pem-rfc7468","1.0.0","2025-11-08T17:42:28.724565Z","Apache-2.0 OR MIT","https://crates.io/api/v1/crates/pem-rfc7468/1.0.0","a6305423e0e7738146434843d1694d621cce767262b2a86910beab705e4493d9"
