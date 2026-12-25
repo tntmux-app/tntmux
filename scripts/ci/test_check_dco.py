@@ -210,6 +210,14 @@ class CheckDcoTest(unittest.TestCase):
                 self.assertEqual(
                     1, len(check_dco.agents_signoffs([entry(HEAD, message)]))
                 )
+        self.assertEqual(
+            1,
+            len(
+                check_dco.agents_signoffs(
+                    [entry(HEAD, "Change\n\n" + SIGNED, login="tntmux-agent")]
+                )
+            ),
+        )
         with patch.object(check_dco, "AGENT_ACCOUNTS", {"agents"}):
             self.assertEqual(
                 1,
