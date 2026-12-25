@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("tntmux.android-library")
     id("tntmux.coverage")
@@ -9,8 +11,13 @@ val keyboardSeed = providers.gradleProperty("tntmuxKeyboardSeed")
 val keyboardSeedCount = providers.gradleProperty("tntmuxKeyboardSeedCount")
 
 tasks.withType<Test>().configureEach {
-    keyboardSeed.orNull?.let { systemProperty("tntmux.keyboardSeed", it) }
-    keyboardSeedCount.orNull?.let { systemProperty("tntmux.keyboardSeedCount", it) }
+    val seed = keyboardSeed.orNull
+    val count = keyboardSeedCount.orNull
+    seed?.let { systemProperty("tntmux.keyboardSeed", it) }
+    count?.let { systemProperty("tntmux.keyboardSeedCount", it) }
+    // The nightly 20,000-seed adversarial pass runs under JaCoCo and can exceed the 12-minute
+    // default task timeout on hosted 4-vCPU runners; acceptance.yml gives the step 30 minutes.
+    if (!seed.isNullOrBlank() || !count.isNullOrBlank()) timeout.set(Duration.ofMinutes(25))
 }
 
 dependencies {
