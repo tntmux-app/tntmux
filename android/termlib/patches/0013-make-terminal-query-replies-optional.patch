@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Make terminal query replies optional
+
+Description: Hook. A tmux pane's queries have already been answered by tmux.
+ Upstream could expose a switch to suppress replies during input parsing
+ while retaining the normal replies for a standalone terminal.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../connectbot/terminal/TerminalEmulator.kt   | 28 ++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index d6970f4f72e185b5dca7b02a861658face2da957..b9ef46700196f82b4049deed98a6d1c985b12d23 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -257,6 +257,13 @@ class TerminalEmulatorFactory {
+          *                     the corresponding bright palette color (8–15), matching xterm's
+          *                     default boldColors behavior. Defaults to true.
+          * @param inlineImages Policy for accepting iTerm2 and Kitty inline images. Defaults to off.
++         * @param answerQueries Whether the replies the emulator makes as it reads its input (to device
++         *                      attribute, status, cursor, version, size, mode and setting queries, and the
++         *                      image protocols') go to [onKeyboardInput], as a terminal on a PTY must send
++         *                      them. Defaults to true.
++         *                      TNTmux: tmux answers these queries itself. The workspace passes false so
++         *                      the program does not receive a second reply as typed input. Image replies
++         *                      that wait for consent arrive later, with either setting.
+          */
+         fun create(
+             looper: Looper = Looper.getMainLooper(),
+@@ -272,6 +279,8 @@ class TerminalEmulatorFactory {
+             autoDetectUrls: Boolean = false,
+             boldAsBright: Boolean = true,
+             inlineImages: InlineImages = InlineImages.Off,
++            // TNTmux: keep standalone terminal replies enabled by default.
++            answerQueries: Boolean = true,
+         ): TerminalEmulator = TerminalEmulatorImpl(
+             looper = looper,
+             initialRows = initialRows,
+@@ -286,6 +295,8 @@ class TerminalEmulatorFactory {
+             autoDetectUrls = autoDetectUrls,
+             boldAsBright = boldAsBright,
+             inlineImages = inlineImages,
++            // TNTmux: pass the reply policy through the factory.
++            answerQueries = answerQueries,
+         )
+     }
+ }
+@@ -321,6 +332,8 @@ class TerminalEmulatorFactory {
+  * @param onResize Optional callback for terminal resize
+  * @param onClipboardCopy Optional callback for OSC 52 clipboard copy operations
+  * @param onProgressChange Optional callback for OSC 9;4 progress reporting
++ * @param answerQueries Whether replies made while reading input go to [onKeyboardInput].
++ *                      TNTmux: the workspace disables these replies for tmux panes.
+  */
+ internal class TerminalEmulatorImpl(
+     private val looper: Looper = Looper.getMainLooper(),
+@@ -336,6 +349,8 @@ internal class TerminalEmulatorImpl(
+     override val autoDetectUrls: Boolean = false,
+     override val boldAsBright: Boolean = true,
+     inlineImages: InlineImages = InlineImages.Off,
++    // TNTmux: keep standalone terminal replies enabled by default.
++    private val answerQueries: Boolean = true,
+ ) : TerminalEmulator,
+     TerminalCallbacks {
+ 
+@@ -707,8 +722,17 @@ internal class TerminalEmulatorImpl(
+         if (start == offset) nativeWrite(data, offset, length) else nativeWrite(data.copyOfRange(start, end))
+     }
+ 
++    // TNTmux: Whether libvterm is reading input, under damageLock: what it outputs meanwhile is its replies to the input's
++    // queries, since keys are dispatched under the same lock.
++    private var writing = false
++
+     private fun nativeWrite(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+-        terminalNative.writeInput(data, offset, length)
++        writing = true
++        try {
++            terminalNative.writeInput(data, offset, length)
++        } finally {
++            writing = false
++        }
+         // A scroll by the screen height or more arrives as pushes and an erase without any
+         // moverect: every row now holds other text, so no link, confirmed or pending, still fits.
+         if (scrollbackPushes > 0) dropSemanticRows()
+@@ -1212,6 +1236,8 @@ internal class TerminalEmulatorImpl(
+     }
+ 
+     override fun onKeyboardInput(data: ByteArray): Int {
++        // TNTmux: tmux has already answered the pane.
++        if (writing && !answerQueries) return 0
+         outputBatch?.let { batch ->
+             batch.write(data)
+             if (batch.size() >= 16 * 1024) {

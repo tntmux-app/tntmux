@@ -1,0 +1,12 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+link: "https://developers.google.com/style/word-list#touch"
+level: error
+# Google.WordListCase's entries for what the user does with a finger. .vale.ini turns this rule off in code comments,
+# where the words name Android's touch events.
+ignorecase: true
+action:
+  name: replace
+swap:
+  long press: touch & hold
+  'touch(?! ?(?:&|and) hold)': tap

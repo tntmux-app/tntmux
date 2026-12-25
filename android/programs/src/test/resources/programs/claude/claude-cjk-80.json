@@ -1,0 +1,69 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "cjk",
+ "width": 80,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "雪が降る日は静かな町を歩いて帰りましょう"
+  },
+  {
+   "text": " 안녕하세요"
+  },
+  {
+   "text": " 반갑습니다"
+  },
+  {
+   "text": " 오늘"
+  },
+  {
+   "text": " 날씨가"
+  },
+  {
+   "text": " 정말"
+  },
+  {
+   "text": " 좋네요"
+  }
+ ],
+ "expect": {
+  "input": "雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가 정말 좋네요"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1szOW0bWzQ5bRtbMW1DbGF1ZGUgQ29kZRtbMjRHG1syMm0bWzM4OzU7MjQ2bXYyLjEuMzE5DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1PcHVzIDUuNSDCtyBBUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1s2MEMbWzE2QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDCtyDihpAgZm9yIGFnZW50cxtbMzltG1syNDsxSBtbMjI7M0gbWz4wcRtbP3UbXTc1MDE7PwcbW2MbWz8yMDI2JHAbW2MbW0gNG1syQxtbMjFC6Zuq44GM6ZmN44KL5pel44Gv6Z2Z44GL44Gq55S644KS5q2p44GE44Gm5biw44KK44G+44GX44KH44GGG1s3bSANG1sxOEMbWzJCG1syN20bW0sbWzI0OzFIG1syMjs0M0gbW0gNG1s0MkMbWzIxQiDslYjrhZXtlZjshLjsmpQbWzdtIBtbMjdtG1syNDsxSBtbMjI7NTRIG1tIDRtbNTNDG1syMUIg67CY6rCR7Iq164uI64ukG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzY1SBtbSA0bWzY0QxtbMjFCIOyYpOuKmBtbN20gG1syN20bWzI0OzFIG1syMjs3MEgbW0gNG1s2OUMbWzIxQiDrgqDslKjqsIAbWzdtIBtbMjdtG1syNDsxSBtbMjI7NzdIG1tIDRtbNjBDG1sxOEIbWzM4OzU7MjQ2beKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqDpm6rjgYzpmY3jgovml6Xjga/pnZnjgYvjgarnlLrjgpLmranjgYTjgabluLDjgorjgb7jgZfjgofjgYYg7JWI64WV7ZWY7IS47JqUIOuwmOqwkeyKteuLiOuLpCDsmKTripgg64Kg7JSo6rCAG1tLDRtbMUIgIOygleunkBtbN20gG1syN20bW0sbWzI0OzFIG1syMjs3SBtbSA0bWzZDG1syMUIg7KKL64Sk7JqUG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzE0SA==",
+ "screen": [
+  "",
+  " ▐▛███▛█   Claude Code v2.1.319",
+  "▝▜██████▀  Opus 5.5 · API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                                                            ◐ medium · /effort",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "❯ 雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가",
+  "  정말 좋네요",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  13,
+  21
+ ]
+}

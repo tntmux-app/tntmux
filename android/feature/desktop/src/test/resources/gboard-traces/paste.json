@@ -1,0 +1,121 @@
+{
+ "name": "paste",
+ "steps": "ime:Open_features_menu ime:Text_editing ime:Paste",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "echo pasted",
+ "clipboard": "echo pasted",
+ "sent": "",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 11287,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 1,
+     "code": 59,
+     "meta": 0
+    }
+   ]
+  },
+  {
+   "t": 15116,
+   "call": "performContextMenuAction",
+   "args": [
+    16908322
+   ]
+  },
+  {
+   "t": 15117,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 15120,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 15150,
+   "screen": "$ echo pasted",
+   "command": "echo pasted"
+  },
+  {
+   "t": 15170,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 1,
+     "code": 59,
+     "meta": 0
+    }
+   ]
+  },
+  {
+   "t": 15460,
+   "screen": "$ echo pasted",
+   "command": "echo pasted"
+  },
+  {
+   "t": 16464,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 16479,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 1,
+     "code": 59,
+     "meta": 0
+    }
+   ]
+  },
+  {
+   "t": 16680,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 16682,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  }
+ ]
+}

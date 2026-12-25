@@ -1,0 +1,22 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :dependencies --write-locks
+com.google.errorprone:error_prone_annotations:2.41.0=formatterEngine
+com.google.googlejavaformat:google-java-format:1.23.0=formatterEngine
+com.google.guava:failureaccess:1.0.3=formatterEngine
+com.google.guava:guava:33.5.0-jre=formatterEngine
+com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava=formatterEngine
+com.google.j2objc:j2objc-annotations:3.1=formatterEngine
+org.ec4j.core:ec4j-core:1.2.0=formatterEngine
+org.jetbrains.kotlin:kotlin-build-tools-api:2.4.10=formatterEngine
+org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.10=formatterEngine
+org.jetbrains.kotlin:kotlin-daemon-embeddable:2.4.10=formatterEngine
+org.jetbrains.kotlin:kotlin-reflect:1.6.10=formatterEngine
+org.jetbrains.kotlin:kotlin-script-runtime:2.4.10=formatterEngine
+org.jetbrains.kotlin:kotlin-stdlib:2.4.10=formatterEngine
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0=formatterEngine
+org.jetbrains.kotlinx:ktfmt:0.65=formatterEngine
+org.jetbrains:annotations:13.0=formatterEngine
+org.jspecify:jspecify:1.0.0=formatterEngine
+empty=

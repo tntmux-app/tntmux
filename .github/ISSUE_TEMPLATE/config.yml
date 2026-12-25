@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and discussions
+    url: https://github.com/tntmux-app/tntmux/discussions
+    about: Ask questions, share workflows, or discuss ideas before filing a feature request.
+  - name: Security vulnerabilities
+    url: https://github.com/tntmux-app/tntmux/security/advisories/new
+    about: Report security issues privately through GitHub Security Advisories.

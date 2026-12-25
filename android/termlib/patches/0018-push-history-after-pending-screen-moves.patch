@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Push history after pending screen moves
+
+Description: Fix. Push lines into history after the preceding pending move has been
+ delivered, so semantic links stay on the same rows. Upstream libvterm
+ could preserve each row's continuation flag until this push and skip
+ downward and sideways moves.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/cpp/libvterm/src/screen.c | 37 +++++++++++++++++++++++---
+ 1 file changed, 33 insertions(+), 4 deletions(-)
+
+diff --git a/lib/src/main/cpp/libvterm/src/screen.c b/lib/src/main/cpp/libvterm/src/screen.c
+index c687e32c49669db2af20c3fa98ae413def15cdd3..51a860c7c7bd32ceb42e5dd9e1247532fbbacbe0 100644
+--- a/lib/src/main/cpp/libvterm/src/screen.c
++++ b/lib/src/main/cpp/libvterm/src/screen.c
+@@ -75,6 +75,11 @@ struct VTermScreen
+   /* buffer for a single screen row used in scrollback storage callbacks */
+   VTermScreenCell *sb_buffer;
+ 
++  /* TNTmux: the rows premove would push to scrollback, with each row's own continuation
++   * flag (sb_pushline4's), which scrollrect pushes (sb_push_pending). */
++  int sb_push_rows;
++  bool *sb_push_continuation;
++
+   ScreenPen pen;
+ };
+ 
+@@ -286,15 +291,29 @@ static int premove(VTermRect rect, void *user)
+      rect.start_row == 0 && rect.start_col == 0 &&        // starts top-left corner
+      rect.end_col == screen->cols &&                      // full width
+      screen->buffer == screen->buffers[BUFIDX_PRIMARY]) { // not altscreen
+-    for(int row = 0; row < rect.end_row; row++) {
+-      const VTermLineInfo *lineinfo = vterm_state_get_lineinfo(screen->state, row);
+-      sb_pushline_from_row(screen, row, lineinfo->continuation);
+-    }
++    /* TNTmux: recorded, for scrollrect to push (sb_push_pending) */
++    screen->sb_push_rows = rect.end_row;
++    for(int row = 0; row < rect.end_row; row++)
++      screen->sb_push_continuation[row] = vterm_state_get_lineinfo(screen->state, row)->continuation;
+   }
+ 
+   return 1;
+ }
+ 
++/* TNTmux: pushes the rows premove recorded, once scrollrect has flushed any pending scroll
++ * this one doesn't merge with. A push before that scroll's moverect would reach termlib
++ * first, which takes the k-th line pushed since the last moverect to be the k-th row it
++ * shows. Rows that leave by the bottom, when a scroll down empties the region, aren't
++ * history. */
++static void sb_push_pending(VTermScreen *screen, int downward)
++{
++  int rows = screen->sb_push_rows;
++  screen->sb_push_rows = 0;
++  if(downward > 0)
++    for(int row = 0; row < rows; row++)
++      sb_pushline_from_row(screen, row, screen->sb_push_continuation[row]);
++}
++
+ static int moverect_internal(VTermRect dest, VTermRect src, void *user)
+ {
+   VTermScreen *screen = user;
+@@ -428,6 +447,7 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
+     screen->callbacks->scroll(rect, downward, rightward, screen->cbdata);
+ 
+   if(screen->damage_merge != VTERM_DAMAGE_SCROLL) {
++    sb_push_pending(screen, downward); /* TNTmux: deliver earlier moves before pushing rows. */
+     vterm_scroll_rect(rect, downward, rightward,
+         moverect_internal, erase_internal, screen);
+ 
+@@ -470,6 +490,7 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
+     screen->pending_scroll_rightward = rightward;
+   }
+ 
++  sb_push_pending(screen, downward); /* TNTmux: deliver earlier moves before pushing rows. */
+   vterm_scroll_rect(rect, downward, rightward,
+       moverect_internal, erase_internal, screen);
+ 
+@@ -917,6 +938,11 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
+     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
+   }
+ 
++  if(new_rows != old_rows) { /* TNTmux: resize the pending continuation flags. */
++    vterm_allocator_free(screen->vt, screen->sb_push_continuation);
++    screen->sb_push_continuation = vterm_allocator_malloc(screen->vt, sizeof(bool) * new_rows);
++  }
++
+   /* TODO: Maaaaybe we can optimise this if there's no reflow happening */
+   damagescreen(screen);
+ 
+@@ -1016,6 +1042,8 @@ static VTermScreen *screen_new(VTerm *vt)
+   screen->buffer = screen->buffers[BUFIDX_PRIMARY];
+ 
+   screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * cols);
++  screen->sb_push_rows = 0; /* TNTmux: initialize the pending row buffer. */
++  screen->sb_push_continuation = vterm_allocator_malloc(screen->vt, sizeof(bool) * rows);
+ 
+   vterm_state_set_callbacks(screen->state, &state_cbs, screen);
+   vterm_state_callbacks_has_premove(screen->state);
+@@ -1030,6 +1058,7 @@ INTERNAL void vterm_screen_free(VTermScreen *screen)
+     vterm_allocator_free(screen->vt, screen->buffers[BUFIDX_ALTSCREEN]);
+ 
+   vterm_allocator_free(screen->vt, screen->sb_buffer);
++  vterm_allocator_free(screen->vt, screen->sb_push_continuation); /* TNTmux: release the pending continuation flags. */
+ 
+   vterm_allocator_free(screen->vt, screen);
+ }

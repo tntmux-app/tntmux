@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sessions_choose_another_host">Choose another host</string>
+    <string name="sessions_create_session">Create session</string>
+    <string name="sessions_create_session_hint">Create a session on this host, then pull down to refresh.</string>
+    <string name="sessions_create_window">Create window</string>
+    <string name="sessions_created_at">Created %1$s</string>
+    <string name="sessions_created_unknown">Created time unavailable</string>
+    <string name="sessions_current_window">Current window</string>
+    <string name="sessions_edit_host">Edit host</string>
+    <string name="sessions_empty_create_hint">Start a new tmux session here, or pull down to refresh.</string>
+    <string name="sessions_host_endpoint" translatable="false">%1$s@%2$s:%3$s</string>
+    <string name="sessions_host_endpoint_no_user" translatable="false">%1$s:%2$s</string>
+    <string name="sessions_load_failed">Sessions could not be loaded</string>
+    <string name="sessions_more_options">More options</string>
+    <string name="sessions_new_session_action">+ New session…</string>
+    <string name="sessions_no_tmux_sessions">No tmux sessions</string>
+    <string name="sessions_opening_tile">Opening tile</string>
+    <string name="sessions_pin_failed">The host key could not be pinned safely.</string>
+    <string name="sessions_cancelled">Connection cancelled. No host key was pinned.</string>
+    <string name="sessions_session_description">Session %1$s, %2$s, %3$s, %4$s</string>
+    <string name="sessions_session_details">%1$s • %2$s</string>
+    <string name="sessions_session_list">Session list</string>
+    <string name="sessions_session_name">Session name</string>
+    <string name="sessions_verify_host">Connection paused for host verification</string>
+    <string name="sessions_window_name_optional">Window name (optional)</string>
+    <string name="sessions_window_open">Open</string>
+</resources>

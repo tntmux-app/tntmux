@@ -1,0 +1,51 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "0.177.3",
+ "tmuxVersion": "3.6",
+ "program": "codex",
+ "scenario": "multi",
+ "width": 40,
+ "height": 24,
+ "command": "codex",
+ "title": "work",
+ "steps": [
+  {
+   "paste": "fix this:\n    return x + 1 if the quick brown fox jumps over the lazy dog"
+  }
+ ],
+ "expect": {
+  "input": "    return x + 1 if the quick brown fox jumps over the lazy dog"
+ },
+ "output": "G1s/MjAwNGgbWz40OzBtG1s+NXUbWz8xMDA0aBtbP3UbWz8xMDA3JHAbW2MbWzZuG10xMDs/G1wbXTExOz8bXBtbPzIwMjZoG1s/MjVsG1s/MTA0OWgbWz40OzBtG1s+NXUbWz8xMDA3bBtbPzEwMDBoG1s/MTAwMmgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1sxOzFIG1tKG1s/MjAyNmgbWz8yNWwbWzE7MkgbWzBtG1tLG1syOzI5SBtbMG0bW0sbWzM7MTNIG1swbRtbSxtbNDsySBtbMG0bW0sbWzU7MkgbWzBtG1tLG1s2OzJIG1swbRtbSxtbNzsySBtbMG0bW0sbWzg7MkgbWzBtG1tLG1s5OzJIG1swbRtbSxtbMTA7MkgbWzBtG1tLG1sxMTsySBtbMG0bW0sbWzEyOzJIG1swbRtbSxtbMTM7MkgbWzBtG1tLG1sxNDsySBtbMG0bW0sbWzE1OzJIG1swbRtbSxtbMTY7MkgbWzBtG1tLG1sxNzsySBtbMG0bW0sbWzE4OzJIG1swbRtbSxtbMTk7MkgbWzBtG1tLG1syMDsySBtbMG0bW0sbWzI0OzE4SBtbMG0bW0sbWzE7MUggG1syOzFIICAbWzM4OzI7OTk7MTY4OzI0ODs0OW0+XyAbWzFtG1szOTs0OW1PcGVuQUkgQ29kZXgbWzIybRtbMm0gKHYwLjE3Ny4zKRtbMzsxSBtbMjJtICAgICAbWzJtbG9hZGluZxtbNDsxSBtbMjJtIBtbNTsxSCAbWzY7MUggG1s3OzFIIBtbODsxSCAbWzk7MUggG1sxMDsxSCAbWzExOzFIIBtbMTI7MUggG1sxMzsxSCAbWzE0OzFIIBtbMTU7MUggG1sxNjsxSCAbWzE3OzFIIBtbMTg7MUggG1sxOTsxSCAbWzIwOzFIIBtbMjE7MUgbWzM5OzQ4OzI7MzA7MzA7MzBtICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjI7MUgbWzFt4oC6G1syMm0gG1sybUFzayBDb2RleCB0byBkbyBhbnl0aGluZxtbMjJtICAgICAgICAgICAgICAbWzIzOzFIICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjQ7MUgbWzM5OzQ5bSAgG1sxbRtbMzg7MjsxMTc7MTE3OzExNzs0OW0/G1syMm0gZm9yIHNob3J0Y3V0cxtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1szOzEySBtbMG0bW0sbWzM7NkgbWzJtfi93b3JrG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtdMDt3b3JrBxtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbXTc1MDE7c3RhdGU9aWRsZTphcHA9Y29kZXgbXBtbPzIwMjZoG1s/MjVsG1syMzszMUgbWzBtG1tLG1syMDsxSBtbMzk7NDg7MjszMDszMDszMG0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1syMTsxSBtbMW3igLobWzIxOzNIG1syMm0bWzJtQXNrIENvZGV4IHRvIGRvIGFueXRoaW5nG1syMjsxSBtbMjJtIBtbMjI7M0ggICAgICAgICAgICAgICAgICAgICAgICAbWzIzOzFIG1szOTs0OW0gIBtbMzg7MjsyNDY7MjI2OzE4Mzs0OW1jYW5hcnktbW9jayBkZWZhdWx0G1szODsyOzExNzsxMTc7MTE3OzQ5bSDCtyAbWzM4OzI7MTcxOzIyMzsxNjc7NDltfi93b3JrG1syNDszSBtbMW0bWzM4OzI7MTE3OzExNzsxMTc7NDlt4oaQG1syNDs5SBtbMjJtYWdlbhtbMjQ7MTRIcxtbMzk7NDltIBtbMzg7MjsxMTc7MTE3OzExNzs0OW3imqAgG1szODsyOzE5NjsxNjc7MTAzOzQ5bTEgd2FybmluZxtbMzg7MjsxMTc7MTE3OzExNzs0OW0gwrcgG1sxbWYyG1syMm0gdG8gdmlldxtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtdMDvioIsgd29yawcbXTA74qCZIHdvcmsHG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG10wO3dvcmsHG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1sxODsxSBtbMzk7NDg7MjszMDszMDszMG0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxOTsxSBtbMW3igLobWzIybSBmaXggdGhpczogICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjA7N0hyZXR1cm4bWzIwOzE0SHgbWzIwOzE2SCsbWzIwOzE4SDEbWzIwOzIwSGlmG1syMDsyM0h0aGUbWzIwOzI3SHF1aWNrG1syMDszM0hicm93bhtbMjE7MUggG1syMTszSGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZxtbMjQ7M0gbWzM5OzQ5bSAgICAgICAgICAgIBtbMzltG1s0OW0bWzBtG1syMTszMEgbWz8yNWgbWz8yMDI2bA==",
+ "screen": [
+  "",
+  "  >_ OpenAI Codex (v0.177.3)",
+  "     ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "› fix this:",
+  "      return x + 1 if the quick brown",
+  "  fox jumps over the lazy dog",
+  "",
+  "  canary-mock default · ~/work",
+  "               ⚠ 1 warning · f2 to view",
+  ""
+ ],
+ "cursor": [
+  29,
+  20
+ ]
+}

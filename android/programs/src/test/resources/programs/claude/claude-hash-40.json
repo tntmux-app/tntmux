@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "hash",
+ "width": 40,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "check"
+  },
+  {
+   "text": " e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzExQxtbMUIbWzFtQ2xhdWRlIENvZGUbWzI0RxtbMjJtG1szODs1OzI0Nm12Mi4xLjMxOQ0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1s0OW0bWzM4OzU7MjQ2bU9wdXMgNS41DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1BUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1syMEMbWzE1QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDigKYbWzM5bRtbMjQ7MUgbWzIyOzNIG1s+MHEbWz91G103NTAxOz8HG1tjG1s/MjAyNiRwG1tjG1tIDRtbMkMbWzIxQmNoZWNrG1s3bSANG1sxOEMbWzJCG1syN20bW0sbWzI0OzFIG1syMjs4SBtbSA0bWzIwQxtbMTZCG1szODs1OzI0Nm3il5AgbWVkaXVtIMK3IC9lZmZvcnQNG1sxQhtbMzg7NTsyNDRt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSADRtbMUIbWzM5beKdr8KgY2hlY2sbWzlHZTEwMGZiY2UwMDhjMDRlYzQwNjM3YWYwYWY5MWZiDRtbMkMbWzFCMmYwNWFlZWRjMjNmODU2YTJkM2MwYjE1ODA2MjVkNzU1ZTNiDRtbMUIgIGIwZjAwYjUwNjBlMzdhZGViNmVhNDllZDM1NGUwZGQ0NTBlYxtbSw0bWzFCICAbWzRHOWYbWzdHYWQzMTRlNGY0MTI2MTU5MzhjMDczYRtbN20gG1syN20bWzI0OzFIG1syMjsyOUgbW0gNG1syOEMbWzIxQiBub3cbWzdtIBtbMjdtG1syNDsxSBtbMjI7MzNI",
+ "screen": [
+  "",
+  "           Claude Code v2.1.319",
+  " ▐▛███▛█   Opus 5.5",
+  "▝▜██████▀  API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                    ◐ medium · /effort",
+  "────────────────────────────────────────",
+  "❯ check e100fbce008c04ec40637af0af91fb",
+  "  2f05aeedc23f856a2d3c0b1580625d755e3b",
+  "  b0f00b5060e37adeb6ea49ed354e0dd450ec",
+  "  c9fcad314e4f412615938c073a now",
+  "────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  32,
+  21
+ ]
+}

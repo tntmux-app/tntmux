@@ -1,0 +1,8 @@
+# Exact compiler pin (docs/practices/dependencies.md). Upgrades are reviewed PRs subject
+# to the 3-day cooling-off period; MSRV = this version.
+[toolchain]
+channel = "1.99.0"
+# llvm-tools: the coverage gate's llvm-profdata and llvm-cov (scripts/ci/rust_coverage.py), of this same compiler.
+components = ["rustfmt", "clippy", "llvm-tools"]
+# The Android ABIs :ffi packages (android/ffi/rust-library.properties), which rustup installs with it.
+targets = ["aarch64-linux-android", "x86_64-linux-android"]

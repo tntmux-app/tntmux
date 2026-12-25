@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "phases": [
+    "policy", "policy-fixtures", "ci-fixtures", "shellcheck", "workflow-security", "kotlin-format", "source-patch-provenance",
+    "emulator-lock-fixtures", "emulator-lifecycle-fixtures", "kotlinc-cache-fixtures",
+    "paste-contract-faults", "fmt", "clippy", "build", "test", "local-tmux", "harness-build", "harness-smoke",
+    "transport-openssh", "russh-clippy", "russh-unit", "transport-russh", "russh-soak",
+    "ffi", "jvm", "deny", "binding-fixtures", "dependency-analysis-canary", "jvm-robolectric",
+    "keyboard-seeds", "host-lint-coverage", "apk", "android", "android-keystore"
+  ],
+  "jobs": {
+    "rust": [
+      "fmt", "clippy", "build", "test", "local-tmux", "harness-build", "harness-smoke", "transport-openssh", "russh-clippy",
+      "russh-unit", "transport-russh", "russh-soak", "ffi", "jvm", "deny"
+    ],
+    "jvm": [
+      "policy", "policy-fixtures", "ci-fixtures", "shellcheck", "workflow-security", "kotlin-format", "source-patch-provenance", "emulator-lock-fixtures",
+      "emulator-lifecycle-fixtures", "kotlinc-cache-fixtures", "paste-contract-faults", "binding-fixtures",
+      "dependency-analysis-canary", "jvm-robolectric", "keyboard-seeds", "host-lint-coverage"
+    ],
+    "assembly": ["apk"],
+    "device": ["android"],
+    "keystore": ["android-keystore"]
+  }
+}

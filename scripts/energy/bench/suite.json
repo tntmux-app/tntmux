@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "about": "The benchmark suite (docs/benchmarking.md, \"The benchmark suite\"). Layout tiles are [x, y, width, height, cols, rows, fontDp] in desktop dp per slot w0..w4; the camera is x, y (the desktop point at the screen's top-left) and zoom. Interaction points are fractions of the screen.",
+  "layouts": {
+    "overview": {
+      "x": -10, "y": -10, "zoom": 0.45,
+      "tiles": [[0, 0, 400, 300, 80, 24, 8], [420, 0, 400, 300, 80, 24, 8], [0, 320, 400, 300, 80, 24, 8],
+                [420, 320, 400, 300, 80, 24, 8], [0, 640, 820, 300, 160, 24, 8]]
+    },
+    "overview_resized": {
+      "x": -10, "y": -10, "zoom": 0.45,
+      "tiles": [[0, 0, 400, 300, 64, 20, 8], [420, 0, 400, 300, 80, 24, 8], [0, 320, 400, 300, 80, 24, 8],
+                [420, 320, 400, 300, 80, 24, 8], [0, 640, 820, 300, 160, 24, 8]]
+    },
+    "zoomed": {
+      "x": -8, "y": -245, "zoom": 1.4,
+      "tiles": [[0, 0, 400, 300, 80, 24, 8], [420, 0, 400, 300, 80, 24, 8], [0, 320, 400, 300, 80, 24, 8],
+                [420, 320, 400, 300, 80, 24, 8], [0, 640, 820, 300, 160, 24, 8]]
+    },
+    "dashboards": {
+      "x": -10, "y": -10, "zoom": 0.45,
+      "tiles": [[0, 0, 400, 300, 80, 24, 8], [420, 0, 400, 300, 80, 24, 8], [0, 320, 400, 300, 80, 24, 8],
+                [420, 320, 400, 300, 80, 24, 8], [5000, 5000, 400, 300, 80, 24, 8]]
+    },
+    "single": {
+      "x": -1, "y": -1, "zoom": 1.0,
+      "tiles": [[0, 0, 390, 740, 70, 48, 9], [5000, 0, 400, 300, 80, 24, 8], [5000, 400, 400, 300, 80, 24, 8],
+                [5000, 800, 400, 300, 80, 24, 8], [5000, 1200, 400, 300, 80, 24, 8]]
+    },
+    "single_f": {
+      "x": -1, "y": -1, "zoom": 1.0, "wholePixelRows": true,
+      "tiles": [[0, 0, 390, 740, 70, 48, 9], [5000, 0, 400, 300, 80, 24, 8], [5000, 400, 400, 300, 80, 24, 8],
+                [5000, 800, 400, 300, 80, 24, 8], [5000, 1200, 400, 300, 80, 24, 8]]
+    },
+    "peek": {
+      "x": 30, "y": -10, "zoom": 0.5,
+      "tiles": [[0, 0, 400, 300, 80, 24, 8], [420, 0, 400, 300, 80, 24, 8], [0, 320, 400, 300, 80, 24, 8],
+                [420, 320, 400, 300, 80, 24, 8], [0, 640, 820, 300, 160, 24, 8]]
+    }
+  },
+  "mixes": {
+    "agents": {"layout": "overview", "slots": [["ink"], ["ratatui"], ["ink", {"seed": "2"}], ["scroll", {"lps": 2}], ["prompt"]]},
+    "agents_zoomed": {"layout": "zoomed", "slots": [["ink"], ["ratatui"], ["ink", {"seed": "2"}], ["scroll", {"lps": 2}], ["prompt"]]},
+    "agents_peek": {"layout": "peek", "slots": [["ratatui"], ["ink"], ["scroll", {"lps": 20}], ["ink", {"seed": "2"}], ["scroll", {"lps": 2}]]},
+    "dashboards": {"layout": "dashboards", "slots": [["top"], ["btop"], ["top", {"seed": "2"}], ["btop", {"seed": "2"}], ["idle"]]},
+    "quiet": {"layout": "overview", "slots": [["idle"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "ink": {"layout": "single", "slots": [["ink"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "codex": {"layout": "single", "slots": [["ratatui"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "scroll_2": {"layout": "single", "slots": [["scroll", {"lps": 2}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "scroll_20": {"layout": "single", "slots": [["scroll", {"lps": 20}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "build": {"layout": "single", "slots": [["scroll", {"lps": 200}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "flood": {"layout": "single", "slots": [["flood", {"bps": 600000}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "pager": {"layout": "single", "slots": [["pager"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "vim": {"layout": "single", "slots": [["vim"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "ink_f": {"layout": "single_f", "slots": [["ink"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "codex_f": {"layout": "single_f", "slots": [["ratatui"], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "scroll_20_f": {"layout": "single_f", "slots": [["scroll", {"lps": 20}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "build_f": {"layout": "single_f", "slots": [["scroll", {"lps": 200}], ["idle"], ["idle"], ["idle"], ["idle"]]},
+    "flood_f": {"layout": "single_f", "slots": [["flood", {"bps": 600000}], ["idle"], ["idle"], ["idle"], ["idle"]]}
+  },
+  "scenarios": {
+    "ink_alone": {"mix": "ink"},
+    "codex_alone": {"mix": "codex"},
+    "scroll_2": {"mix": "scroll_2"},
+    "scroll_20": {"mix": "scroll_20"},
+    "build": {"mix": "build"},
+    "flood": {"mix": "flood"},
+    "pager": {"mix": "pager"},
+    "vim": {"mix": "vim"},
+    "ink_alone_f": {"mix": "ink_f"},
+    "codex_alone_f": {"mix": "codex_f"},
+    "scroll_20_f": {"mix": "scroll_20_f"},
+    "build_f": {"mix": "build_f"},
+    "flood_f": {"mix": "flood_f"},
+    "focused_idle": {"mix": "quiet", "focus": 0},
+    "agents_overview": {"mix": "agents"},
+    "agents_zoomed": {"mix": "agents_zoomed"},
+    "agents_peek": {"mix": "agents_peek"},
+    "dashboards": {"mix": "dashboards"},
+    "pan": {"mix": "agents", "interaction": {"kind": "swipe", "from": [0.85, 0.75], "to": [0.35, 0.75], "ms": 500, "every": 1.2}},
+    "pinch": {"mix": "agents", "interaction": {"kind": "pinch", "center": [0.5, 0.55], "span": [0.2, 0.5], "ms": 400, "every": 1.5}},
+    "history_scroll": {"mix": "agents_zoomed", "focus": 0,
+                       "interaction": {"kind": "drag2", "from": [0.4, 0.4], "to": [0.4, 0.7], "ms": 400, "every": 1.5}},
+    "window_switch": {"mix": "agents", "extra_windows": ["x0"],
+                      "interaction": {"kind": "bench", "every": 2.0,
+                                      "commands": [["window", "{tile:0}", "{window:x0}"], ["window", "{tile:0}", "{window:w0}"]]},
+                      "teardown_bench": [["window", "{tile:0}", "{window:w0}"]]},
+    "pane_split": {"mix": "agents",
+                   "interaction": {"kind": "tmux", "every": 2.0,
+                                   "commands": [["tmux", "split-window", "-d", "-t", "={session}:w2.{top-left}"],
+                                                ["tmux", "resize-pane", "-Z", "-t", "={session}:w2.{top-left}"],
+                                                ["tmux", "resize-pane", "-Z", "-t", "={session}:w2.{top-left}"],
+                                                ["tmux", "kill-pane", "-a", "-t", "={session}:w2.{top-left}"]]},
+                   "teardown_tmux": [["tmux", "kill-pane", "-a", "-t", "={session}:w2.{top-left}"]]},
+    "tile_resize": {"mix": "agents",
+                    "interaction": {"kind": "bench", "every": 3.0,
+                                    "commands": [["layout", "{layout:overview_resized}"], ["layout", "{layout:overview}"]]}},
+    "fullscreen_swipe": {"mix": "agents", "focus": 0, "fullscreen": true,
+                         "interaction": {"kind": "drag2", "from": [0.75, 0.5], "to": [0.25, 0.5], "ms": 350, "every": 1.5}},
+    "typing": {"mix": "agents", "focus": 4, "interaction": {"kind": "text", "text": "ls", "every": 0.5}},
+    "return": {"mix": "agents", "seconds": 130, "interaction": {"kind": "return", "after": 5, "background_s": 90}}
+  },
+  "subsets": {
+    "smoke": ["ink_alone", "agents_overview"],
+    "everyday": ["agents_overview", "agents_zoomed", "dashboards", "build", "pan"],
+    "tui_programs": ["ink_alone", "codex_alone", "agents_overview", "agents_zoomed", "dashboards"],
+    "output_rates": ["ink_alone", "build", "flood", "agents_overview"],
+    "tiled_views": ["agents_overview", "agents_zoomed", "agents_peek", "dashboards"],
+    "whole_pixel_rows": ["ink_alone_f", "codex_alone_f", "scroll_20_f", "build_f", "flood_f"],
+    "full": ["ink_alone", "codex_alone", "scroll_2", "scroll_20", "build", "flood", "pager", "vim", "focused_idle",
+             "agents_overview", "agents_zoomed", "agents_peek", "dashboards", "pan", "pinch", "history_scroll", "window_switch",
+             "pane_split", "tile_resize", "fullscreen_swipe", "typing", "return"]
+  }
+}

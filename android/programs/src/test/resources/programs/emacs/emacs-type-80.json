@@ -1,0 +1,99 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "28.2",
+ "tmuxVersion": "3.6",
+ "program": "emacs",
+ "scenario": "type",
+ "width": 80,
+ "height": 24,
+ "command": "emacs",
+ "title": "115b6bb8fa29",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire"
+ },
+ "output": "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",
+ "screen": [
+  "File Edit Options Buffers Tools Text Help",
+  "the quick brown\tfox jumps over the lazy\tdog while the cat sleeps by the\twarm fi\\",
+  "re",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "-UUU:**--F1  notes.txt      All L1     (Text) ----------------------------------",
+  "",
+  ""
+ ],
+ "cursor": [
+  2,
+  2
+ ]
+}

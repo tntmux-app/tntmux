@@ -1,0 +1,3 @@
+# Google Python style guide formatting settings
+# (https://google.github.io/styleguide/pyguide.html): 80-column lines.
+line-length = 80

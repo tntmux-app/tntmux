@@ -1,0 +1,9 @@
+id: kotlin-global-scope
+valid:
+  - "import kotlinx.coroutines.GlobalScope"
+  - "fun f() { scope.launch { } }"
+invalid:
+  - "fun f() { GlobalScope.launch { } }"
+  - "fun f() { kotlinx.coroutines.GlobalScope.launch { } }"
+  - "typealias G = GlobalScope"
+  - "import kotlinx.coroutines.GlobalScope as GS"

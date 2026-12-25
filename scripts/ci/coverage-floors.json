@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "patch": 90,
+  "kotlin": {
+    "critical_sources": {
+      "hosts": [
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/HostConnectionConfig.kt",
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/RecoveryClassification.kt",
+        "android/core/data/src/main/kotlin/com/tntmux/core/data/HostStore.kt",
+        "android/core/discovery/src/main/kotlin/com/tntmux/core/discovery/TailscaleDiscovery.kt",
+        "android/core/model/src/main/kotlin/com/tntmux/core/model/HostModels.kt",
+        "android/core/model/src/main/kotlin/com/tntmux/core/model/HostValidation.kt",
+        "android/core/model/src/main/kotlin/com/tntmux/core/model/PasswordPolicy.kt",
+        "android/core/model/src/main/kotlin/com/tntmux/core/model/TokenPolicy.kt",
+        "android/core/secrets/src/main/kotlin/com/tntmux/core/secrets/TokenStore.kt",
+        "android/core/tmux/src/main/kotlin/com/tntmux/core/tmux/AppCredentials.kt",
+        "android/core/ui/src/main/kotlin/com/tntmux/core/ui/BarColorPicker.kt",
+        "android/core/ui/src/main/kotlin/com/tntmux/core/ui/BarPalette.kt",
+        "android/feature/hosts/src/main/kotlin/com/tntmux/feature/hosts"
+      ],
+      "keys": [
+        "android/core/keyvault/src/main/kotlin/com/tntmux/core/keyvault",
+        "android/feature/keys/src/main/kotlin/com/tntmux/feature/keys"
+      ],
+      "sessions": [
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/SessionFailures.kt",
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/SessionIdentityConversions.kt",
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/SessionService.kt",
+        "android/core/connections/src/main/kotlin/com/tntmux/core/connections/SessionWindowLabels.kt",
+        "android/core/tmux/src/main/kotlin/com/tntmux/core/tmux/FfiSessionService.kt",
+        "android/feature/sessions/src/main/kotlin/com/tntmux/feature/sessions"
+      ]
+    },
+    "total": {"line": 98.7, "branch": 94.6},
+    "critical": {
+      "hosts": {"line": 98.6, "branch": 92.6},
+      "keys": {"line": 99.0, "branch": 99.0},
+      "sessions": {"line": 98.8, "branch": 90.7}
+    }
+  },
+  "rust": {
+    "total": {"line": 82.1, "region": 82.0},
+    "critical": {
+      "crates/tntmux-core/src/client": {"line": 91.0, "region": 89.3},
+      "crates/tntmux-core/src/control": {"line": 95.9, "region": 95.5},
+      "crates/tntmux-core/src/hostkey": {"line": 89.9, "region": 84.2},
+      "crates/tntmux-core/src/keys.rs": {"line": 99.0, "region": 95.2},
+      "crates/tntmux-core/src/transport": {"line": 73.5, "region": 73.3}
+    }
+  },
+  "rust_harness": {
+    "total": {"line": 90.3, "region": 89.7},
+    "critical": {
+      "crates/tntmux-core/src/client": {"line": 89.3, "region": 88.5},
+      "crates/tntmux-core/src/control": {"line": 96.5, "region": 96.0},
+      "crates/tntmux-core/src/hostkey": {"line": 89.9, "region": 84.2},
+      "crates/tntmux-core/src/keys.rs": {"line": 99.0, "region": 95.2},
+      "crates/tntmux-core/src/transport": {"line": 94.0, "region": 92.0}
+    }
+  }
+}

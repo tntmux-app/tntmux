@@ -1,0 +1,29 @@
+id: kotlin-unlimited-channel
+language: kotlin
+severity: error
+message: "An unlimited channel grows without bound under load: give it a capacity and an overflow policy."
+rule:
+  any:
+    - pattern: Channel.UNLIMITED
+    - pattern: Channel.Factory.UNLIMITED
+    - pattern: kotlinx.coroutines.channels.Channel.UNLIMITED
+    # UNLIMITED alone, where the file imports Channel's.
+    - kind: simple_identifier
+      regex: ^UNLIMITED$
+      not:
+        any:
+          - inside:
+              kind: navigation_expression
+          - inside:
+              stopBy: end
+              kind: import_header
+      inside:
+        stopBy: end
+        kind: source_file
+        has:
+          stopBy: end
+          kind: import_header
+          regex: '\bChannel(?:\.Factory)?\.UNLIMITED\b'
+    # An import that renames it would hide its calls.
+    - kind: import_header
+      regex: '\bUNLIMITED\s+as\b'

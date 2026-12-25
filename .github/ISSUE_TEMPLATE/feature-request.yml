@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement or new capability for TNTmux.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the workflow or limitation you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how you expect TNTmux to behave and any alternatives you considered.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (optional)
+      description: App version, Android version, tmux version, and server OS, if relevant. Never paste host names, addresses, keys, or secrets.

@@ -1,0 +1,47 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "590",
+ "tmuxVersion": "3.6",
+ "program": "less",
+ "scenario": "view",
+ "width": 40,
+ "height": 24,
+ "command": "less",
+ "title": "115b6bb8fa29",
+ "steps": [],
+ "expect": {
+  "input": null
+ },
+ "output": "G1s/MTA0OWgbWz8xaBs9DXRoZSBxdWljayBicm93biBmb3gganVtcHMgb3ZlciB0aGUgbGF6eSAgCGRvZyB3aGlsZSB0aGUgY2F0IHNsZWVwcyBieSB0aGUgd2FybSBmaXIgCGUgYW5kIHRoZSByYWluIGtlZXBzIGZhbGxpbmcgb3V0c2lkZQ0KG1s3bWxvbmcudHh0IChFTkQpG1syN20bW0s=",
+ "screen": [
+  "the quick brown fox jumps over the lazy",
+  "dog while the cat sleeps by the warm fir",
+  "e and the rain keeps falling outside",
+  "long.txt (END)",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  14,
+  3
+ ]
+}

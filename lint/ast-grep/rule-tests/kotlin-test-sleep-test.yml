@@ -1,0 +1,12 @@
+id: kotlin-test-sleep
+valid:
+  - "fun f() = runTest { advanceTimeBy(50) }"
+  - "fun f() { clock.sleep(50) }"
+  - "import java.lang.Thread"
+invalid:
+  - "fun f() { Thread.sleep(50) }"
+  - "fun f() { SystemClock.sleep(50) }"
+  - "fun f() { android.os.SystemClock.sleep(50) }"
+  - "fun f() { java.lang.Thread.sleep(50) }"
+  - "fun f() { TimeUnit.MILLISECONDS.sleep(50) }"
+  - "import java.lang.Thread.sleep"

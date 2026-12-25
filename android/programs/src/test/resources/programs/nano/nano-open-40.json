@@ -1,0 +1,47 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "7.2",
+ "tmuxVersion": "3.6",
+ "program": "nano",
+ "scenario": "open",
+ "width": 40,
+ "height": 24,
+ "command": "nano",
+ "title": "115b6bb8fa29",
+ "steps": [],
+ "expect": {
+  "copy": "the quick brown fox jumps over the lazy"
+ },
+ "output": "G1s/MjAwNGgbKEIbKTAbWz8xMDQ5aBtbMTsyNHIbW20PG1s0bBtbMzk7NDltG1s/MWgbPRtbPzFoGz0bWz8yNWwbWzM5OzQ5bRtbbQ8bW0gbW0obWzIyOzE0SBtbMDs3bQ9bIFJlYWRpbmcuLi4gXRtbbQ8bWzIyOzEzSBtbMDs3bQ9bIFJlYWQgMSBsaW5lIF0bW20PG1tIG1swOzdtDyAgR05VIG5hbm8gNy4yICAgIGxvbmcudHh0ICAgICAgICAgICAgICAbWzE7MzlIG1ttDw0bWzIzZBtbMDs3bQ9eRxtbbQ8gSGVscCAgIBtbMDs3bQ9eTxtbbQ8gV3JpdGUgTxtbMDs3bQ9eVxtbbQ8gV2hlcmUgSRtbMDs3bQ9eSxtbbQ8gQ3V0DRtbMjRkG1swOzdtD15YG1ttDyBFeGl0ICAgG1swOzdtD15SG1ttDyBSZWFkIEZpG1swOzdtD15cG1ttDyBSZXBsYWNlG1swOzdtD15VG1ttDyBQYXN0ZQ0bWzJkdGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5G1swOzdtDz4bWzI7MUgbW20PG1szNGgbWz8yNWg=",
+ "screen": [
+  "  GNU nano 7.2    long.txt",
+  "the quick brown fox jumps over the lazy>",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "            [ Read 1 line ]",
+  "^G Help   ^O Write O^W Where I^K Cut",
+  "^X Exit   ^R Read Fi^\\ Replace^U Paste",
+  ""
+ ],
+ "cursor": [
+  0,
+  1
+ ]
+}

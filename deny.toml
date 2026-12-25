@@ -1,0 +1,52 @@
+# cargo-deny configuration (docs/practices/dependencies.md). CI runs `cargo deny --locked check`.
+
+[graph]
+all-features = true
+# Contributor hosts and the two Android ABIs. No TNTmux build targets WebAssembly.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "aarch64-linux-android",
+    "x86_64-linux-android",
+]
+
+[licenses]
+# Allow-list only; anything else (notably GPL/AGPL) fails closed.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+]
+# Scoped MPL-2.0 exception: FFI/bindings tooling only
+# (docs/practices/dependencies.md). MPL-2.0 is file-level
+# copyleft; obligations attach only to modified MPL files.
+exceptions = [
+    { name = "uniffi", allow = ["MPL-2.0"] },
+    { name = "uniffi_core", allow = ["MPL-2.0"] },
+    { name = "uniffi_macros", allow = ["MPL-2.0"] },
+    { name = "uniffi_meta", allow = ["MPL-2.0"] },
+    { name = "uniffi_internal_macros", allow = ["MPL-2.0"] },
+    { name = "uniffi_pipeline", allow = ["MPL-2.0"] },
+    { name = "uniffi_udl", allow = ["MPL-2.0"] },
+    { name = "uniffi_bindgen", allow = ["MPL-2.0"] },
+    { name = "uniffi_build", allow = ["MPL-2.0"] },
+    { name = "uniffi_checksum_derive", allow = ["MPL-2.0"] },
+]
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# In-workspace path deps carry no version by design; registry wildcards
+# remain forbidden.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

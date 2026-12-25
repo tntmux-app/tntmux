@@ -1,0 +1,91 @@
+(?-i)AGP
+(?-i)AOSP
+(?-i)API
+(?-i)ART
+(?-i)AWS
+(?-i)Add tile
+(?-i)Android(?! device)
+(?-i)Antigravity CLI
+(?-i)Backspaces?
+(?-i)Bigger text
+(?-i)Bun
+(?-i)CBC
+(?-i)CI
+(?-i)CPU
+(?-i)CSI
+(?-i)Choose session
+(?-i)Claude
+(?-i)Claude Code
+(?-i)Codecov
+(?-i)Codex
+(?-i)Compose
+(?-i)Continue output
+(?-i)Copilot CLI
+(?-i)Ctrl
+(?-i)DNS
+(?-i)DSA
+(?-i)EOF
+(?-i)ESC
+(?-i)Ed25519
+(?-i)Ed448
+(?-i)Esc
+(?-i)Ethernet
+(?-i)Gboard
+(?-i)Gemini
+(?-i)Gemini CLI
+(?-i)Gradle
+(?-i)JNA
+(?-i)JSON
+(?-i)JVM
+(?-i)JaCoCo
+(?-i)Keystore
+(?-i)Kill pane
+(?-i)Kill session
+(?-i)Kill window
+(?-i)Mac
+(?-i)MagicDNS
+(?-i)Material
+(?-i)Mode: Character
+(?-i)Mode: Line
+(?-i)Mode: Word
+(?-i)Move left
+(?-i)Neovim
+(?-i)New macro
+(?-i)OSC
+(?-i)OpenSSH
+(?-i)OpenTUI
+(?-i)PBKDF2
+(?-i)PKCS
+(?-i)Pin & connect
+(?-i)PuTTY
+(?-i)Python
+(?-i)REP
+(?-i)RSA
+(?-i)Read Last Output
+(?-i)Rename session
+(?-i)Resize panes
+(?-i)Retry now
+(?-i)Robolectric
+(?-i)Rust
+(?-i)SEC1
+(?-i)SGR
+(?-i)SHA
+(?-i)Select All
+(?-i)Select All Visible
+(?-i)Show keyboard
+(?-i)Show password
+(?-i)Skia
+(?-i)Status: Accepted
+(?-i)TCP
+(?-i)TNTmux
+(?-i)Tailscale
+(?-i)Tailscale CLI
+(?-i)Unix
+(?-i)application cursor
+(?-i)kill path
+(?-i)termlib
+(?-i)tmux
+(?-i)touch exploration
+(?-i)touch slop
+(?-i)visual
+(?-i)windows

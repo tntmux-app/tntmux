@@ -1,0 +1,99 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "type",
+ "width": 80,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1szOW0bWzQ5bRtbMW1DbGF1ZGUgQ29kZRtbMjRHG1syMm0bWzM4OzU7MjQ2bXYyLjEuMzE5DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1PcHVzIDUuNSDCtyBBUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1s2MEMbWzE2QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDCtyDihpAgZm9yIGFnZW50cxtbMzltG1syNDsxSBtbMjI7M0gbWz4wcRtbP3UbXTc1MDE7PwcbW2MbWz8yMDI2JHAbW2MbW0gNG1syQxtbMjFCdGhlG1s3bSANG1sxOEMbWzJCG1syN20bW0sbWzI0OzFIG1syMjs2SBtbSA0bWzVDG1syMUIgcXVpY2sbWzdtIBtbMjdtG1syNDsxSBtbMjI7MTJIG1tIDRtbMTFDG1syMUIgYnJvd24bWzdtIBtbMjdtG1syNDsxSBtbMjI7MThIG1tIDRtbMTdDG1syMUIgZm94G1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzIySBtbSA0bWzIxQxtbMjFCIGp1bXBzG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzI4SBtbSA0bWzI3QxtbMjFCIG92ZXIbWzdtIBtbMjdtG1syNDsxSBtbMjI7MzNIG1tIDRtbMzJDG1syMUIgdGhlG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzM3SBtbSA0bWzM2QxtbMjFCIGxhenkbWzdtIBtbMjdtG1syNDsxSBtbMjI7NDJIG1tIDRtbNDFDG1syMUIgZG9nG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzQ2SBtbSA0bWzQ1QxtbMjFCIHdoaWxlG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzUySBtbSA0bWzUxQxtbMjFCIHRoZRtbN20gG1syN20bWzI0OzFIG1syMjs1NkgbW0gNG1s1NUMbWzIxQiBjYXQbWzdtIBtbMjdtG1syNDsxSBtbMjI7NjBIG1tIDRtbNTlDG1syMUIgc2xlZXBzG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzY3SBtbSA0bWzY2QxtbMjFCIGJ5G1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzcwSBtbSA0bWzY5QxtbMjFCIHRoZRtbN20gG1syN20bWzI0OzFIG1syMjs3NEgbW0gNG1s3M0MbWzIxQiB3YXJtG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzc5SBtbSA0bWzYwQxtbMThCG1szODs1OzI0Nm3il5AgbWVkaXVtIMK3IC9lZmZvcnQNG1sxQhtbMzg7NTsyNDRt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSADRtbMUIbWzM5beKdr8KgdGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZyB3aGlsZSB0aGUgY2F0IHNsZWVwcyBieSB0aGUgd2FybRtbSw0bWzFCICBmaXJlG1s3bSAbWzI3bRtbSxtbMjQ7MUgbWzIyOzdI",
+ "screen": [
+  "",
+  " ▐▛███▛█   Claude Code v2.1.319",
+  "▝▜██████▀  Opus 5.5 · API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                                                            ◐ medium · /effort",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "❯ the quick brown fox jumps over the lazy dog while the cat sleeps by the warm",
+  "  fire",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  6,
+  21
+ ]
+}

@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Keep decoded remote clipboard text
+
+Description: Fix. OSC 52 already supplies decoded clipboard text. Upstream could
+ deliver that payload directly so that text which is itself valid base64
+ survives a copy.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../main/java/org/connectbot/terminal/TerminalEmulator.kt  | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index f92d1feabfa472609a3969d8242afd44c3f98a37..d6970f4f72e185b5dca7b02a861658face2da957 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -1242,7 +1242,12 @@ internal class TerminalEmulatorImpl(
+         val payload = textDecoder.accept(kind, command, data, initial, final) ?: return 1
+         return when (kind) {
+             TerminalTextDecoder.PROPERTY -> setTermProp(command, TerminalProperty.StringValue(payload))
+-            TerminalTextDecoder.CLIPBOARD -> if (payload.isEmpty()) 1 else onOscSequence(52, "c;$payload", 0, 0)
++            // TNTmux: libvterm already decoded OSC 52's base64: decoding the text again would garble any
++            // copy that happens to be valid base64, such as a commit hash or "main".
++            TerminalTextDecoder.CLIPBOARD -> {
++                if (payload.isNotEmpty()) handler.post { onClipboardCopy?.invoke(payload) }
++                1
++            }
+             else -> onOscSequence(command, payload, cursorRow, cursorCol)
+         }
+     }

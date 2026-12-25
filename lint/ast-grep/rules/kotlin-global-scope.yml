@@ -1,0 +1,15 @@
+id: kotlin-global-scope
+language: kotlin
+severity: error
+message: "GlobalScope's work outlives its owner: launch it in the owner's CoroutineScope, which cancels it."
+rule:
+  any:
+    - any: [{kind: simple_identifier}, {kind: type_identifier}]
+      regex: ^GlobalScope$
+      not:
+        inside:
+          stopBy: end
+          kind: import_header
+    # An import that renames it would hide its calls.
+    - kind: import_header
+      regex: '\bGlobalScope\s+as\b'

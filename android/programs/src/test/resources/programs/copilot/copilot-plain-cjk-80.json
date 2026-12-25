@@ -1,0 +1,69 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.0.125",
+ "tmuxVersion": "3.6",
+ "program": "copilot",
+ "scenario": "cjk",
+ "width": 80,
+ "height": 24,
+ "command": "node",
+ "title": "GitHub Copilot",
+ "steps": [
+  {
+   "text": "雪が降る日は静かな町を歩いて帰りましょう"
+  },
+  {
+   "text": " 안녕하세요"
+  },
+  {
+   "text": " 반갑습니다"
+  },
+  {
+   "text": " 오늘"
+  },
+  {
+   "text": " 날씨가"
+  },
+  {
+   "text": " 정말"
+  },
+  {
+   "text": " 좋네요"
+  }
+ ],
+ "expect": {
+  "input": "雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가 정말 좋네요"
+ },
+ "output": "G1s+NDsybRtbP3UbWz8xMDQ5aBtbPzIwMDRoG1s/MTAwNGgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1s/MTIkcBtbPzEwMDckcBtbYxtbSBtbMkobWz5xG10xMDs/G1wbXTExOz8bXBtdNDswOz8bXBtdNDsxOz8bXBtdNDsyOz8bXBtdNDszOz8bXBtdNDs0Oz8bXBtdNDs1Oz8bXBtdNDs2Oz8bXBtdNDs3Oz8bXBtdNDs4Oz8bXBtdNDs5Oz8bXBtdNDsxMDs/G1wbXTQ7MTE7PxtcG100OzEyOz8bXBtdNDsxMzs/G1wbXTQ7MTQ7PxtcG100OzE1Oz8bXBtbPzEybBtbPzI1bBtbMjI7MHQbXTA7R2l0SHViIENvcGlsb3QHG1B0bXV4OxsbXTc1MDE7c3RhdGU9aWRsZTphcHA9Y29waWxvdBsbXBtcG1tIG1sySiAbWzE7OTc7NDRtW0N1cnJlbnRdG1ttICBTZXNzaW9ucyAgG1sybSBJc3N1ZXMgG1ttIBtbMm0gUHVsbCByZXF1ZXN0cyAbW20gIEdpc3RzG1s/OTk2bg0KDQobWzI7OTBt4pWt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pWuDQrilIIbWzc2Q+KUgg0K4pSCG1ttIBtbMzRtIOKVreKUgOKVruKVreKUgOKVrhtbNTszOUgbWzI7OTBt4pSCG1ttICAbWzE7MzRtR2V0dGluZyBzdGFydGVkG1syMUMbWzA7Mjs5MG3ilIINCuKUghtbbSAbWzM0bSDilbDilIDila/ilbDilIDila8bW20gIENvcGlsb3QgdjEuMC4xMjUgdXNlcyBBSS4gIBtbMjs5MG3ilIIbW20gIFVzZSB0aGUgdGFicyBhYm92ZSB0byBleHBsb3JlIHlvdXLigKYgG1syOzkwbeKUgg0K4pSCG1ttIBtbMzVtIOKWiCAbWzk2beKWmOKWnRtbMzVtIOKWiBtbbSAgQ2hlY2sgZm9yIG1pc3Rha2VzLhtbNzszOUgbWzI7OTBt4pSCG1ttICAvbW9kZWwg4oCUIFN3aXRjaCBtb2RlbHMgYWNyb3NzIHByb3bigKYgG1syOzkwbeKUgg0K4pSCG1ttIBtbMzVtICDilpTilpTilpTilpQgG1s4OzM5SBtbMjs5MG3ilIIbWzM4Q+KUgg0K4pSCG1s3NkPilIINCuKVsOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKVrxtbbQ0bWzlCG1sxOzM0bVBsZWFzZSB1c2UgL2xvZ2luIHRvIHNpZ24gaW4gdG8gdXNlIENvcGlsb3QNChtbQxtbbX4vd29yaxtbMjA7MzNIUnVuIG9uOiBUaGlzIGNvbXB1dGVyIBtbMW1jdHJsK2UbW20gY2hhbmdlIGVudmlyb25tZW50DQobWzJt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSADQ0KG1tt4p2vDQobWzJt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSADQ0KG1tDG1swOzk0beKXjxtbbSAbWzk0bUwbWzM0bW9hZGluZzobW20bWzIyOzNIG1s/MjVoG1s/MjVsG1syNDsxMkgbWzM0bSAzIHNraWxscxtbbRtbMjI7M0gbWz8yNWgbWz8yNWwNCg0KIBtbMW3ihpAbW20gb3BlbiBzaWRlYmFyIMK3IEludGVyYWN0aXZlIMK3IE1hbnVhbCBBcHByb3ZhbCDCtyAbWzFtLxtbbSBjb21tYW5kcyDCtyAbWzFtdGFiG1ttIG5leHQgdGFiG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbOTZt4pW04pW2G1szNW0gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbOTZtICAbWzM1bSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1s5Nm3ilbTilbYbWzM1bSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1s5Nm3ilpjilp0bWzM1bSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1s5Nm3ilbTilbYbWzM1bSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1s5Nm0gIBtbMzVtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzc7NkgbWzk2beKVtOKVthtbMzVtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzc7NkgbWzk2beKWmOKWnRtbMzVtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzc7NkgbWzk2beKVtOKVthtbMzVtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzc7NkgbWzk2bSAgG1szNW0gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbOTZt4pW04pW2G1szNW0gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbOTZt4paY4padG1szNW0gG1ttG1syMjszSBtbPzI1aBtbPzI1bOmbquOBjOmZjeOCi+aXpeOBr+mdmeOBi+OBqueUuuOCkuatqeOBhOOBpuW4sOOCiuOBvuOBl+OCh+OBhg0KDQogSW50ZXJhY3RpdmUgwrcgTWFudWFsIEFwcHJvdmFsIMK3IBtbMW1AG1ttIGZpbGVzL3Nlc3Npb25zIMK3IBtbMW0jG1ttIGlzc3VlcxtbSxtbMjI7NDNIG1s/MjVoG1s/MjVsIOyViOuFle2VmOyEuOyalBtbPzI1aBtbPzI1bCDrsJjqsJHsirXri4jri6QbWz8yNWgbWz8yNWwg7Jik64qYG1s/MjVoG1s/MjVsIOuCoOyUqOqwgBtbPzI1aBtbPzI1bBtbMTE7MjJyG1syMjsxSA0KG1tyG1syMjszSOygleunkBtbPzI1aBtbPzI1bCDsoovrhKTsmpQbWz8yNWg=",
+ "screen": [
+  " [Current]  Sessions   Issues   Pull requests   Gists",
+  "",
+  "╭────────────────────────────────────────────────────────────────────────────╮",
+  "│                                                                            │",
+  "│  ╭─╮╭─╮                             │  Getting started                     │",
+  "│  ╰─╯╰─╯  Copilot v1.0.125 uses AI.  │  Use the tabs above to explore your… │",
+  "│  █ ▘▝ █  Check for mistakes.        │  /model — Switch models across prov… │",
+  "│   ▔▔▔▔                              │                                      │",
+  "│                                                                            │",
+  "╰────────────────────────────────────────────────────────────────────────────╯",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Please use /login to sign in to use Copilot",
+  " ~/work                         Run on: This computer ctrl+e change environment",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "❯ 雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가",
+  "  정말 좋네요",
+  "────────────────────────────────────────────────────────────────────────────────",
+  " Interactive · Manual Approval · @ files/sessions · # issues",
+  ""
+ ],
+ "cursor": [
+  13,
+  21
+ ]
+}

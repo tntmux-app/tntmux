@@ -1,0 +1,300 @@
+{
+ "name": "delete-gesture",
+ "steps": "delslide:-450",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo one two three",
+ "after": "",
+ "sent": "",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    18,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5547,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5553,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5554,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5556,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5557,
+   "call": "setSelection",
+   "args": [
+    13,
+    18
+   ]
+  },
+  {
+   "t": 5559,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5560,
+   "call": "report",
+   "args": [
+    13,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5563,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5564,
+   "call": "setSelection",
+   "args": [
+    9,
+    18
+   ]
+  },
+  {
+   "t": 5566,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5566,
+   "call": "report",
+   "args": [
+    9,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5667,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5669,
+   "call": "setSelection",
+   "args": [
+    5,
+    18
+   ]
+  },
+  {
+   "t": 5670,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5671,
+   "call": "report",
+   "args": [
+    5,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5768,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5768,
+   "call": "setSelection",
+   "args": [
+    0,
+    18
+   ]
+  },
+  {
+   "t": 5769,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5769,
+   "call": "report",
+   "args": [
+    0,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5788,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5790,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5791,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5792,
+   "call": "report",
+   "args": [
+    0,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5794,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5795,
+   "call": "setSelection",
+   "args": [
+    18,
+    18
+   ]
+  },
+  {
+   "t": 5797,
+   "call": "deleteSurroundingText",
+   "args": [
+    18,
+    0
+   ]
+  },
+  {
+   "t": 5805,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5807,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5813,
+   "sent": ""
+  },
+  {
+   "t": 5815,
+   "sent": ""
+  },
+  {
+   "t": 5816,
+   "sent": ""
+  },
+  {
+   "t": 5817,
+   "sent": ""
+  },
+  {
+   "t": 5818,
+   "sent": ""
+  },
+  {
+   "t": 5820,
+   "sent": ""
+  },
+  {
+   "t": 5821,
+   "sent": ""
+  },
+  {
+   "t": 5822,
+   "sent": ""
+  },
+  {
+   "t": 5823,
+   "sent": ""
+  },
+  {
+   "t": 5824,
+   "sent": ""
+  },
+  {
+   "t": 5824,
+   "sent": ""
+  },
+  {
+   "t": 5825,
+   "sent": ""
+  },
+  {
+   "t": 5826,
+   "sent": ""
+  },
+  {
+   "t": 5827,
+   "sent": ""
+  },
+  {
+   "t": 5828,
+   "sent": ""
+  },
+  {
+   "t": 5829,
+   "sent": ""
+  },
+  {
+   "t": 5829,
+   "sent": ""
+  },
+  {
+   "t": 5830,
+   "sent": ""
+  },
+  {
+   "t": 5856,
+   "screen": "$ echo one two thre",
+   "command": "echo one two thre"
+  },
+  {
+   "t": 5912,
+   "screen": "$ ",
+   "command": ""
+  }
+ ]
+}

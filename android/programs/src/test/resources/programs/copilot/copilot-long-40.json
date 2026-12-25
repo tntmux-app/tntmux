@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.0.125",
+ "tmuxVersion": "3.6",
+ "program": "copilot",
+ "scenario": "long",
+ "width": 40,
+ "height": 24,
+ "command": "node",
+ "title": "GitHub Copilot",
+ "steps": [
+  {
+   "text": "see"
+  },
+  {
+   "text": " https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "see https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire now"
+ },
+ "output": "G1s+NDsybRtbP3UbWz8xMDQ5aBtbPzIwMDRoG1s/MTAwNGgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1s/MTIkcBtbPzEwMDckcBtbYxtbSBtbMkobWz5xG10xMDs/G1wbXTExOz8bXBtdNDswOz8bXBtdNDsxOz8bXBtdNDsyOz8bXBtdNDszOz8bXBtdNDs0Oz8bXBtdNDs1Oz8bXBtdNDs2Oz8bXBtdNDs3Oz8bXBtdNDs4Oz8bXBtdNDs5Oz8bXBtdNDsxMDs/G1wbXTQ7MTE7PxtcG100OzEyOz8bXBtdNDsxMzs/G1wbXTQ7MTQ7PxtcG100OzE1Oz8bXBtbPzEybBtbPzI1bBtbMjI7MHQbXTA7R2l0SHViIENvcGlsb3QHG1B0bXV4OxsbXTc1MDE7c3RhdGU9aWRsZTphcHA9Y29waWxvdBsbXBtcG1tIG1sySiAbWzE7OTc7NDRtW0N1cnJlbnRdG1ttICBTZXNzaW9ucyAgG1sybSBJc3N1ZXMgG1ttIOKGkhtdMTE7IzBEMTExNwcbXTEwOyNGMEY2RkMHG1s/OTk2bhtbPzIwMzFoDSAbWzE7Mzg7MjsyNTU7MjU1OzI1NTs0ODsyOzk7MTA1OzIxOG0gQ3VycmVudCAbW20gG1szODsyOzE3NzsxODY7MTk2OzQ4OzI7MjA7Mjc7MzRtIFNlc3Npb25zIBtbbSAbWzI7Mzg7MjsxNDU7MTUyOzE2MW0gSXNzdWVzIBtbMjJtIOKGkiAgDQoNChtbMzRtICDila3ilIDila7ila3ilIDila4NCiAg4pWw4pSA4pWv4pWw4pSA4pWvG1ttICBDb3BpbG90IHYxLjAuMTI1IHVzZXMgQUkuDQobWzM1bSAg4paIIBtbOTZt4paY4padG1szNW0g4paIG1ttICBDaGVjayBmb3IgbWlzdGFrZXMuDQobWzM1bSAgIOKWlOKWlOKWlOKWlCAbW20NG1szQRtbMzg7Mjs0ODsxNDg7MjU1bSAg4pWt4pSA4pWu4pWt4pSA4pWuDQogIOKVsOKUgOKVr+KVsOKUgOKVrxtbbSAgG1szODsyOzE0NTsxNTI7MTYxbUNvcGlsb3QgdjEuMC4xMjUgdXNlcyBBSS4NChtbMzg7MjsxMzM7NTI7MjQzbSAg4paIIBtbMzg7Mjs5NTsyMzc7MTMxbeKWmOKWnRtbMzg7MjsxMzM7NTI7MjQzbSDilogbW20gIBtbMzg7MjsxNDU7MTUyOzE2MW1DaGVjayBmb3IgbWlzdGFrZXMuDQobWzM4OzI7MTMzOzUyOzI0M20gICDilpTilpTilpTilpQgDRtbMTFCG1sxOzM4OzI7Njg7MTQ3OzI0OG1QbGVhc2UgdXNlIC9sb2dpbiB0byBzaWduIGluIHRvIHVzZSANCkNvcGlsb3QNChtbQxtbMDszODsyOzE0NTsxNTI7MTYxbX4vd29yaw0KG1syQ1J1biBvbjogG1szODsyOzI0MDsyNDY7MjUybVRoaXMgY29tcHV0ZXIbWzM4OzI7MTQ1OzE1MjsxNjFtIBtbMW1jdHJsK2UbWzIybSBjaGFuZ2Ug4oCmDQobWzM4OzI7MTI5OzEzOTsxNTJt4pW7G1szODsyOzIwOzI3OzM0beKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhA0NChtbMzg7MjsxMjk7MTM5OzE1Mm3ilIMbWzA7NDg7MjsyMDsyNzszNG0gG1s0ODsyOzIwOzI3OzM0bSAbWzQ4OzI7MjA7Mjc7MzRtG1tLDQobWzA7Mzg7MjsxMjk7MTM5OzE1Mm3ilbkbWzM4OzI7MjA7Mjc7MzRt4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paADQ0KG1tDG1szODsyOzY4OzE0NzsyNDht4pePG1ttIBtbMzg7Mjs2ODsxNDc7MjQ4bUxvYWRpbmc6G1ttG1syMjszSBtbPzI1aBtbPzI1bBtbMjQ7MTJIG1szODsyOzY4OzE0NzsyNDhtIDMgc2tpbGxzG1ttG1syMjszSBtbPzI1aBtbPzI1bA0KDQogSW50ZXJhY3RpdmUgwrcgTWFudWFsIEFwcHJvdmFsIBtbMzg7MjsxNDU7MTUyOzE2MW3CtyAbWzFtLxtbMjJtIGNv4oCmG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNTs1SBtbMzg7Mjs5NTsyMzc7MTMxbeKVtOKVthtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s1OzVIG1szODsyOzk1OzIzNzsxMzFtICAbWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNTs1SBtbMzg7Mjs5NTsyMzc7MTMxbeKVtOKVthtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s1OzVIG1szODsyOzk1OzIzNzsxMzFt4paY4padG1szODsyOzEzMzs1MjsyNDNtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzU7NUgbWzM4OzI7OTU7MjM3OzEzMW3ilbTilbYbWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNTs1SBtbMzg7Mjs5NTsyMzc7MTMxbSAgG1szODsyOzEzMzs1MjsyNDNtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzU7NUgbWzM4OzI7OTU7MjM3OzEzMW3ilbTilbYbWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNTs1SBtbMzg7Mjs5NTsyMzc7MTMxbeKWmOKWnRtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s1OzVIG1szODsyOzk1OzIzNzsxMzFt4pW04pW2G1szODsyOzEzMzs1MjsyNDNtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzU7NUgbWzM4OzI7OTU7MjM3OzEzMW0gIBtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s1OzVIG1szODsyOzk1OzIzNzsxMzFt4pW04pW2G1szODsyOzEzMzs1MjsyNDNtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzU7NUgbWzM4OzI7OTU7MjM3OzEzMW3ilpjilp0bWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNDg7MjsyMDsyNzszNG1zZWUNCg0KG1szM0MbWzA7MTszODsyOzE0NTsxNTI7MTYxbUAbWzIybSBmaRtbbRtbMjI7NkgbWz8yNWgbWz8yNWwbWzc7MjJyG1syMjsxSA0KDQobW3IbWzIwOzZIG1s0ODsyOzIwOzI3OzM0bSBodHRwczovL2V4YW1wbGUuY29tL3RoZS9xdWljay9icm8NChtbMDszODsyOzEyOTsxMzk7MTUybeKUgxtbMDs0ODsyOzIwOzI3OzM0bSAbWzQ4OzI7MjA7Mjc7MzRtd24vZm94L2p1bXBzL292ZXIvdGhlL2xhenkvZG9nL3doaWxlLxtbNDg7MjsyMDsyNzszNG0gDQ0KG1swOzM4OzI7MTI5OzEzOTsxNTJt4pSDG1swOzQ4OzI7MjA7Mjc7MzRtIBtbNDg7MjsyMDsyNzszNG10aGUvY2F0L3NsZWVwcy9ieS90aGUvd2FybS9maXJlIG5vdxtbNDg7MjsyMDsyNzszNG0gICAbW20NG1szN0MbWz8yNWg=",
+ "screen": [
+  "  Current   Sessions   Issues  →",
+  "",
+  "  ╭─╮╭─╮",
+  "  ╰─╯╰─╯  Copilot v1.0.125 uses AI.",
+  "  █ ▘▝ █  Check for mistakes.",
+  "   ▔▔▔▔",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Please use /login to sign in to use",
+  "Copilot",
+  " ~/work",
+  "  Run on: This computer ctrl+e change …",
+  "╻▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄",
+  "┃ see https://example.com/the/quick/bro",
+  "┃ wn/fox/jumps/over/the/lazy/dog/while/",
+  "┃ the/cat/sleeps/by/the/warm/fire now",
+  "╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
+  " Interactive · Manual Approval · @ fi…",
+  ""
+ ],
+ "cursor": [
+  37,
+  21
+ ]
+}

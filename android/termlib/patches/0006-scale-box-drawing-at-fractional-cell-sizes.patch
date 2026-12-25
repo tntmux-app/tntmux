@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Scale box drawing at fractional cell sizes
+
+Description: Fix. Fractional cell sizes can leave seams between box-drawing strokes.
+ Upstream could accept each cell's edges from the caller and round
+ adjacent edges to the same pixel.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../connectbot/terminal/TerminalBoxDrawing.kt   | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalBoxDrawing.kt b/lib/src/main/java/org/connectbot/terminal/TerminalBoxDrawing.kt
+index 053c0421db96b926cad204a64a2243a553a42e82..18fffe71e299305f33b3c0eab1c0ab8d00e91585 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalBoxDrawing.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalBoxDrawing.kt
+@@ -18,8 +18,12 @@ import kotlin.math.floor
+ import kotlin.math.max
+ import kotlin.math.min
+ import kotlin.math.round
++import kotlin.math.roundToInt
+ 
+-/** Font-independent geometry. One instance per renderer paint; no global mutable Canvas state. */
++/**
++ * Font-independent geometry. One instance per renderer paint; no global mutable Canvas state.
++ * TNTmux: adjacent cells share a rounded edge at fractional scales.
++ */
+ internal class TerminalBoxDrawing {
+     private val paint = Paint()
+     private val path = Path()
+@@ -80,11 +84,14 @@ internal class TerminalBoxDrawing {
+         color: Int,
+         textSize: Float,
+         neighboringDashes: Int = 0,
++        // TNTmux: use the adjacent cell's edge when rounding.
++        right: Float = x + width,
++        bottom: Float = y + height,
+     ) {
+-        val left = round(x)
+-        val top = round(y)
+-        val w = round(x + width) - left
+-        val h = round(y + height) - top
++        val left = x.roundToInt().toFloat()
++        val top = y.roundToInt().toFloat()
++        val w = right.roundToInt() - left
++        val h = bottom.roundToInt() - top
+         if (w <= 0 || h <= 0) return
+         paint.color = color
+         paint.style = Paint.Style.FILL

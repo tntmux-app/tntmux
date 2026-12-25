@@ -1,0 +1,51 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "multi",
+ "width": 40,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "paste": "fix this:\n    return x + 1 if the quick brown fox jumps over the lazy dog"
+  }
+ ],
+ "expect": {
+  "input": "    return x + 1 if the quick brown fox jumps over the lazy dog"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzExQxtbMUIbWzFtQ2xhdWRlIENvZGUbWzI0RxtbMjJtG1szODs1OzI0Nm12Mi4xLjMxOQ0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1s0OW0bWzM4OzU7MjQ2bU9wdXMgNS41DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1BUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1syMEMbWzE1QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDigKYbWzM5bRtbMjQ7MUgbWzIyOzNIG1s+MHEbWz91G103NTAxOz8HG1tjG1s/MjAyNiRwG1tjG1tIDRtbMTdDG1sxN0IbWzM4OzU7MjQ2bWN0cmwrZyB0byBlZGl0IGluIFZpbQ0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqBmaXgbWzdHdGhpczobWzIxRxtbSw0bWzFCICAgICAgcmV0dXJuIHggKyAxIGlmIHRoZSBxdWljayBicm93bhtbSw0bWzFCICBmb3gbWzdHanVtcHMbWzEzR292ZXIbWzE4R3RoZRtbMjJHbGF6eRtbMjdHZG9nG1s3bSANG1sxOEMbWzJCG1syN20bW0sbWzI0OzFIG1syMjszMEg=",
+ "screen": [
+  "",
+  "           Claude Code v2.1.319",
+  " ▐▛███▛█   Opus 5.5",
+  "▝▜██████▀  API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                 ctrl+g to edit in Vim",
+  "────────────────────────────────────────",
+  "❯ fix this:",
+  "      return x + 1 if the quick brown",
+  "  fox jumps over the lazy dog",
+  "────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  29,
+  21
+ ]
+}

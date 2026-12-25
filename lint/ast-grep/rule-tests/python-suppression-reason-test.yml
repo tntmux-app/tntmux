@@ -1,0 +1,8 @@
+id: python-suppression-reason
+valid:
+  - "# ast-grep-ignore: python-download, python-citation -- metadata only\nx = 1"
+  - "# A plain comment.\nx = 1"
+invalid:
+  - "# ast-grep-ignore\nx = 1"
+  - "# ast-grep-ignore: python-x\nx = 1"
+  - "# ast-grep-ignore: python-x --\nx = 1"

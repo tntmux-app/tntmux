@@ -1,0 +1,17 @@
+extends: existence
+message: "Name or link what '%s' refers to, which a reader may not see; before a number, use 'more than', or for a version, 'later'."
+link: "https://developers.google.com/style/word-list#above"
+level: error
+# "above" where it refers to text, or to a number. Outside the user guide, "above" otherwise places one thing over
+# another on the screen, which is what the code and the docs describe. See TNTmux.WordListCase. Each token matches
+# the word alone, with its context in lookarounds, since Vale passes an alert whose match holds a vocabulary entry
+# ("the RSA note above"), and each that could name a place leaves out one that does ("the list above every tile").
+ignorecase: true
+nonword: true
+tokens:
+  - '(?<=\b(?:see|as|described|mentioned|listed|shown|noted|stated|explained|given|defined|discussed|covered) )above\b(?! (?:the|a|an|its|it|them|this|that|these|those|every|each|both|one|two|[a-z])\b)'
+  - '(?<=\((?:see )?)above(?=\))'
+  - '(?<=\bthe )above\b(?! (?:the|a|an|its|it|them|this|that|these|those|every|each|both|one|two|[a-z])\b)'
+  - '(?<=\bsteps? \d+(?:(?:,| and| or) \d+)* )above\b'
+  - '(?<=\b(?:the|this|these|those|each|every) (?:[\w''-]+ ){0,2}(?:steps?|sections?|tables?|lists?|examples?|notes?|paragraphs?|tests?|rules?|items?|pins?|versions?|revisions?|commands?|snippets?|calls?|probes?|checks?|fingerprints?|toolchains?|diagrams?|figures?|paths?|flags?|suites?|distributions?|sequences?|resources?) )above\b(?! (?:the|a|an|its|it|them|this|that|these|those|every|each|both|one|two|[a-z])\b)'
+  - '\babove(?= \d)'

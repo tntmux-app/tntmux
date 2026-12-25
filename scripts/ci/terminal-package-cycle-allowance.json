@@ -1,0 +1,15 @@
+{
+  "cyclic_edges": [
+    ["com.tntmux.terminal.api", "com.tntmux.terminal.termlib"],
+    ["com.tntmux.terminal.api", "org.connectbot.terminal"],
+    ["com.tntmux.terminal.gl", "com.tntmux.terminal.api"],
+    ["com.tntmux.terminal.gl", "com.tntmux.terminal.termlib"],
+    ["com.tntmux.terminal.gl", "org.connectbot.terminal"],
+    ["com.tntmux.terminal.termlib", "org.connectbot.terminal"],
+    ["org.connectbot.terminal", "com.tntmux.terminal.api"],
+    ["org.connectbot.terminal", "com.tntmux.terminal.gl"],
+    ["org.connectbot.terminal", "com.tntmux.terminal.termlib"],
+    ["org.connectbot.terminal", "org.slf4j"],
+    ["org.slf4j", "com.tntmux.terminal.termlib"]
+  ]
+}

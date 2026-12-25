@@ -1,0 +1,5 @@
+extends: existence
+message: "'%s' names an internal planning code; say what the code does instead."
+level: error
+tokens:
+  - '(?:Sys|App|Core|FFI|Term|Ext|Build|Doc)-\d+'

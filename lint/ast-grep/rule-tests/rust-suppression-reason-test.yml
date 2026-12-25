@@ -1,0 +1,8 @@
+id: rust-suppression-reason
+valid:
+  - "// ast-grep-ignore: rust-test-citation -- upstream's text\nfn f() {}"
+  - "// A plain comment.\nfn f() {}"
+invalid:
+  - "// ast-grep-ignore\nfn f() {}"
+  - "// ast-grep-ignore: rust-x\nfn f() {}"
+  - "// ast-grep-ignore: rust-x --\nfn f() {}"

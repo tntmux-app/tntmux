@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Rotate rows for full-screen scrolls
+
+Description: Performance. Moving every cell for a full-screen scroll costs time on
+ the output thread. Upstream libvterm could rotate row indices and
+ restore storage order before resizing. The change was measured on a
+ Pixel 5.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/cpp/libvterm/src/screen.c | 46 ++++++++++++++++++++++++++
+ 1 file changed, 46 insertions(+)
+
+diff --git a/lib/src/main/cpp/libvterm/src/screen.c b/lib/src/main/cpp/libvterm/src/screen.c
+index 5a075871bdbe7380fb49494a0c0818fcabc92d5c..c687e32c49669db2af20c3fa98ae413def15cdd3 100644
+--- a/lib/src/main/cpp/libvterm/src/screen.c
++++ b/lib/src/main/cpp/libvterm/src/screen.c
+@@ -68,6 +68,10 @@ struct VTermScreen
+   /* buffer will == buffers[0] or buffers[1], depending on altscreen */
+   ScreenCell *buffer;
+ 
++  /* TNTmux: each buffer's first row. A full-screen scroll advances it instead of
++   * moving every cell of the screen. */
++  int rotation[2];
++
+   /* buffer for a single screen row used in scrollback storage callbacks */
+   VTermScreenCell *sb_buffer;
+ 
+@@ -80,15 +84,43 @@ static inline void clearcell(const VTermScreen *screen, ScreenCell *cell)
+   cell->pen = screen->pen;
+ }
+ 
++/* TNTmux: primary and alternate buffers scroll independently. */
++static inline int active_bufidx(const VTermScreen *screen)
++{
++  return screen->buffer == screen->buffers[BUFIDX_ALTSCREEN] ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY;
++}
++
+ static inline ScreenCell *getcell(const VTermScreen *screen, int row, int col)
+ {
+   if(row < 0 || row >= screen->rows)
+     return NULL;
+   if(col < 0 || col >= screen->cols)
+     return NULL;
++  row += screen->rotation[active_bufidx(screen)];
++  if(row >= screen->rows)
++    row -= screen->rows;
+   return screen->buffer + (screen->cols * row) + col;
+ }
+ 
++/* TNTmux: puts a buffer's first row first again, for code that indexes it
++ * directly (resize), by copying it in order into a buffer that replaces it. */
++static void unrotate(VTermScreen *screen, int bufidx)
++{
++  int rotation = screen->rotation[bufidx];
++  ScreenCell *buffer = screen->buffers[bufidx];
++  screen->rotation[bufidx] = 0;
++  if(!rotation || !buffer)
++    return;
++  size_t row_cells = screen->cols;
++  ScreenCell *ordered = vterm_allocator_malloc(screen->vt, sizeof(ScreenCell) * row_cells * screen->rows);
++  memcpy(ordered, buffer + row_cells * rotation, sizeof(ScreenCell) * row_cells * (screen->rows - rotation));
++  memcpy(ordered + row_cells * (screen->rows - rotation), buffer, sizeof(ScreenCell) * row_cells * rotation);
++  if(screen->buffer == buffer)
++    screen->buffer = ordered;
++  screen->buffers[bufidx] = ordered;
++  vterm_allocator_free(screen->vt, buffer);
++}
++
+ static ScreenCell *alloc_buffer(VTermScreen *screen, int rows, int cols)
+ {
+   ScreenCell *new_buffer = vterm_allocator_malloc(screen->vt, sizeof(ScreenCell) * rows * cols);
+@@ -270,6 +302,15 @@ static int moverect_internal(VTermRect dest, VTermRect src, void *user)
+   int cols = src.end_col - src.start_col;
+   int downward = src.start_row - dest.start_row;
+ 
++  /* TNTmux: the whole screen scrolling rotates its rows. */
++  if(dest.start_col == 0 && src.start_col == 0 && cols == screen->cols &&
++     ((downward > 0 && dest.start_row == 0 && src.end_row == screen->rows) ||
++      (downward < 0 && src.start_row == 0 && dest.end_row == screen->rows))) {
++    int *rotation = &screen->rotation[active_bufidx(screen)];
++    *rotation = ((*rotation + downward) % screen->rows + screen->rows) % screen->rows;
++    return 1;
++  }
++
+   int init_row, test_row, inc_row;
+   if(downward < 0) {
+     init_row = dest.end_row - 1;
+@@ -835,6 +876,9 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
+ 
+   int altscreen_active = (screen->buffers[BUFIDX_ALTSCREEN] && screen->buffer == screen->buffers[BUFIDX_ALTSCREEN]);
+ 
++  unrotate(screen, BUFIDX_PRIMARY); /* TNTmux: normalize row order before changing dimensions. */
++  unrotate(screen, BUFIDX_ALTSCREEN);
++
+   int old_rows = screen->rows;
+   int old_cols = screen->cols;
+ 
+@@ -966,6 +1010,8 @@ static VTermScreen *screen_new(VTerm *vt)
+   screen->callbacks_has_pushline4 = false;
+ 
+   screen->buffers[BUFIDX_PRIMARY] = alloc_buffer(screen, rows, cols);
++  screen->rotation[BUFIDX_PRIMARY] = 0; /* TNTmux: start with unrotated rows. */
++  screen->rotation[BUFIDX_ALTSCREEN] = 0;
+ 
+   screen->buffer = screen->buffers[BUFIDX_PRIMARY];
+ 

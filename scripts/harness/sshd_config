@@ -1,0 +1,16 @@
+# sshd config for the TNTmux test harness container.
+# Key-only auth for the single test user; host keys are generated fresh
+# at container start (never baked into the image or the repo).
+Port 22
+ListenAddress 0.0.0.0
+HostKey /etc/ssh/keys/ssh_host_ed25519_key
+HostKey /etc/ssh/keys/ssh_host_rsa_key
+PermitRootLogin no
+AllowUsers tntmux tntmuxpw
+PubkeyAuthentication yes
+# Password auth is on for the tntmuxpw user only in practice: tntmux's
+# shadow entry is '*', so no password can ever match it.
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+UsePAM no
+AcceptEnv LANG LC_*

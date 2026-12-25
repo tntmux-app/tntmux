@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "0.177.3",
+ "tmuxVersion": "3.6",
+ "program": "codex",
+ "scenario": "long",
+ "width": 80,
+ "height": 24,
+ "command": "codex",
+ "title": "work",
+ "steps": [
+  {
+   "text": "see"
+  },
+  {
+   "text": " https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "see https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire now"
+ },
+ "output": "G1s/MjAwNGgbWz40OzBtG1s+NXUbWz8xMDA0aBtbP3UbWz8xMDA3JHAbW2MbWzZuG10xMDs/G1wbXTExOz8bXBtbPzIwMjZoG1s/MjVsG1s/MTA0OWgbWz40OzBtG1s+NXUbWz8xMDA3bBtbPzEwMDBoG1s/MTAwMmgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1sxOzFIG1tKG1s/MjAyNmgbWz8yNWwbWzE7MkgbWzBtG1tLG1syOzI5SBtbMG0bW0sbWzM7MTNIG1swbRtbSxtbNDsySBtbMG0bW0sbWzU7MkgbWzBtG1tLG1s2OzJIG1swbRtbSxtbNzsySBtbMG0bW0sbWzg7MkgbWzBtG1tLG1s5OzJIG1swbRtbSxtbMTA7MkgbWzBtG1tLG1sxMTsySBtbMG0bW0sbWzEyOzJIG1swbRtbSxtbMTM7MkgbWzBtG1tLG1sxNDsySBtbMG0bW0sbWzE1OzJIG1swbRtbSxtbMTY7MkgbWzBtG1tLG1sxNzsySBtbMG0bW0sbWzE4OzJIG1swbRtbSxtbMTk7MkgbWzBtG1tLG1syMDsySBtbMG0bW0sbWzI0OzE4SBtbMG0bW0sbWzE7MUggG1syOzFIICAbWzM4OzI7OTk7MTY4OzI0ODs0OW0+XyAbWzFtG1szOTs0OW1PcGVuQUkgQ29kZXgbWzIybRtbMm0gKHYwLjE3Ny4zKRtbMzsxSBtbMjJtICAgICAbWzJtbG9hZGluZxtbNDsxSBtbMjJtIBtbNTsxSCAbWzY7MUggG1s3OzFIIBtbODsxSCAbWzk7MUggG1sxMDsxSCAbWzExOzFIIBtbMTI7MUggG1sxMzsxSCAbWzE0OzFIIBtbMTU7MUggG1sxNjsxSCAbWzE3OzFIIBtbMTg7MUggG1sxOTsxSCAbWzIwOzFIIBtbMjE7MUgbWzM5OzQ4OzI7MzA7MzA7MzBtICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzIyOzFIG1sxbeKAuhtbMjJtIBtbMm1Bc2sgQ29kZXggdG8gZG8gYW55dGhpbmcbWzIybSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjM7MUggICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjQ7MUgbWzM5OzQ5bSAgG1sxbRtbMzg7MjsxMTc7MTE3OzExNzs0OW0/G1syMm0gZm9yIHNob3J0Y3V0cxtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1szOzEySBtbMG0bW0sbWzM7NkgbWzJtfi93b3JrG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbXTA7d29yawcbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtdNzUwMTtzdGF0ZT1pZGxlOmFwcD1jb2RleBtcG1s/MjAyNmgbWz8yNWwbWzIzOzMxSBtbMG0bW0sbWzIwOzFIG1szOTs0ODsyOzMwOzMwOzMwbSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1syMTsxSBtbMW3igLobWzIxOzNIG1syMm0bWzJtQXNrIENvZGV4IHRvIGRvIGFueXRoaW5nG1syMjsxSBtbMjJtIBtbMjI7M0ggICAgICAgICAgICAgICAgICAgICAgICAbWzIzOzFIG1szOTs0OW0gIBtbMzg7MjsyNDY7MjI2OzE4Mzs0OW1jYW5hcnktbW9jayBkZWZhdWx0G1szODsyOzExNzsxMTc7MTE3OzQ5bSDCtyAbWzM4OzI7MTcxOzIyMzsxNjc7NDltfi93b3JrG1syNDszSBtbMW0bWzM4OzI7MTE3OzExNzsxMTc7NDlt4oaQG1syNDs5SBtbMjJtYWdlbhtbMjQ7MTRIcyDCtyAbWzFtPxtbMjJtIGZvciBzaG9ydGN1dHMbWzI0OzU2SOKaoCAbWzM4OzI7MTk2OzE2NzsxMDM7NDltMSB3YXJuaW5nG1szODsyOzExNzsxMTc7MTE3OzQ5bSDCtyAbWzFtZjIbWzIybSB0byB2aWV3G1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG10wO+KgmSB3b3JrBxtdMDt3b3JrBxtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWz8yNWwbWzIxOzNIG1szOTs0ODsyOzMwOzMwOzMwbXNlZSAgICAgICAgICAgICAgICAgICAgIBtbMjQ7M0gbWzM5OzQ5bSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMzltG1s0OW0bWzBtG1syMTs2SBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7NkgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1sxOTsxSBtbMzk7NDg7MjszMDszMDszMG0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjA7MUgbWzFt4oC6G1syMDszSBtbMjJtc2VlG1syMDs3SBtdODs7aHR0cHM6Ly9leGFtcGxlLmNvbS90aGUvcXVpY2svYnJvd24vZm94L2p1bXBzL292ZXIvdGhlL2xhenkvZG9nL3doaWxlL3RoZS9jYXQvc2xlZXBzL2J5L3RoZS93YXJtL2ZpcmUHaHR0cHM6Ly9leGFtcGxlLmNvbS90aGUvcXVpY2svYnJvd24vZm94L2p1bXBzL292ZXIvdGhlL2xhenkvZG9nL3doaWxlLxtdODs7BxtbMjE7MUggG1syMTszSBtdODs7aHR0cHM6Ly9leGFtcGxlLmNvbS90aGUvcXVpY2svYnJvd24vZm94L2p1bXBzL292ZXIvdGhlL2xhenkvZG9nL3doaWxlL3RoZS9jYXQvc2xlZXBzL2J5L3RoZS93YXJtL2ZpcmUHdGhlL2NhdC9zbGVlcHMvYnkvdGhlL3dhcm0vZmlyZRtdODs7BxtbMzltG1s0OW0bWzBtG1syMTszNEgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzM0SBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWz8yNWwbWzIxOzM1SBtbMzk7NDg7MjszMDszMDszMG1ub3cbWzM5bRtbNDltG1swbRtbMjE7MzhIG1s/MjVoG1s/MjAyNmw=",
+ "screen": [
+  "",
+  "  >_ OpenAI Codex (v0.177.3)",
+  "     ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "› see https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/",
+  "  the/cat/sleeps/by/the/warm/fire now",
+  "",
+  "  canary-mock default · ~/work",
+  "                                                       ⚠ 1 warning · f2 to view",
+  ""
+ ],
+ "cursor": [
+  37,
+  20
+ ]
+}

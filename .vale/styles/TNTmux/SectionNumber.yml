@@ -1,0 +1,6 @@
+extends: existence
+message: "Cite a section by its title, or link to its heading, not by its number ('%s')."
+level: error
+nonword: true
+tokens:
+  - '§+\s*\d'

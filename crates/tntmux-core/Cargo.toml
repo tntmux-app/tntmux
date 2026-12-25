@@ -1,0 +1,90 @@
+[package]
+name = "tntmux-core"
+description = "TNTmux core: discovery, transport, tmux control-mode client, session model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+log = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+serde_json = { workspace = true, optional = true }
+# Host-key verification (the hostkey module): ssh-key parses keys /
+# known_hosts entries and computes OpenSSH-format fingerprints;
+# hmac+sha1 match |1|-hashed known_hosts hostnames. Same versions
+# russh already locks.
+ssh-key = { workspace = true }
+hmac = { workspace = true }
+sha1 = { workspace = true }
+# The russh client transport, behind the transport-russh feature.
+russh = { workspace = true, optional = true }
+
+[dev-dependencies]
+tntmux-testkit = { path = "../tntmux-testkit" }
+tokio = { workspace = true, features = ["process", "test-util"] }
+# The sshd-in-Docker harness; tests gate on TNTMUX_DOCKER_HARNESS=1.
+tntmux-harness = { path = "../tntmux-harness" }
+
+[features]
+desktop-tools = ["dep:serde_json", "tokio/process"]
+transport-russh = ["dep:russh"]
+
+# Keep the host integration tests opt-in with their transports.
+[[test]]
+name = "application_scroll"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "capture_restore"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "control_conformance_remote"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "discovery_live"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "enter_gap_harness"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "hostkey_openssh"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "ops_harness"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "ops_remote"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "output_visibility"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "transport_harness"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "transport_remote"
+required-features = ["desktop-tools"]
+
+[[test]]
+name = "transport_russh_live"
+required-features = ["desktop-tools", "transport-russh"]
+
+[[test]]
+name = "window_sizing"
+required-features = ["desktop-tools"]
+
+[lints]
+workspace = true

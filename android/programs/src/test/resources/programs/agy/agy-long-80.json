@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.5.29",
+ "tmuxVersion": "3.6",
+ "program": "agy",
+ "scenario": "long",
+ "width": 80,
+ "height": 24,
+ "command": "agy",
+ "title": "c62ac2180ea7",
+ "steps": [
+  {
+   "text": "see"
+  },
+  {
+   "text": " https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "see https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire now"
+ },
+ "output": "G1s/MjAyNiRwG1s/MjAyNyRwG103NTAxOz8HG10xMTs/BxtbPzIwMjdoG1s/NVcbWz8yMDA0aBtbPjQ7Mm0bWz41dRtbP3UbWzAgcQ0bW0oKG1s2QxtbMzg7NTsxNzlt4paEG1szODs1OzIwODs0ODs1OzIwOG3iloAbWzM4OzU7MjAzOzQ4OzU7MjA5beKWgBtbNDlt4paEG1ttIBtbN2IbWzk0OzFtQW50aWdyYXZpdHkgQ0xJIDEuNS4yORtbbQobWzM1RBtbMzg7NTsxNDk7NDg7NTsxMTNt4paAG1szODs1OzE0Mzs0ODs1OzEwN23iloAbWzM4OzU7MTczOzQ4OzU7MTczbeKWgBtbMzg7NTsyMDk7NDg7NTsyMDlt4paAG1szODs1OzIwMzs0ODs1OzE2N23iloDiloAbW20gG1s2YhtbOTBtR2VtaW5pIEFQSSBrZXkbW20KG1syOEQbWzM4OzU7MTA3OzQ4OzU7MTEzbeKWgBtbMzg7NTs3MTs0ODs1OzcybeKWgBtbMzg7NTs3Mjs0ODs1OzY4beKWgBtbMzg7NTs2Nzs0OW3iloAbWzM4OzU7MTAzbeKWgBtbMzg7NTs5ODs0ODs1OzY4beKWgBtbMzg7NTs5Nzs0ODs1OzYybeKWgBtbMzg7NTsxMzI7NDg7NTs5N23iloAbW20gG1s1YhtbOTBtR2VtaW5pIDMuMSBQcm8gKExvdykbW20NCiAgIBtbMzg7NTs3OG3iloQbWzQ4OzU7NzRt4paAG1szODs1OzczbeKWgBtbbSAgICAbWzM4OzU7Njg7NDg7NTs2OW3iloDiloAbWzQ5beKWhBtbbSAbWzRiG1s5MG1+L3dvcmsbW20NCiAgG1szODs1Ozc1beKWhBtbMzg7NTs3OTs0ODs1Ozc1beKWgBtbMzg7NTs3NTs0OW3iloAbW20gG1s1YhtbMzg7NTs2OW3iloAbWzQ4OzU7Njlt4paAG1s0OW3iloQbW20NCgobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5NG0+G1ttDQobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5MG0/IGZvciBzaG9ydGN1dHMbW20bWzQ1WBtbNDVDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdxtbbQ0bWzJBG1syQxtbPzI1aBtbPzI1bHNlZQoKG1s1NEMbWzFLIBtbMm1HG1ttG1syQRtbNTZEG1s/MjVoG1s/MjVsIGh0dHBzOi8vZXgbWz8yNWgbWz8yNWxhbXBsZS5jG1s/MjVoG1s/MjVsb20vdGhlL3EbWz8yNWgbWz8yNWx1aWNrL2JybxtbPzI1aBtbPzI1bHduL2ZveC9qG1s/MjVoG1s/MjVsdW1wcxtbPzI1aBtbPzI1bC9vdmVyL3RoZS9sYXp5L2QbWz8yNWgbWz8yNWwbWzYxRBtbSw0KICBodHRwczovL2V4YW1wbGUuY29tL3RoZS9xdWljay9icm93bi9mb3gvanVtcHMvb3Zlci90aGUvbGF6eS9kb2cvd2hpbGUvdGhlL2NhdBtbSw0KICAvc2xlG1tLDQobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s2MEMbWzJtR2VtaW5pIDMuMSBQcm8gwrcgbG93DRtbbRtbMkEbWzZDG1s/MjVoG1s/MjVsZXBzL2IbWz8yNWgbWz8yNWx5L3RoG1s/MjVoG1s/MjVsZS93YXJtL2ZpcmUbWz8yNWgbWz8yMDA0aBtbPjQ7Mm0bWz8yNWwgbm8bWz8yNWgbWz8yNWx3G1s/MjVo",
+ "screen": [
+  "",
+  "      ▄▀▀▄        Antigravity CLI 1.5.29",
+  "     ▀▀▀▀▀▀       Gemini API key",
+  "    ▀▀▀▀▀▀▀▀      Gemini 3.1 Pro (Low)",
+  "   ▄▀▀    ▀▀▄     ~/work",
+  "  ▄▀▀      ▀▀▄",
+  "",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "> see",
+  "  https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat",
+  "  /sleeps/by/the/warm/fire now",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "                                                            Gemini 3.1 Pro · low",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  30,
+  10
+ ]
+}

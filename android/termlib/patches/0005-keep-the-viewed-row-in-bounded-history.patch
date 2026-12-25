@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Keep the viewed row in bounded history
+
+Description: Fix. Keep the viewed line on screen when bounded history drops older
+ rows or a resize restores rows to the live screen. Upstream could
+ anchor the viewport to the retained row.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../terminal/TerminalScreenState.kt           | 25 +++++++++++++------
+ 1 file changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalScreenState.kt b/lib/src/main/java/org/connectbot/terminal/TerminalScreenState.kt
+index 68c8f3df4173a49ef8d849ad262d8491ad236451..9491a0eaa36d377889c09a9a0a85b72c656941f8 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalScreenState.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalScreenState.kt
+@@ -349,9 +349,10 @@ internal class TerminalScreenState(
+      *
+      * When a user is scrolled up reading history and new content arrives (or a
+      * resize / reconnect changes the scrollback size), the content at their
+-     * current viewport must stay visible. That requires adjusting
+-     * [scrollbackPosition] by the delta between old and new scrollback sizes —
+-     * otherwise the visible lines shift with each update.
++     * current viewport must stay visible.
++     *
++     * TNTmux: anchor [scrollbackPosition] to the viewed line. If bounded history
++     * evicts it, show the oldest retained line.
+      *
+      * A user already at the bottom ([scrollbackPosition] == 0) stays at the
+      * bottom by definition and needs no adjustment.
+@@ -359,13 +360,23 @@ internal class TerminalScreenState(
+      * @param newSnapshot The new snapshot to use
+      */
+     internal fun updateSnapshot(newSnapshot: TerminalSnapshot) {
+-        val oldScrollbackSize = snapshot.scrollback.size
++        val oldHistory = snapshot.scrollback
+         val newScrollbackSize = newSnapshot.scrollback.size
++        val anchor = if (scrollbackPosition > 0) oldHistory[oldHistory.size - scrollbackPosition].lastModified else null
+         onSnapshotChanged?.invoke(snapshot, newSnapshot)
+         snapshot = newSnapshot
+-        if (scrollbackPosition != 0) {
+-            val delta = newScrollbackSize - oldScrollbackSize
+-            scrollbackPosition = (scrollbackPosition + delta).coerceIn(0, newScrollbackSize)
++        if (anchor != null && oldHistory !== newSnapshot.scrollback) {
++            // TNTmux: Size deltas lose evictions at the bounded history cap. Retained
++            // lines keep lastModified even when image decoration copies them.
++            val index = newSnapshot.scrollback.indexOfFirst { it.lastModified == anchor }
++            scrollbackPosition = when {
++                index >= 0 -> newScrollbackSize - index
++                // Growing the screen pops the newest history rows back into
++                // the live screen. A popped anchor moves toward live, not oldest.
++                newScrollbackSize < oldHistory.size ->
++                    (scrollbackPosition + newScrollbackSize - oldHistory.size).coerceIn(0, newScrollbackSize)
++                else -> newScrollbackSize
++            }
+         }
+     }
+ }

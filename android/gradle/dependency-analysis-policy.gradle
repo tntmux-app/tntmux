@@ -1,0 +1,18 @@
+// Production analysis and the analyzer fixture enforce the same policy.
+dependencyAnalysis {
+    issues {
+        all {
+            onUnusedDependencies {
+                severity('fail')
+            }
+            onIncorrectConfiguration {
+                severity('fail')
+                // The binding consumer gate keeps generated bindings behind implementation boundaries.
+                exclude(':ffi')
+            }
+            onUsedTransitiveDependencies {
+                severity('fail')
+            }
+        }
+    }
+}

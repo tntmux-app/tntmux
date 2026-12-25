@@ -1,0 +1,99 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "type",
+ "width": 40,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire"
+ },
+ "output": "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",
+ "screen": [
+  "",
+  "           Claude Code v2.1.319",
+  " ▐▛███▛█   Opus 5.5",
+  "▝▜██████▀  API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                    ◐ medium · /effort",
+  "────────────────────────────────────────",
+  "❯ the quick brown fox jumps over the",
+  "  lazy dog while the cat sleeps by the",
+  "  warm fire",
+  "────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  11,
+  21
+ ]
+}

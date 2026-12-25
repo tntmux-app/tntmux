@@ -1,0 +1,7 @@
+extends: existence
+message: "Say why the code is this way, not who decided it; git holds who decided ('%s')."
+level: error
+nonword: true
+tokens:
+  - '\((?:the )?owner,'
+  - '\b(?:the )?owner(?:''s)? (?:decision|decided|approved|approval|chose|asked|request(?:ed)?)\b'

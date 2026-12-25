@@ -1,0 +1,17 @@
+// Record termlib classes in separate probe files for the manual analysis report.
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
+if (gradle.parent != null) return
+gradle.projectsEvaluated {
+    gradle.rootProject.allprojects.each { project ->
+        project.tasks.withType(Test).configureEach { task ->
+            if (!(task.name in ['testCoverageUnitTest', 'test'])) return
+            def coverage = task.extensions.findByType(JacocoTaskExtension)
+            if (coverage == null) return
+            coverage.includes = ['com.tntmux.terminal.*', 'org.connectbot.terminal.*']
+            coverage.excludes = []
+            coverage.destinationFile = project.layout.buildDirectory
+                .file("termlib-coverage/${task.name}.exec").get().asFile
+        }
+    }
+}

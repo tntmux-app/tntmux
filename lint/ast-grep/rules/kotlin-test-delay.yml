@@ -1,0 +1,23 @@
+id: kotlin-test-delay
+language: kotlin
+severity: error
+message: "delay() outside runTest waits in real time: call it in runTest's own coroutines, whose clock is virtual, or inject a clock."
+files: ["android/**/src/test/**", "android/**/src/androidTest/**", "android/**/src/testFixtures/**", "android/core/testing/**"]
+rule:
+  any:
+    - all:
+        - any:
+            - pattern: delay($$$)
+            - pattern: kotlinx.coroutines.delay($$$)
+        # The nearest of runTest and the calls that leave its virtual clock: runBlocking, a thread, the real
+        # dispatchers.
+        - not:
+            inside:
+              kind: call_expression
+              regex: ^(?:[\w.]+\.)?runTest\b
+              stopBy:
+                kind: call_expression
+                regex: ^(?:[\w.]+\.)?(?:runTest|runBlocking|thread)\b|^withContext\((?:kotlinx\.coroutines\.)?Dispatchers\.(?:IO|Default)\b
+    # An import that renames it would hide its calls.
+    - kind: import_header
+      regex: '\bdelay\s+as\b'

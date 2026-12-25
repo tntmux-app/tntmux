@@ -1,0 +1,15 @@
+id: bash-citation
+valid:
+  - "echo '3 items'"
+  - "# The pane's owner."
+  - "x=\"version 1, 2026-11-12\""
+  - "echo todo"
+invalid:
+  - "# TODO: more"
+  - "echo \"see §5.1\""
+  - "# redesign, step 5"
+  - "# It waits (owner, 2026-11-12)."
+  - "cat <<'EOF'\nApp-12\nEOF"
+  - "echo TODO fix"
+  - "echo $'TODO'"
+  - "# See docs/a.md#21-enter-timing."

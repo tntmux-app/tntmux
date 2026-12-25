@@ -1,0 +1,284 @@
+"""The exported workflow selects tools and requires exactly its selected jobs."""
+
+import contextlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import feedback
+import public_feedback
+
+
+class PublicFeedbackTest(unittest.TestCase):
+    def plan(self, *paths):
+        return feedback.plan_for(paths, "HEAD", using_pins=True)
+
+    def test_documentation_needs_no_sdk_rust_jdk_or_shellcheck(self):
+        outputs = public_feedback.plan_outputs(self.plan("docs/user-guide.md"))
+        self.assertEqual(
+            {"policy"}, {name for name, selected in outputs.items() if selected}
+        )
+
+    def test_rust_and_kotlin_each_select_only_the_coverage_they_supply(self):
+        rust_plan = self.plan("crates/tntmux-core/src/client/actor.rs")
+        rust = public_feedback.lanes_for(rust_plan)
+        self.assertIn("rust-coverage", rust["rust"])
+        self.assertTrue(
+            public_feedback.plan_outputs(rust_plan)["rust_coverage"]
+        )
+        self.assertFalse(rust["android_host"])
+        android = public_feedback.lanes_for(
+            self.plan("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt")
+        )
+        self.assertFalse(android["rust"])
+        self.assertEqual({"host-coverage"}, android["android_host"])
+        self.assertIn("android-lint", android["android_compile"])
+        # R8's unused list runs in a job of its own, beside the host lane.
+        self.assertEqual({"r8-unused"}, android["android_r8"])
+        self.assertTrue(
+            public_feedback.plan_outputs(
+                self.plan("scripts/ci/cargo_artifact.py")
+            )["policy_rust"]
+        )
+        formatter = public_feedback.plan_outputs(self.plan(".editorconfig"))
+        self.assertEqual(
+            {
+                "policy",
+                "policy_formatter",
+                "policy_jdk",
+                "policy_rust",
+                "policy_shellcheck",
+            },
+            {name for name, selected in formatter.items() if selected},
+        )
+        rustfmt = public_feedback.lanes_for(self.plan("rustfmt.toml"))
+        self.assertEqual({"fmt"}, rustfmt["rust"])
+        self.assertEqual(
+            {
+                "policy",
+                "policy_rust",
+                "policy_shellcheck",
+                "rust",
+                "rust_compiler",
+            },
+            {
+                name
+                for name, selected in public_feedback.plan_outputs(
+                    self.plan("rustfmt.toml")
+                ).items()
+                if selected
+            },
+        )
+
+    def test_wrapper_guard_selects_the_jdk_for_its_real_wrapper_fixture(self):
+        plan = self.plan("scripts/android/GradleWrapper.java")
+        self.assertTrue(public_feedback.plan_outputs(plan)["policy_jdk"])
+
+    def test_wire_changes_and_unknown_paths_use_harness_and_known_pins(self):
+        wire = public_feedback.plan_outputs(
+            self.plan("crates/tntmux-core/src/transport/russh/handshake.rs")
+        )
+        self.assertTrue(wire["rust_deny"])
+        self.assertTrue(wire["rust_jdk"])
+        self.assertTrue(wire["rust_coverage"])
+        self.assertFalse(
+            public_feedback.plan_outputs(self.plan("deny.toml"))[
+                "rust_coverage"
+            ]
+        )
+        unknown = public_feedback.lanes_for(
+            self.plan("folder/new-tool.unknown")
+        )
+        self.assertTrue(all(unknown.values()))
+        self.assertIn("rust-harness", unknown["rust"])
+        self.assertIn("workflow-security", unknown["policy"])
+        self.assertIn("source-patch-provenance", unknown["policy"])
+        self.assertIn("binding-fixtures", unknown["android_compile"])
+        self.assertIn("kotlin-format", unknown["policy"])
+        tools = public_feedback.lanes_for(
+            self.plan("scripts/toolchain/install.py")
+        )
+        self.assertTrue(all(tools.values()))
+
+    def test_public_assembly_requires_a_complete_native_packaging_and_device_compile_receipt(
+        self,
+    ):
+        tasks = {
+            ":app:assembleDebug",
+            ":app:packageDebug",
+            ":ffi:rustJniLibsDebug",
+            ":app:compileCoverageAndroidTestKotlin",
+            ":core:keyvault:compileCoverageAndroidTestKotlin",
+            ":core:secrets:compileCoverageAndroidTestKotlin",
+        }
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            receipt = directory / "gradle-build.json"
+            for missing in sorted(tasks):
+                for outcome in ("SKIPPED", "NO-SOURCE", "PLANNED", None):
+                    with self.subTest(missing=missing, outcome=outcome):
+                        results = dict.fromkeys(tasks, "UP-TO-DATE")
+                        if outcome is None:
+                            del results[missing]
+                        else:
+                            results[missing] = outcome
+                        receipt.write_text(
+                            json.dumps({"complete": True, "tasks": results})
+                        )
+                        with self.assertRaisesRegex(ValueError, missing):
+                            public_feedback.require_android_assembly(directory)
+            for complete in (False, True):
+                receipt.write_text(
+                    json.dumps(
+                        {
+                            "complete": complete,
+                            "tasks": dict.fromkeys(tasks, "FROM-CACHE"),
+                        }
+                    )
+                )
+                if complete:
+                    public_feedback.require_android_assembly(directory)
+                else:
+                    with self.assertRaises(ValueError):
+                        public_feedback.require_android_assembly(directory)
+
+    def test_aggregate_flags_failed_cancelled_and_unexpectedly_skipped_jobs(
+        self,
+    ):
+        plan = self.plan("README.md")
+        results = {
+            name: {"result": state}
+            for name, state in {
+                "select": "success",
+                "policy": "success",
+                "rust": "skipped",
+                "android_host": "skipped",
+                "android_compile": "skipped",
+                "android_r8": "skipped",
+            }.items()
+        }
+        self.assertEqual([], public_feedback.failures(plan, results))
+        for state in ("failure", "cancelled", "skipped"):
+            with self.subTest(state=state):
+                results["policy"]["result"] = state
+                self.assertEqual(
+                    [f"policy: expected success, got {state}"],
+                    public_feedback.failures(plan, results),
+                )
+
+    def test_gate_combines_all_required_source_reports_in_one_call(self):
+        plan = self.plan(
+            "android/app/build.gradle.kts",
+            "crates/tntmux-core/src/transport/russh/handshake.rs",
+        )
+        results = {
+            name: {"result": "success"}
+            for name in (*public_feedback.LANES, "select")
+        }
+        with patch.object(public_feedback.os, "execv") as execute:
+            public_feedback.gate(plan, results, Path("evidence"))
+        execute.assert_called_once_with(
+            sys.executable,
+            [
+                sys.executable,
+                "scripts/ci/coverage_gate.py",
+                "check",
+                "--since",
+                "HEAD",
+                "--kotlin",
+                "evidence/android_host-coverage/kotlin.xml",
+                "--rust",
+                "evidence/rust-coverage/rust-plain.json",
+                "--rust",
+                "evidence/rust-coverage/rust.json",
+            ],
+        )
+
+    def test_run_lane_splits_host_coverage_and_android_lint_assembly_commands(
+        self,
+    ):
+        cases = (
+            (
+                "android_host",
+                ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                [
+                    (
+                        "host-coverage",
+                        ["bash", "scripts/android/run-coverage.sh", "host"],
+                    )
+                ],
+                False,
+            ),
+            (
+                "android_compile",
+                ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                [
+                    (
+                        "android-lint",
+                        ["bash", "scripts/android/run-lint.sh", "--assemble"],
+                    )
+                ],
+                True,
+            ),
+            (
+                "android_compile",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                [
+                    (
+                        "android-lint",
+                        ["bash", "scripts/android/run-lint.sh", "--assemble"],
+                    )
+                ],
+                True,
+            ),
+        )
+        for lane, paths, expected_calls, checks_assembly in cases:
+            with (
+                self.subTest(lane=lane, paths=paths),
+                tempfile.TemporaryDirectory() as scratch,
+            ):
+                run_dir = Path(scratch) / "run"
+                run_dir.mkdir()
+                (run_dir / "run.json").write_text("{}")
+                executed = []
+
+                def fake_run_phase(_directory, phase, command):
+                    executed.append((phase, list(command)))
+                    return 0
+
+                with (
+                    patch.object(
+                        public_feedback.allocation,
+                        "scope",
+                        return_value=contextlib.nullcontext({"cpus": [0]}),
+                    ),
+                    patch.object(
+                        public_feedback.measure,
+                        "initialize",
+                        return_value=run_dir,
+                    ),
+                    patch.object(public_feedback.build_cache, "configure"),
+                    patch.object(
+                        public_feedback.measure,
+                        "run_phase",
+                        side_effect=fake_run_phase,
+                    ),
+                    patch.object(
+                        public_feedback, "require_android_assembly"
+                    ) as assembly_check,
+                    patch.object(
+                        public_feedback.feedback, "structural_ratchet"
+                    ),
+                    patch.object(
+                        public_feedback.measure, "summarize", return_value=0
+                    ),
+                ):
+                    result = public_feedback.run_lane(
+                        self.plan(*paths), lane, None
+                    )
+                self.assertEqual(0, result)
+                self.assertEqual(expected_calls, executed)
+                self.assertEqual(checks_assembly, assembly_check.called)

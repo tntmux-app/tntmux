@@ -1,0 +1,78 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.5.29",
+ "tmuxVersion": "3.6",
+ "program": "agy",
+ "scenario": "punct",
+ "width": 40,
+ "height": 24,
+ "command": "agy",
+ "title": "c62ac2180ea7",
+ "steps": [
+  {
+   "text": "I"
+  },
+  {
+   "text": " think"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " change"
+  },
+  {
+   "text": " looks"
+  },
+  {
+   "text": " fine"
+  },
+  {
+   "text": " overall—mostly"
+  },
+  {
+   "text": " ok"
+  },
+  {
+   "text": " 今日は　とても良い天気ですね　明日は　雨が降るそうです"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "I think the change looks fine overall—mostly ok 今日は　とても良い天気ですね　明日は　雨が降るそうです now"
+ },
+ "output": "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",
+ "screen": [
+  "",
+  "      ▄▀▀▄        Antigravity CLI 1.5.29",
+  "     ▀▀▀▀▀▀       Gemini API key",
+  "    ▀▀▀▀▀▀▀▀      Gemini 3.1 Pro (Low)",
+  "   ▄▀▀    ▀▀▄     ~/work",
+  "  ▄▀▀      ▀▀▄",
+  "",
+  "────────────────────────────────────────",
+  "> I think the change looks fine",
+  "  overall—mostly ok 今日は　",
+  "  とても良い天気ですね　明日は　",
+  "  雨が降るそうです now",
+  "────────────────────────────────────────",
+  "                    Gemini 3.1 Pro · low",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  22,
+  11
+ ]
+}

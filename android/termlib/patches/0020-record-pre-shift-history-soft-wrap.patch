@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Fri, 11 Dec 2026 22:48:40 +0000
+Subject: Record pre-shift history soft wrap
+
+Description: Fix. termSbPushline read vterm_state_get_lineinfo(state, 1) after
+ libvterm had already shifted lineinfo for scrolls or while pushing
+ multiple rows on resize, producing wrong softWrapped flags in
+ scrollback. Capture the next row's pre-shift continuation in libvterm
+ and expose it via vterm_screen_sb_push_wrapped().
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-12-11
+---
+ lib/src/main/cpp/Terminal.cpp             | 13 ++-----
+ lib/src/main/cpp/libvterm/include/vterm.h |  2 ++
+ lib/src/main/cpp/libvterm/src/screen.c    | 43 +++++++++++++++++------
+ 3 files changed, 36 insertions(+), 22 deletions(-)
+
+diff --git a/lib/src/main/cpp/Terminal.cpp b/lib/src/main/cpp/Terminal.cpp
+index ffa9212a8f164bde36b50b39cd669b9a55949ba4..ad82e29e2530fa66c314457fb3508287de7bfcff 100644
+--- a/lib/src/main/cpp/Terminal.cpp
++++ b/lib/src/main/cpp/Terminal.cpp
+@@ -582,17 +582,8 @@ int Terminal::termBell(void* user) {
+ int Terminal::termSbPushline(int cols, const VTermScreenCell* cells, void* user) {
+     auto* term = static_cast<Terminal*>(user);
+ 
+-    // Check if row 1 (the next line after the one being pushed) is a continuation.
+-    // If row 1 has continuation=1, it means the line being pushed (row 0) ended with
+-    // a soft wrap rather than a hard line break.
+-    VTermState* state = vterm_obtain_state(term->mVt);
+-    bool softWrapped = false;
+-    if (state && term->mRows > 1) {
+-        const VTermLineInfo* nextLineInfo = vterm_state_get_lineinfo(state, 1);
+-        if (nextLineInfo) {
+-            softWrapped = nextLineInfo->continuation != 0;
+-        }
+-    }
++    // TNTmux: read the pre-shift soft-wrap flag captured before scrolling or resizing.
++    const bool softWrapped = vterm_screen_sb_push_wrapped(term->mVts);
+ 
+     term->invokePushScrollbackLine(cols, cells, softWrapped);
+     return 1;
+diff --git a/lib/src/main/cpp/libvterm/include/vterm.h b/lib/src/main/cpp/libvterm/include/vterm.h
+index 0fb1e45a3e2667f8c8fe9ef6cdf36dbc46f0433e..ff0dbef11328d11e873d49ae8165f652d8d04564 100644
+--- a/lib/src/main/cpp/libvterm/include/vterm.h
++++ b/lib/src/main/cpp/libvterm/include/vterm.h
+@@ -565,6 +565,8 @@ void  vterm_screen_set_callbacks(VTermScreen *screen, const VTermScreenCallbacks
+ void *vterm_screen_get_cbdata(VTermScreen *screen);
+ 
+ void vterm_screen_callbacks_has_pushline4(VTermScreen *screen);
++/* TNTmux: whether the line currently pushed to scrollback soft-wrapped onto the next row. */
++bool vterm_screen_sb_push_wrapped(const VTermScreen *screen);
+ 
+ void  vterm_screen_set_unrecognised_fallbacks(VTermScreen *screen, const VTermStateFallbacks *fallbacks, void *user);
+ void *vterm_screen_get_unrecognised_fbdata(VTermScreen *screen);
+diff --git a/lib/src/main/cpp/libvterm/src/screen.c b/lib/src/main/cpp/libvterm/src/screen.c
+index 51a860c7c7bd32ceb42e5dd9e1247532fbbacbe0..d75d556ef3f7e08b051499cdbda3a42e99352aad 100644
+--- a/lib/src/main/cpp/libvterm/src/screen.c
++++ b/lib/src/main/cpp/libvterm/src/screen.c
+@@ -76,9 +76,11 @@ struct VTermScreen
+   VTermScreenCell *sb_buffer;
+ 
+   /* TNTmux: the rows premove would push to scrollback, with each row's own continuation
+-   * flag (sb_pushline4's), which scrollrect pushes (sb_push_pending). */
++   * flag (sb_pushline4's) plus the first surviving row's flag for soft-wrap detection,
++   * which scrollrect pushes (sb_push_pending). */
+   int sb_push_rows;
+   bool *sb_push_continuation;
++  bool sb_push_wrapped; /* TNTmux: whether the line being pushed wrapped onto the next row. */
+ 
+   ScreenPen pen;
+ };
+@@ -270,16 +272,19 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
+   return 1;
+ }
+ 
+-static void sb_pushline_from_row(VTermScreen *screen, int row, bool continuation)
++static void sb_pushline_from_row(VTermScreen *screen, int row, bool continuation, bool wrapped)
+ {
+   VTermPos pos = { .row = row };
+   for(pos.col = 0; pos.col < screen->cols; pos.col++)
+     vterm_screen_get_cell(screen, pos, screen->sb_buffer + pos.col);
+ 
++  /* TNTmux: expose whether this pushed row soft-wrapped onto the next row before shifting. */
++  screen->sb_push_wrapped = wrapped;
+   if(screen->callbacks_has_pushline4 && screen->callbacks->sb_pushline4)
+     (screen->callbacks->sb_pushline4)(screen->cols, screen->sb_buffer, continuation, screen->cbdata);
+   else
+     (screen->callbacks->sb_pushline)(screen->cols, screen->sb_buffer, screen->cbdata);
++  screen->sb_push_wrapped = false;
+ }
+ 
+ static int premove(VTermRect rect, void *user)
+@@ -291,9 +296,11 @@ static int premove(VTermRect rect, void *user)
+      rect.start_row == 0 && rect.start_col == 0 &&        // starts top-left corner
+      rect.end_col == screen->cols &&                      // full width
+      screen->buffer == screen->buffers[BUFIDX_PRIMARY]) { // not altscreen
+-    /* TNTmux: recorded, for scrollrect to push (sb_push_pending) */
++    /* TNTmux: recorded, for scrollrect to push (sb_push_pending), including the row after
++     * the pushed slice so the last pushed row knows whether the next row continued it. */
+     screen->sb_push_rows = rect.end_row;
+-    for(int row = 0; row < rect.end_row; row++)
++    int limit = rect.end_row < screen->rows ? rect.end_row + 1 : screen->rows;
++    for(int row = 0; row < limit; row++)
+       screen->sb_push_continuation[row] = vterm_state_get_lineinfo(screen->state, row)->continuation;
+   }
+ 
+@@ -304,14 +311,19 @@ static int premove(VTermRect rect, void *user)
+  * this one doesn't merge with. A push before that scroll's moverect would reach termlib
+  * first, which takes the k-th line pushed since the last moverect to be the k-th row it
+  * shows. Rows that leave by the bottom, when a scroll down empties the region, aren't
+- * history. */
+-static void sb_push_pending(VTermScreen *screen, int downward)
++ * history. Each row's soft-wrap flag is the next row's pre-shift continuation inside rect. */
++static void sb_push_pending(VTermScreen *screen, VTermRect rect, int downward)
+ {
+   int rows = screen->sb_push_rows;
+   screen->sb_push_rows = 0;
+   if(downward > 0)
+-    for(int row = 0; row < rows; row++)
+-      sb_pushline_from_row(screen, row, screen->sb_push_continuation[row]);
++    for(int row = 0; row < rows; row++) {
++      /* TNTmux: a pushed row soft-wrapped iff the next row inside rect continued it. */
++      bool wrapped = (row + 1 < rect.end_row && row + 1 < screen->rows)
++        ? screen->sb_push_continuation[row + 1]
++        : false;
++      sb_pushline_from_row(screen, row, screen->sb_push_continuation[row], wrapped);
++    }
+ }
+ 
+ static int moverect_internal(VTermRect dest, VTermRect src, void *user)
+@@ -447,7 +459,7 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
+     screen->callbacks->scroll(rect, downward, rightward, screen->cbdata);
+ 
+   if(screen->damage_merge != VTERM_DAMAGE_SCROLL) {
+-    sb_push_pending(screen, downward); /* TNTmux: deliver earlier moves before pushing rows. */
++    sb_push_pending(screen, rect, downward); /* TNTmux: deliver earlier moves before pushing rows. */
+     vterm_scroll_rect(rect, downward, rightward,
+         moverect_internal, erase_internal, screen);
+ 
+@@ -490,7 +502,7 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
+     screen->pending_scroll_rightward = rightward;
+   }
+ 
+-  sb_push_pending(screen, downward); /* TNTmux: deliver earlier moves before pushing rows. */
++  sb_push_pending(screen, rect, downward); /* TNTmux: deliver earlier moves before pushing rows. */
+   vterm_scroll_rect(rect, downward, rightward,
+       moverect_internal, erase_internal, screen);
+ 
+@@ -812,7 +824,9 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+           (screen->callbacks_has_pushline4 && screen->callbacks && screen->callbacks->sb_pushline4))
+       for(int row = 0; row <= old_row; row++) {
+         const VTermLineInfo *lineinfo = old_lineinfo + row;
+-        sb_pushline_from_row(screen, row, lineinfo->continuation);
++        /* TNTmux: pass whether this row soft-wrapped onto the following pre-resize row. */
++        bool wrapped = (row + 1 < old_rows) ? old_lineinfo[row + 1].continuation : false;
++        sb_pushline_from_row(screen, row, lineinfo->continuation, wrapped);
+       }
+     if(active)
+       statefields->pos.row -= (old_row + 1);
+@@ -1044,6 +1058,7 @@ static VTermScreen *screen_new(VTerm *vt)
+   screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * cols);
+   screen->sb_push_rows = 0; /* TNTmux: initialize the pending row buffer. */
+   screen->sb_push_continuation = vterm_allocator_malloc(screen->vt, sizeof(bool) * rows);
++  screen->sb_push_wrapped = false; /* TNTmux: clear the soft-wrap flag outside scrollback pushes. */
+ 
+   vterm_state_set_callbacks(screen->state, &state_cbs, screen);
+   vterm_state_callbacks_has_premove(screen->state);
+@@ -1231,6 +1246,12 @@ void vterm_screen_callbacks_has_pushline4(VTermScreen *screen)
+   screen->callbacks_has_pushline4 = true;
+ }
+ 
++/* TNTmux: whether the line currently pushed to scrollback soft-wrapped onto the next row. */
++bool vterm_screen_sb_push_wrapped(const VTermScreen *screen)
++{
++  return screen && screen->sb_push_wrapped;
++}
++
+ void vterm_screen_set_unrecognised_fallbacks(VTermScreen *screen, const VTermStateFallbacks *fallbacks, void *user)
+ {
+   vterm_state_set_unrecognised_fallbacks(screen->state, fallbacks, user);

@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+exclude = ["third_party/crates/*"]
+members = [
+    "crates/tntmux-core",
+    "crates/tntmux-ffi",
+    "crates/tntmux-harness",
+    "crates/tntmux-testkit",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+rust-version = "1.99.0"
+repository = "https://github.com/tntmux-app/tntmux"
+
+# Exact pins per docs/practices/dependencies.md; versions pass the 3-day cooling-off.
+# docs/toolchain-pins.md records each pin's publication and vetting.
+[workspace.dependencies]
+tokio = { version = "=1.54.2", default-features = false, features = [
+    "rt", "rt-multi-thread", "io-util", "time", "macros", "sync",
+] }
+async-trait = "=0.1.92"
+serde_json = "=1.0.157"
+log = "=0.4.35"
+# russh 0.66.2 (published 2026-12-15) updates to stable ssh-key 0.7.0 /
+# ssh-encoding 0.4.1 and rejects zlib stream ends inside a packet.
+# Apache-2.0. Used by the transport-russh feature.
+russh = { version = "=0.66.2" }
+# uniffi 0.32.2 published 2026-09-23 (cooling-off OK as of 2026-10-10);
+# MPL-2.0 under the scoped FFI/bindings exception (docs/practices/dependencies.md, deny.toml).
+uniffi = { version = "=0.32.2" }
+# Host-key verification uses the same ssh-key version as russh. The ed25519
+# and getrandom features support generating the app's device key.
+ssh-key = { version = "=0.7.0", features = ["ed25519", "getrandom"] }
+hmac = { version = "=0.13.0" }
+sha1 = { version = "=0.11.0" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+self_named_module_files = "deny"
+undocumented_unsafe_blocks = "deny"
+todo = "deny"
+ignore_without_reason = "deny"
+allow_attributes_without_reason = "deny"
+
+[profile.release]
+# Keep DWARF line tables in unstripped release binaries for native crash
+# symbolization; AGP strips the APK copy and archives the debug symbols.
+debug = "line-tables-only"
+
+[patch.crates-io]
+askama_derive = { path = "third_party/crates/askama_derive-0.16.1" }

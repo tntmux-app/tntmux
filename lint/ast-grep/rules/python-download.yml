@@ -1,0 +1,32 @@
+id: python-download
+language: python
+severity: error
+message: "Download only through a pinned fetcher, such as scripts/toolchain/install.py's: a pinned URL, and a SHA-256 checked before use."
+files: ["scripts/**"]
+# The pinned fetchers.
+ignores:
+  - scripts/ci/source_patches.py
+  - scripts/android/sign-release.py
+  - scripts/toolchain/install.py
+rule:
+  any:
+    - pattern: urlopen($$$)
+    - pattern: $MODULE.urlopen($$$)
+    - pattern: urlretrieve($$$)
+    - pattern: $MODULE.urlretrieve($$$)
+    # A fetcher run as a command.
+    - kind: call
+      has:
+        field: arguments
+        has:
+          kind: list
+          nthChild: 1
+          has:
+            kind: string
+            nthChild: 1
+            regex: ^["'](?:\S*/)?(?:curl|wget)["']$
+    # An import that renames a fetch, or another HTTP client.
+    - kind: import_from_statement
+      regex: \b(?:urlopen|urlretrieve)\s+as\b
+    - any: [{kind: import_statement}, {kind: import_from_statement}]
+      regex: ^(?:import|from)\s+(?:requests|httpx|urllib3)\b

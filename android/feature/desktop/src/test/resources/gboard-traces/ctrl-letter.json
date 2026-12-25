@@ -1,0 +1,178 @@
+{
+ "name": "ctrl-letter",
+ "steps": "app:Control_modifier type:c type:ls",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo one",
+ "after": "ls",
+ "sent": "\u0003ls",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    8,
+    8,
+    -1,
+    -1
+   ]
+  },
+  {
+   "app": "Control modifier",
+   "t": 7004
+  },
+  {
+   "t": 7004,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 7004,
+   "call": "restart",
+   "args": []
+  },
+  {
+   "t": 7005,
+   "call": "created",
+   "args": [
+    524432,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 7005,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 7650,
+   "call": "commitText",
+   "args": [
+    "c",
+    1
+   ]
+  },
+  {
+   "t": 7654,
+   "screen": "$ echo one",
+   "command": "echo one"
+  },
+  {
+   "t": 7655,
+   "call": "restart",
+   "args": []
+  },
+  {
+   "t": 7656,
+   "call": "created",
+   "args": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "t": 7660,
+   "sent": "\u0003"
+  },
+  {
+   "t": 7677,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 7678,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 7684,
+   "screen": "",
+   "command": ""
+  },
+  {
+   "t": 7697,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 8453,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 8457,
+   "call": "report",
+   "args": [
+    1,
+    1,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8458,
+   "sent": "l"
+  },
+  {
+   "t": 8472,
+   "screen": "$ l",
+   "command": "l"
+  },
+  {
+   "t": 8650,
+   "call": "commitText",
+   "args": [
+    "s",
+    1
+   ]
+  },
+  {
+   "t": 8651,
+   "call": "report",
+   "args": [
+    2,
+    2,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8652,
+   "sent": "s"
+  },
+  {
+   "t": 8665,
+   "screen": "$ ls",
+   "command": "ls"
+  }
+ ]
+}

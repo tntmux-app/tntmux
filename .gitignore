@@ -1,0 +1,25 @@
+# local CI runner state
+.ci/
+
+# A machine's own settings (lab.env.example)
+/lab.env
+
+# Rust build output
+/target
+
+# Android build artifacts; :core's Rust inputs, as builds before Gradle made them left them (its
+# build refuses a library left in jniLibs/).
+android/**/.gradle/
+android/.kotlin/
+android/**/build/
+android/**/.cxx/
+android/core/src/main/jniLibs/
+android/core/generated/
+android/local.properties
+
+# Standard-library CI test imports
+__pycache__/
+
+# The independent formatter build
+/.gradle/
+/build/

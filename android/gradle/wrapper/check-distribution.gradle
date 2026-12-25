@@ -1,0 +1,13 @@
+// The Tooling API loads settings directly when requesting a project model.
+def properties = new Properties()
+def wrapperFile = layout.settingsDirectory.file("gradle/wrapper/gradle-wrapper.properties")
+properties.load(new ByteArrayInputStream(providers.fileContents(wrapperFile).asBytes.get()))
+
+def checksum = properties.getProperty("distributionSha256Sum", "")
+def path = "wrapper/dists/${checksum}"
+if (!(checksum ==~ /[0-9a-f]{64}/)
+    || path != properties.getProperty("distributionPath")
+    || path != properties.getProperty("zipStorePath")) {
+    throw new GradleException(
+        "Gradle distributionPath and zipStorePath must equal wrapper/dists/<distributionSha256Sum>")
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/secrets.json" />
+        <exclude domain="file" path="datastore/ssh_keys.json" />
+        <exclude domain="file" path="ssh/" />
+        <exclude domain="file" path="host_pins" />
+        <exclude domain="file" path="diagnostics/" />
+        <exclude domain="sharedpref" path="workspace_notifications.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/secrets.json" />
+        <exclude domain="file" path="datastore/ssh_keys.json" />
+        <exclude domain="file" path="ssh/" />
+        <exclude domain="file" path="host_pins" />
+        <exclude domain="file" path="diagnostics/" />
+        <exclude domain="sharedpref" path="workspace_notifications.xml" />
+    </device-transfer>
+</data-extraction-rules>

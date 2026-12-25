@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="datastore/secrets.json" />
+    <!-- SSH keys: of no use without this phone's Keystore, which no backup holds. -->
+    <exclude domain="file" path="datastore/ssh_keys.json" />
+    <exclude domain="file" path="ssh/" />
+    <exclude domain="file" path="host_pins" />
+    <exclude domain="file" path="diagnostics/" />
+    <!-- Whether this device's Android was asked for notifications. -->
+    <exclude domain="sharedpref" path="workspace_notifications.xml" />
+</full-backup-content>

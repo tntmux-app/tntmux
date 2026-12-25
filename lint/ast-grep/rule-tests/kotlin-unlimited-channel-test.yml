@@ -1,0 +1,12 @@
+id: kotlin-unlimited-channel
+valid:
+  - "import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED"
+  - "val c = Channel<Int>(64, BufferOverflow.DROP_OLDEST)"
+  - "val UNLIMITED = 5"
+  - "enum class Size { LIMITED, UNLIMITED }"
+  - "val c = Channel<Int>(capacity = UNLIMITED)"
+invalid:
+  - "val c = Channel<Int>(Channel.UNLIMITED)"
+  - "val f = flow.buffer(Channel.UNLIMITED)"
+  - "import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED\nval c = Channel<Int>(capacity = UNLIMITED)"
+  - "import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED as UNL"

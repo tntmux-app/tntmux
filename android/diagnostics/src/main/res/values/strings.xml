@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_clip_label">TNTmux diagnostics</string>
+    <string name="diagnostics_copy_failed">Could not copy diagnostics</string>
+    <string name="diagnostics_copied">Diagnostics copied</string>
+    <string name="diagnostics_share_subject">TNTmux bug report</string>
+    <string name="diagnostics_share_failed">Could not share bug report</string>
+</resources>

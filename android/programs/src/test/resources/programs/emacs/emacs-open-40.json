@@ -1,0 +1,47 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "28.2",
+ "tmuxVersion": "3.6",
+ "program": "emacs",
+ "scenario": "open",
+ "width": 40,
+ "height": 24,
+ "command": "emacs",
+ "title": "115b6bb8fa29",
+ "steps": [],
+ "expect": {
+  "copy": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire and the rain keeps falling outside"
+ },
+ "output": "G1s/MTA0OWgbWzM0bBtbPzFoGz0bW0gbW0obWzI0ZBtbSxtbPzFsGz4bWzM0aBtbPzI1aBtbPzEwNDlsG1szOTs0OW0NG1s/MTA0OWgbWzM0bBtbPzFoGz0bW0gbW0obWzI0ZBtbPzI1bG4uZWwgKHNvdXJjZSkuLi4bW0sbW0gbWzdtRmlsZSBFZGl0IE9wdGlvbnMgQnVmZmVycyBUb29scyBIZWxwICAgIBtbMG0bWzM5OzQ5bRtbMjdtDQobTQobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbMzBtG1s0ODsyOzE5MTsxOTE7MTkxbS1VVVU6LS0tLUYxICAbWzM5OzQ5bRtbMW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0qc2NyYXRjaCogICAbWzBtG1szOTs0OW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0gICBBbGwgTDEgICAgICgbWzM5OzQ5bQ0KG00KTG9hZGluZyAvZXRjL2VtYWNzL3NpdGUtc3RhcnQuZC8wMGRlYmlhXA0KG00bWzJkG1szNGgbWz8yNWgbWzM0bBtbMjQ7MTdIG1s/MjVsZG9uZRtbSAobWzM0aBtbPzI1aBtbMzRsG1s+NDsxbRtbPzIwMDRoG1s/MTAwNGgbWzI0ZBtbPzI1bCBHTlUgc3lzdGVtLCB0eXBlIBtbMzg7MjsxNzM7MjE2OzIzMG0bWzQ4OzI7NDg7NDg7NDhtQy1oIEMtYRtbMzk7NDltLhtbSw0bTUZvciBpbmZvcm1hdGlvbiBhYm91dCBHTlUgRW1hY3MgYW5kIHRoZVwNChtNG1syZBtbMzRoG1s/MjVoG1szNGwbWzI0ZBtbPzI1bCBHTlUgc3lzdGVtLCB0eXBlIBtbMzg7MjsxNzM7MjE2OzIzMG0bWzQ4OzI7NDg7NDg7NDhtQy1oIEMtYRtbMzk7NDltLhtbSxtbSBtbN21GaWxlIEVkaXQgT3B0aW9ucyBCdWZmZXJzIFRvb2xzIFRleHQgSGVsG1swbRtbMzk7NDltG1syN20NChtNCnRoZSBxdWljayBicm93biBmb3gganVtcHMgb3ZlciB0aGUgbGF6eVwNChtNCiBkb2cgd2hpbGUgdGhlIGNhdCBzbGVlcHMgYnkgdGhlIHdhcm0gZlwNChtNCmlyZSBhbmQgdGhlIHJhaW4ga2VlcHMgZmFsbGluZyBvdXRzaWRlG1tLDQobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbMzBtG1s0ODsyOzE5MTsxOTE7MTkxbS1VVS06LS0tLUYxICAbWzM5OzQ5bRtbMW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW1sb25nLnR4dCAgICAbWzBtG1szOTs0OW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0gICBBbGwgTDEgICAgICgbWzM5OzQ5bQ0KG00KRm9yIGluZm9ybWF0aW9uIGFib3V0IEdOVSBFbWFjcyBhbmQgdGhlXA0KG00bWzJkG1szNGgbWz8yNWgbWzM0bA==",
+ "screen": [
+  "File Edit Options Buffers Tools Text Hel",
+  "the quick brown fox jumps over the lazy\\",
+  " dog while the cat sleeps by the warm f\\",
+  "ire and the rain keeps falling outside",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "-UU-:----F1  long.txt       All L1     (",
+  "For information about GNU Emacs and the\\",
+  " GNU system, type C-h C-a.",
+  ""
+ ],
+ "cursor": [
+  0,
+  1
+ ]
+}

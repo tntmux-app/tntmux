@@ -1,0 +1,26 @@
+id: kotlin-test-hook
+language: kotlin
+severity: error
+message: "A test hook in main code ships in the app: test through the behavior production uses, or move the hook to the module's test fixtures. To keep it, say why in an ast-grep-ignore."
+# The code the app ships: main sources, apart from the modules only tests use (:core:testing, the smoke test's APK)
+# and the build logic's fixtures.
+files: ["android/**/src/main/**"]
+ignores: ["android/core/testing/**", "android/app/smoke/**", "android/build-logic/**"]
+rule:
+  any:
+    # The name of a function, a property, an enum entry, a constructor parameter (not its default value), or a
+    # function's parameter. A function or a property local to a block isn't a hook, since tests can't reach it. A
+    # local class is, since R8 lists it by name.
+    - kind: simple_identifier
+      regex: Testing$
+      any:
+        - inside: {any: [{kind: function_declaration}, {kind: variable_declaration}, {kind: enum_entry}]}
+        - {inside: {kind: class_parameter}, precedes: {regex: '^:$'}}
+        - inside: {kind: parameter, inside: {kind: function_value_parameters}}
+      not:
+        inside: {stopBy: end, any: [{kind: function_body}, {kind: lambda_literal}, {kind: statements}]}
+    # The name of a class, an interface, an object, or a companion object.
+    - kind: type_identifier
+      regex: Testing$
+      inside:
+        any: [{kind: class_declaration}, {kind: object_declaration}, {kind: companion_object}]

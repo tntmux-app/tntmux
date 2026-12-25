@@ -1,0 +1,9 @@
+id: rust-test-citation
+valid:
+  - "fn the_tile_keeps_its_size() {}"
+  - "fn f() { let s = \"3 items\"; }"
+  - "fn term_256_colors() {}"
+invalid:
+  - "fn item_5_keeps_the_size() {}"
+  - "fn f() { let s = \"TODO: more\"; }"
+  - "fn f() { let s = r\"see §5\"; }"

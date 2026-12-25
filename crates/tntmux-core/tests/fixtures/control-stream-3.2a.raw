@@ -1,0 +1,40 @@
+%begin 1793814984 257 0
+%end 1793814984 257 0
+%window-add @0
+%sessions-changed
+%session-changed $0 cap
+%output %0 \033[?2004htntmux@devbox:/$ 
+%begin 1793814985 262 1
+cap: 1 windows (created Wed Nov  4 17:56:24 2026) (attached)
+%end 1793814985 262 1
+%begin 1793814985 263 1
+parse error: unknown command: not-a-real-command
+%error 1793814985 263 1
+%begin 1793814986 264 1
+%end 1793814986 264 1
+%output %0 printf '<e:\134033[1mX c:\134015 b:\134\134 t:\134011>'\015\012\033[?2004l\015<e:\033[1mX c:\015 b:\134 t:\011>\033[?2004htntmux@devbox:/$ 
+%begin 1793814987 265 1
+%end 1793814987 265 1
+%window-pane-changed @0 %1
+%layout-change @0 8205,80x24,0,0{40x24,0,0,0,39x24,41,0,1} 8205,80x24,0,0{40x24,0,0,0,39x24,41,0,1} *
+%output %0 \015\033[K\015tntmux@devbox:/$ 
+%output %1 \033[?2004htntmux@devbox:/$ 
+%begin 1793814987 268 1
+%end 1793814987 268 1
+%window-renamed @0 weird name ☃
+%begin 1793814987 270 1
+%end 1793814987 270 1
+%session-window-changed $0 @1
+%window-add @1
+%output %2 \033[?2004htntmux@devbox:/$ 
+%begin 1793814988 273 1
+%end 1793814988 273 1
+%session-window-changed $0 @0
+%unlinked-window-close @1
+%begin 1793814988 276 1
+%end 1793814988 276 1
+%session-renamed $0 cap renamed
+%begin 1793814989 278 1
+%end 1793814989 278 1
+%sessions-changed
+%exit

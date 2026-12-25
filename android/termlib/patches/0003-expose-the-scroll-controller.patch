@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Expose the scroll controller
+
+Description: Hook. The workspace history view implements the terminal's scroll
+ interface. Upstream could make ScrollController public.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/java/org/connectbot/terminal/ScrollController.kt | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/ScrollController.kt b/lib/src/main/java/org/connectbot/terminal/ScrollController.kt
+index ae46e9f67aa44936f69d9fe9628b2fca948e78df..71741185251f353624fb62f5f801a5765d64d780 100644
+--- a/lib/src/main/java/org/connectbot/terminal/ScrollController.kt
++++ b/lib/src/main/java/org/connectbot/terminal/ScrollController.kt
+@@ -18,8 +18,9 @@ package org.connectbot.terminal
+ 
+ /**
+  * Public API interface for controlling and monitoring scroll state in the terminal.
++ * TNTmux: the workspace history view implements this interface.
+  */
+-internal interface ScrollController {
++interface ScrollController {
+     /**
+      * The current scrollback position. 0 means we are at the bottom (showing the active screen).
+      * Positive values indicate how many lines we have scrolled back into the history.

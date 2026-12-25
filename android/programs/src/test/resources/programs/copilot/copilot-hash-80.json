@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.0.125",
+ "tmuxVersion": "3.6",
+ "program": "copilot",
+ "scenario": "hash",
+ "width": 80,
+ "height": 24,
+ "command": "node",
+ "title": "GitHub Copilot",
+ "steps": [
+  {
+   "text": "check"
+  },
+  {
+   "text": " e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now"
+ },
+ "output": "G1s+NDsybRtbP3UbWz8xMDQ5aBtbPzIwMDRoG1s/MTAwNGgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1s/MTIkcBtbPzEwMDckcBtbYxtbSBtbMkobWz5xG10xMDs/G1wbXTExOz8bXBtdNDswOz8bXBtdNDsxOz8bXBtdNDsyOz8bXBtdNDszOz8bXBtdNDs0Oz8bXBtdNDs1Oz8bXBtdNDs2Oz8bXBtdNDs3Oz8bXBtdNDs4Oz8bXBtdNDs5Oz8bXBtdNDsxMDs/G1wbXTQ7MTE7PxtcG100OzEyOz8bXBtdNDsxMzs/G1wbXTQ7MTQ7PxtcG100OzE1Oz8bXBtbPzEybBtbPzI1bBtbMjI7MHQbXTA7R2l0SHViIENvcGlsb3QHG1B0bXV4OxsbXTc1MDE7c3RhdGU9aWRsZTphcHA9Y29waWxvdBsbXBtcG1tIG1sySiAbWzE7OTc7NDRtW0N1cnJlbnRdG1ttICBTZXNzaW9ucyAgG1sybSBJc3N1ZXMgG1ttIBtbMm0gUHVsbCByZXF1ZXN0cyAbW20gIEdpc3RzG10xMTsjMEQxMTE3BxtdMTA7I0YwRjZGQwcbWz85OTZuG1s/MjAzMWgNIBtbMTszODsyOzI1NTsyNTU7MjU1OzQ4OzI7OTsxMDU7MjE4bSBDdXJyZW50IBtbbSAbWzM4OzI7MTc3OzE4NjsxOTY7NDg7MjsyMDsyNzszNG0gU2Vzc2lvbnMgG1ttIBtbMjszODsyOzE0NTsxNTI7MTYxbSBJc3N1ZXMgG1ttIBtbMjszODsyOzE0NTsxNTI7MTYxbSBQdWxsIHJlcXVlc3RzIBtbbSAbWzM4OzI7MTc3OzE4NjsxOTY7NDg7MjsyMDsyNzszNG0gR2lzdHMgG1swOzM4OzI7MTQ1OzE1MjsxNjFtICANCg0KG1syOzkwbeKVreKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKVrg0K4pSCG1s3NkPilIINCuKUghtbbSAbWzM0bSDila3ilIDila7ila3ilIDila4bWzU7MzlIG1syOzkwbeKUghtbbSAgG1sxOzM0bUdldHRpbmcgc3RhcnRlZBtbMjFDG1swOzI7OTBt4pSCDQrilIIbW20gG1szNG0g4pWw4pSA4pWv4pWw4pSA4pWvG1ttICBDb3BpbG90IHYxLjAuMTI1IHVzZXMgQUkuICAbWzI7OTBt4pSCG1ttICBVc2UgdGhlIHRhYnMgYWJvdmUgdG8gZXhwbG9yZSB5b3Vy4oCmIBtbMjs5MG3ilIINCuKUghtbbSAbWzM1bSDiloggG1s5Nm3ilpjilp0bWzM1bSDilogbW20gIENoZWNrIGZvciBtaXN0YWtlcy4bWzc7MzlIG1syOzkwbeKUghtbbSAgL21vZGVsIOKAlCBTd2l0Y2ggbW9kZWxzIGFjcm9zcyBwcm924oCmIBtbMjs5MG3ilIINCuKUghtbbSAbWzM1bSAg4paU4paU4paU4paUIBtbODszOUgbWzI7OTBt4pSCG1szOEPilIINCuKUghtbNzZD4pSCDQrilbDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDila8bW20NG1s3QRtbMjszODsyOzYxOzY4Ozc3beKVreKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKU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MW3ilpjilp0bWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbMzg7Mjs5NTsyMzc7MTMxbeKVtOKVthtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1szODsyOzk1OzIzNzsxMzFtICAbWzM4OzI7MTMzOzUyOzI0M20gG1ttG1syMjszSBtbPzI1aBtbPzI1bBtbNzs2SBtbMzg7Mjs5NTsyMzc7MTMxbeKVtOKVthtbMzg7MjsxMzM7NTI7MjQzbSAbW20bWzIyOzNIG1s/MjVoG1s/MjVsG1s3OzZIG1szODsyOzk1OzIzNzsxMzFt4paY4padG1szODsyOzEzMzs1MjsyNDNtIBtbbRtbMjI7M0gbWz8yNWgbWz8yNWwbWzQ4OzI7MjA7Mjc7MzRtY2hlY2sNCg0KG1tDG1ttSW50ZXJhY3RpdmUgwrcgTWFudWFsIEFwcHJvdmFsIBtbMzg7MjsxNDU7MTUyOzE2MW3CtyAbWzFtQBtbMjJtIGZpbGVzL3Nlc3Npb25zIMK3IBtbMW0jG1syMm0gaXNzdWVzG1ttG1tLG1syMjs4SBtbPzI1aBtbPzI1bBtbMTE7MjFyG1syMTsxSA0KG1tyG1syMTsxSBtbMzg7MjsxMjk7MTM5OzE1Mm3ilIMbWzA7NDg7MjsyMDsyNzszNG0gG1s0ODsyOzIwOzI3OzM0bWNoZWNrIGUxMDBmYmNlMDA4YzA0ZWM0MDYzN2FmMGFmOTFmYjJmMDVhZWVkYzIzZjg1NmEyZDNjMGIxNTgwNjI1ZDc1NWUzYmIwZjAwG1s0ODsyOzIwOzI3OzM0bSANDQobWzJDG1s0ODsyOzIwOzI3OzM0bWI1MDYwZTM3YWRlYjZlYTQ5ZWQzNTRlMGRkNDUwZWNjOWZjYWQzMTRlNGY0MTI2MTU5MzhjMDczYSBub3cbW20bWz8yNWg=",
+ "screen": [
+  "  Current   Sessions   Issues   Pull requests   Gists",
+  "",
+  "╭────────────────────────────────────────────────────────────────────────────╮",
+  "│                                                                            │",
+  "│  ╭─╮╭─╮                             │  Getting started                     │",
+  "│  ╰─╯╰─╯  Copilot v1.0.125 uses AI.  │  Use the tabs above to explore your… │",
+  "│  █ ▘▝ █  Check for mistakes.        │  /model — Switch models across prov… │",
+  "│   ▔▔▔▔                              │                                      │",
+  "│                                                                            │",
+  "╰────────────────────────────────────────────────────────────────────────────╯",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Please use /login to sign in to use Copilot",
+  " ~/work                         Run on: This computer ctrl+e change environment",
+  "╻▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄",
+  "┃ check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00",
+  "┃ b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now",
+  "╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
+  " Interactive · Manual Approval · @ files/sessions · # issues",
+  ""
+ ],
+ "cursor": [
+  63,
+  21
+ ]
+}

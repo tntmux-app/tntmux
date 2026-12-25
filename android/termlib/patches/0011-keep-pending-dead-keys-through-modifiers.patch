@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Keep pending dead keys through modifiers
+
+Description: A hook and a fix. The desktop tracks the pending dead key. Upstream
+ could expose a pending-key listener, and preserve a pending accent
+ across standalone modifiers.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-29
+---
+ .../org/connectbot/terminal/KeyboardHandler.kt   | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt b/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
+index 6d653c8634cb08487b21b54f5760175ec85618d9..ff09db8de44a4c148cc51fe0c2a87d040d31a3ba 100644
+--- a/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
++++ b/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
+@@ -104,8 +104,17 @@ internal class KeyboardHandler(
+             field = value
+         }
+ 
+-    var pendingDeadChar: Int by mutableStateOf(0)
+-        internal set
++    // TNTmux: the GL desktop draws a pending dead key, so it hears every change, from every path that sets one.
++    private var pendingDead by mutableStateOf(0)
++    internal var onPendingDeadCharChanged: ((Int) -> Unit)? = null
++
++    var pendingDeadChar: Int
++        get() = pendingDead
++        internal set(value) {
++            if (pendingDead == value) return
++            pendingDead = value
++            onPendingDeadCharChanged?.invoke(value)
++        }
+ 
+     /**
+      * Process a Compose KeyEvent and send to terminal.
+@@ -298,6 +307,9 @@ internal class KeyboardHandler(
+             return true
+         }
+ 
++        // TNTmux: a modifier alone leaves a pending dead key for the key it modifies (a dead acute, then Shift+E: É).
++        if (AndroidKeyEvent.isModifierKey(nativeEvent.keyCode)) return false
++
+         // Handle regular printable characters
+         val stickyShift = modifierManager?.isShiftActive() == true
+         val codepoint = getCodePointFromKeyEvent(event, extraShift = stickyShift, stripAlt = stripAltGr)

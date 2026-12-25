@@ -1,0 +1,8 @@
+id: kotlin-suppression-reason
+valid:
+  - "// ast-grep-ignore: kotlin-ignore -- it records the upstream skip\nfun f() {}"
+  - "// A plain comment.\nfun f() {}"
+invalid:
+  - "// ast-grep-ignore\nfun f() {}"
+  - "// ast-grep-ignore: kotlin-x\nfun f() {}"
+  - "// ast-grep-ignore: kotlin-x --\nfun f() {}"

@@ -1,0 +1,11 @@
+# Dependabot: track upstream git submodules and open PRs when they move.
+# This is a GitHub-side service: it runs no code on any CI runner, so
+# workflow runner policy (docs/ci.md) is not implicated.
+version: 2
+updates:
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    cooldown:
+      default-days: 3
+    schedule:
+      interval: "monthly"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the Compose roots, light or dark as the system is (values-night), in Material 3's surface
+         color (AppTheme's), so a launch never flashes the other one and no band shows behind the bars. -->
+    <style name="Theme.Tntmux" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+    </style>
+</resources>

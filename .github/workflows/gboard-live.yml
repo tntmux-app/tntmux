@@ -1,0 +1,174 @@
+# The live Gboard nightly (docs/keyboard.md, "Live Gboard nightly"): the real keyboard on the pinned emulator, driven
+# through uinput, with tmux as the ground truth. Its own workflow, so its time limit and failures are its own.
+#
+# CI policy (docs/ci.md): jobs run only on GitHub-hosted ubuntu-24.04 runners.
+# Dependencies (docs/practices/dependencies.md): actions are pinned by full commit SHA,
+# and every toolchain is installed from scripts/toolchain/pins.py.
+name: live gboard
+
+on:
+  schedule:
+    # After full acceptance (03:17 UTC).
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gboard-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gboard-live:
+    name: live-gboard
+    runs-on: ubuntu-24.04
+    # A cold run: the toolchains and the image, the harness image, the trace build (about 6 minutes from
+    # scratch), the emulator's boot (at most 10), the wait for its guest to settle (at most 7) and the
+    # cases (about 9).
+    timeout-minutes: 90
+    env:
+      # Each harness container carries this run's label, and the sweep removes only this run's.
+      TNTMUX_HARNESS_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+    # As in acceptance.yml, each measured step `exec`s measure.py, which forwards a cancellation's signal to
+    # the phase's process group, so the scripts' cleanup traps run.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      # The image's own SDKs and toolchains fill most of its disk, and ours replace them.
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      # What the full acceptance saved (acceptance.yml).
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      # The archives go once they're unpacked.
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust crates sdk emulator
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
+      # rule allows.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Initialize measurements
+        run: python3 scripts/ci/measure.py init
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      - name: Build harness image (pinned base + tmux matrix)
+        run: exec python3 scripts/ci/measure.py run harness-build -- scripts/harness/build-image.sh
+
+      # One image ID for the whole job.
+      - name: Pin this run's harness image
+        run: |
+          image=$(scripts/harness/build-image.sh --print-id)
+          echo "TNTMUX_HARNESS_IMAGE=$image" >> "$GITHUB_ENV"
+
+      # The trace build, the emulator, Gboard set up, a tile of the harness's bash, then
+      # scripts/android/gboard-trace.py live's cases. Each case's trace is kept in .ci/gboard-live-*, uploaded below.
+      - name: Live Gboard on the emulator
+        run: TNTMUX_ANDROID_GBOARD_LIVE=1 exec python3 scripts/ci/measure.py run gboard-live -- scripts/android/run-device-tests.sh
+        timeout-minutes: 50
+
+      # A backstop for a killed test or a cut-short cleanup trap.
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the run's traces and evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gboard-live
+          path: |
+            .ci/gboard-live-*/
+            ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The traces (.ci) and the evidence (~/.local) are under hidden directories.
+          include-hidden-files: true
+          retention-days: 14
+
+  # As acceptance.yml's: one issue with this exact title, opened or commented on when a scheduled run
+  # fails, closed when one passes.
+  track-nightly:
+    needs: gboard-live
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.gboard-live.result }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the nightly issue
+        run: |
+          title="Live Gboard nightly failing"
+          # The job token's issues are authored by github-actions[bot] (app/github-actions matches none).
+          number=$(gh issue list --state open --author 'github-actions[bot]' --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ "$RESULT" = success ]; then
+            [ -z "$number" ] || gh issue close "$number" --comment "Passed: $RUN_URL"
+            exit 0
+          fi
+          # A step the job's time limit stopped is cancelled, not failed.
+          failed=$(gh run view "$RUN_ID" --json jobs \
+            --jq '[.jobs[] | select(.name == "live-gboard") | .steps[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .name] | join(", ")') ||
+            failed="(the run's steps could not be read)"
+          what="Result: $RESULT. Failed or stopped steps: ${failed:-none recorded}. $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again. $what"
+          else
+            gh issue create --title "$title" --body "The scheduled live Gboard run failed. $what This issue closes when a nightly run passes."
+          fi

@@ -1,0 +1,8 @@
+extends: existence
+message: "Name what '%s' refers to, not its number in a plan or a list."
+level: error
+nonword: true
+tokens:
+  - '\b[Ii]tems?\s+\d+[a-z]?\b'
+  - '\b(?:[Gg]oing public|[Pp]lan|PLAN\.md|redesign)(?:''s)?,?\s+steps?\s+\d+'
+  - '\b[Ss]tep\s+\d+\s+of\s+(?:the\s+)?(?:plan|going public)'

@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.5.29",
+ "tmuxVersion": "3.6",
+ "program": "agy",
+ "scenario": "hash",
+ "width": 40,
+ "height": 24,
+ "command": "agy",
+ "title": "c62ac2180ea7",
+ "steps": [
+  {
+   "text": "check"
+  },
+  {
+   "text": " e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now"
+ },
+ "output": "G1s/MjAyNiRwG1s/MjAyNyRwG103NTAxOz8HG10xMTs/BxtbPzIwMjdoG1s/NVcbWz8yMDA0aBtbPjQ7Mm0bWz41dRtbP3UbWzAgcQ0bW0oKG1s2QxtbMzg7NTsxNzlt4paEG1szODs1OzIwODs0ODs1OzIwOG3iloAbWzM4OzU7MjAzOzQ4OzU7MjA5beKWgBtbNDlt4paEG1ttIBtbN2IbWzk0OzFtQW50aWdyYXZpdHkgQ0xJIDEuNS4yORtbbQ0KG1s1QxtbMzg7NTsxNDk7NDg7NTsxMTNt4paAG1szODs1OzE0Mzs0ODs1OzEwN23iloAbWzM4OzU7MTczOzQ4OzU7MTczbeKWgBtbMzg7NTsyMDk7NDg7NTsyMDlt4paAG1szODs1OzIwMzs0ODs1OzE2N23iloDiloAbW20gG1s2YhtbOTBtR2VtaW5pIEFQSSBrZXkbW20KG1syOEQbWzM4OzU7MTA3OzQ4OzU7MTEzbeKWgBtbMzg7NTs3MTs0ODs1OzcybeKWgBtbMzg7NTs3Mjs0ODs1OzY4beKWgBtbMzg7NTs2Nzs0OW3iloAbWzM4OzU7MTAzbeKWgBtbMzg7NTs5ODs0ODs1OzY4beKWgBtbMzg7NTs5Nzs0ODs1OzYybeKWgBtbMzg7NTsxMzI7NDg7NTs5N23iloAbW20gG1s1YhtbOTBtR2VtaW5pIDMuMSBQcm8gKExvdykbW20NCiAgIBtbMzg7NTs3OG3iloQbWzQ4OzU7NzRt4paAG1szODs1OzczbeKWgBtbbSAgICAbWzM4OzU7Njg7NDg7NTs2OW3iloDiloAbWzQ5beKWhBtbbSAbWzRiG1s5MG1+L3dvcmsbW20NCiAgG1szODs1Ozc1beKWhBtbMzg7NTs3OTs0ODs1Ozc1beKWgBtbMzg7NTs3NTs0OW3iloAbW20gG1s1YhtbMzg7NTs2OW3iloAbWzQ4OzU7Njlt4paAG1s0OW3iloQbW20NCgobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5NG0+G1ttDQobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5MG0/IGZvciBzaG9ydGN1dHMbW20gG1s0YhtbMm1HZW1pbmkgMy4xIFBybyDCtyBsb3cbW20NG1syQRtbMkMbWz8yNWgbWz8yNWxjaGVjawoKG1sxMkMbWzFLIBtbMm1HG1ttG1syQRtbMTREG1s/MjVoG1s/MjVsIGUxMDBmYmNlMDA4YzA0ZRtbPzI1aBtbPzI1bA0JG1tLDQogIGUxMDBmYmNlMDA4YzA0ZWM0MDYzN2FmMGFmOTFmYjJmMDUbW0sNChtbOTBt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSAG1ttDQobWzIwQxtbMm1HZW1pbmkgMy4xIFBybyDCtyBsb3cNG1ttG1syQRtbMzZDG1s/MjVoG1s/MjVsYWVlDQogIGRjMjNmODU2YTIbW0sNChtbOTBt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSAG1ttDQobWzIwQxtbMm1HZW1pbmkgMy4xIFBybyDCtyBsb3cNG1ttG1syQRtbMTJDG1s/MjVoG1s/MjVsZDNjMGIxNTgwNjI1ZDc1NRtbPzI1aBtbPzI1bGUzYmIwZjAwYjUwDQogIDYwZTM3YRtbSw0KG1s5MG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAbW20NChtbMjBDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdw0bW20bWzJBG1s4QxtbPzI1aBtbPzI1bGRlYjZlYTQ5ZWQzNTRlMBtbPzI1aBtbPzI1bGQbWz8yNWgbWz8yNWxkNDUwZWNjOWZjYWQzMRtbPzI1aBtbPzI1bDQNCiAgZTRmNDEyNhtbSw0KG1s5MG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAbW20NChtbMjBDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdw0bW20bWzJBG1s5QxtbPzI1aBtbPzI1bDE1OTM4YzA3M2EbWz8yNWgbWz8yNWwgbm8bWz8yNWgbWz8yNWx3G1s/MjVoG1s/MjAwNGgbWz40OzJt",
+ "screen": [
+  "",
+  "      ▄▀▀▄        Antigravity CLI 1.5.29",
+  "     ▀▀▀▀▀▀       Gemini API key",
+  "    ▀▀▀▀▀▀▀▀      Gemini 3.1 Pro (Low)",
+  "   ▄▀▀    ▀▀▄     ~/work",
+  "  ▄▀▀      ▀▀▄",
+  "",
+  "────────────────────────────────────────",
+  "> check",
+  "  e100fbce008c04ec40637af0af91fb2f05aee",
+  "  dc23f856a2d3c0b1580625d755e3bb0f00b50",
+  "  60e37adeb6ea49ed354e0dd450ecc9fcad314",
+  "  e4f412615938c073a now",
+  "────────────────────────────────────────",
+  "                    Gemini 3.1 Pro · low",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  23,
+  12
+ ]
+}

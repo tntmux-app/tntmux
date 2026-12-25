@@ -1,0 +1,10 @@
+# Android libraries carry a GNU build ID, as the NDK's CMake toolchain
+# gives libjni_cb_term.so, so simpleperf can match a stripped on-device
+# libtntmux_ffi.so to the unstripped copy AGP keeps under
+# android/app/build/intermediates/merged_native_libs/
+# (docs/benchmarking.md, "Foreground profiling").
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,--build-id=sha1"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,--build-id=sha1"]

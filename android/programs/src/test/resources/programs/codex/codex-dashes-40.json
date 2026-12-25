@@ -1,0 +1,72 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "0.177.3",
+ "tmuxVersion": "3.6",
+ "program": "codex",
+ "scenario": "dashes",
+ "width": 40,
+ "height": 24,
+ "command": "codex",
+ "title": "work",
+ "steps": [
+  {
+   "text": "a"
+  },
+  {
+   "text": " state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " three"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " four"
+  },
+  {
+   "text": " ends"
+  },
+  {
+   "text": " here"
+  }
+ ],
+ "expect": {
+  "input": "a state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in - three - four ends here"
+ },
+ "output": "G1s/MjAwNGgbWz40OzBtG1s+NXUbWz8xMDA0aBtbP3UbWz8xMDA3JHAbW2MbWzZuG10xMDs/G1wbXTExOz8bXBtbPzIwMjZoG1s/MjVsG1s/MTA0OWgbWz40OzBtG1s+NXUbWz8xMDA3bBtbPzEwMDBoG1s/MTAwMmgbWz8xMDAzaBtbPzEwMDZoG1s/MjVsG1sxOzFIG1tKG1s/MjAyNmgbWz8yNWwbWzE7MkgbWzBtG1tLG1syOzI5SBtbMG0bW0sbWzM7MTNIG1swbRtbSxtbNDsySBtbMG0bW0sbWzU7MkgbWzBtG1tLG1s2OzJIG1swbRtbSxtbNzsySBtbMG0bW0sbWzg7MkgbWzBtG1tLG1s5OzJIG1swbRtbSxtbMTA7MkgbWzBtG1tLG1sxMTsySBtbMG0bW0sbWzEyOzJIG1swbRtbSxtbMTM7MkgbWzBtG1tLG1sxNDsySBtbMG0bW0sbWzE1OzJIG1swbRtbSxtbMTY7MkgbWzBtG1tLG1sxNzsySBtbMG0bW0sbWzE4OzJIG1swbRtbSxtbMTk7MkgbWzBtG1tLG1syMDsySBtbMG0bW0sbWzI0OzE4SBtbMG0bW0sbWzE7MUggG1syOzFIICAbWzM4OzI7OTk7MTY4OzI0ODs0OW0+XyAbWzFtG1szOTs0OW1PcGVuQUkgQ29kZXgbWzIybRtbMm0gKHYwLjE3Ny4zKRtbMzsxSBtbMjJtICAgICAbWzJtbG9hZGluZxtbNDsxSBtbMjJtIBtbNTsxSCAbWzY7MUggG1s3OzFIIBtbODsxSCAbWzk7MUggG1sxMDsxSCAbWzExOzFIIBtbMTI7MUggG1sxMzsxSCAbWzE0OzFIIBtbMTU7MUggG1sxNjsxSCAbWzE3OzFIIBtbMTg7MUggG1sxOTsxSCAbWzIwOzFIIBtbMjE7MUgbWzM5OzQ4OzI7MzA7MzA7MzBtICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjI7MUgbWzFt4oC6G1syMm0gG1sybUFzayBDb2RleCB0byBkbyBhbnl0aGluZxtbMjJtICAgICAgICAgICAgICAbWzIzOzFIICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjQ7MUgbWzM5OzQ5bSAgG1sxbRtbMzg7MjsxMTc7MTE3OzExNzs0OW0/G1syMm0gZm9yIHNob3J0Y3V0cxtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1szOzEySBtbMG0bW0sbWzM7NkgbWzJtfi93b3JrG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIyOzNIG1s/MjVoG1s/MjAyNmwbXTA7d29yawcbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMjszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjI7M0gbWz8yNWgbWz8yMDI2bBtdNzUwMTtzdGF0ZT1pZGxlOmFwcD1jb2RleBtcG1s/MjAyNmgbWz8yNWwbWzIzOzMxSBtbMG0bW0sbWzIwOzFIG1szOTs0ODsyOzMwOzMwOzMwbSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzIxOzFIG1sxbeKAuhtbMjE7M0gbWzIybRtbMm1Bc2sgQ29kZXggdG8gZG8gYW55dGhpbmcbWzIyOzFIG1syMm0gG1syMjszSCAgICAgICAgICAgICAgICAgICAgICAgIBtbMjM7MUgbWzM5OzQ5bSAgG1szODsyOzI0NjsyMjY7MTgzOzQ5bWNhbmFyeS1tb2NrIGRlZmF1bHQbWzM4OzI7MTE3OzExNzsxMTc7NDltIMK3IBtbMzg7MjsxNzE7MjIzOzE2Nzs0OW1+L3dvcmsbWzI0OzNIG1sxbRtbMzg7MjsxMTc7MTE3OzExNzs0OW3ihpAbWzI0OzlIG1syMm1hZ2VuG1syNDsxNEhzG1szOTs0OW0gG1szODsyOzExNzsxMTc7MTE3OzQ5beKaoCAbWzM4OzI7MTk2OzE2NzsxMDM7NDltMSB3YXJuaW5nG1szODsyOzExNzsxMTc7MTE3OzQ5bSDCtyAbWzFtZjIbWzIybSB0byB2aWV3G1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtdMDvioJkgd29yawcbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG10wO3dvcmsHG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7M0gbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbPzI1bBtbMjE7M0gbWzM5OzQ4OzI7MzA7MzA7MzBtYSAgICAgICAgICAgICAgICAgICAgICAgG1syNDszSBtbMzk7NDltICAgICAgICAgICAgG1szOW0bWzQ5bRtbMG0bWzIxOzRIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTs0SBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7NEgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1sxODsxSBtbMzk7NDg7MjszMDszMDszMG0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxOTsxSBtbMW3igLobWzIybSBhIHN0YXRlLW9mLXRoZS1hcnQtYW5kLXVwLXRvLWRhdGUtICAgIBtbMjA7M0hmb2xsb3ctdXAtdG8tdGhlLXdlbGwta25vd24tcnVuLW9mLRtbMjE7MUggG1syMTszSHRoZS1taWxsLWNoZWNrLWluG1szOW0bWzQ5bRtbMG0bWzIxOzIwSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7MjBIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbPzI1bBtbMjE7MjFIG1szOTs0ODsyOzMwOzMwOzMwbS0bWzM5bRtbNDltG1swbRtbMjE7MjJIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTsyMkgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1syMTsyM0gbWzM5OzQ4OzI7MzA7MzA7MzBtdGhyZWUbWzM5bRtbNDltG1swbRtbMjE7MjhIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTsyOEgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1s/MjVsG1syMTsyOUgbWzM5OzQ4OzI7MzA7MzA7MzBtLRtbMzltG1s0OW0bWzBtG1syMTszMEgbWz8yNWgbWz8yMDI2bBtbPzIwMjZoG1szOW0bWzQ5bRtbMG0bWzIxOzMwSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWz8yNWwbWzIxOzMxSBtbMzk7NDg7MjszMDszMDszMG1mb3VyG1szOW0bWzQ5bRtbMG0bWzIxOzM1SBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWzM5bRtbNDltG1swbRtbMjE7MzVIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbPzI1bBtbMTc7MUgbWzM5OzQ4OzI7MzA7MzA7MzBtICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTg7MUgbWzFt4oC6G1sxODszSBtbMjJtYRtbMTg7NUhzdGF0ZS1vZi10aGUtYXJ0LWFuZC11cC10by1kYXRlLRtbMTk7MUggG1sxOTszSGZvbGxvdy11cC10by10aGUtd2VsbC1rbm93bi1ydW4tb2YtG1syMDszSHRoZS1taWxsLWNoZWNrLWluIC0gdGhyZWUgLSBmb3VyIGVuZHMbWzIxOzNIICAgICAgICAgICAgICAgICAbWzIxOzIxSCAbWzIxOzIzSCAgICAgG1syMTsyOUggG1syMTszMUggICAgG1szOW0bWzQ5bRtbMG0bWzIxOzNIG1s/MjVoG1s/MjAyNmwbWz8yMDI2aBtbMzltG1s0OW0bWzBtG1syMTszSBtbPzI1aBtbPzIwMjZsG1s/MjAyNmgbWz8yNWwbWzIxOzNIG1szOTs0ODsyOzMwOzMwOzMwbWhlcmUbWzM5bRtbNDltG1swbRtbMjE7N0gbWz8yNWgbWz8yMDI2bA==",
+ "screen": [
+  "",
+  "  >_ OpenAI Codex (v0.177.3)",
+  "     ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "› a state-of-the-art-and-up-to-date-",
+  "  follow-up-to-the-well-known-run-of-",
+  "  the-mill-check-in - three - four ends",
+  "  here",
+  "",
+  "  canary-mock default · ~/work",
+  "               ⚠ 1 warning · f2 to view",
+  ""
+ ],
+ "cursor": [
+  6,
+  20
+ ]
+}

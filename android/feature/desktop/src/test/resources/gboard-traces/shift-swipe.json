@@ -1,0 +1,102 @@
+{
+ "name": "shift-swipe",
+ "steps": "tap:Shift swipe:hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-28",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "Hello",
+ "sent": "Hello",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "text": ""
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6507,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 0,
+     "code": 59,
+     "meta": 0
+    }
+   ]
+  },
+  {
+   "t": 6533,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 6538,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 1,
+     "code": 59,
+     "meta": 1
+    }
+   ]
+  },
+  {
+   "t": 8574,
+   "call": "commitText",
+   "args": [
+    "Hello",
+    1
+   ]
+  },
+  {
+   "t": 8589,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 8603,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 8609,
+   "text": "Hello"
+  },
+  {
+   "t": 8610,
+   "call": "report",
+   "args": [
+    5,
+    5,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8636,
+   "sent": "Hello"
+  },
+  {
+   "t": 8654,
+   "screen": "$ Hello",
+   "command": "Hello"
+  }
+ ]
+}

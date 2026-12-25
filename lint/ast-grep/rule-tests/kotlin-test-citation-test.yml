@@ -1,0 +1,20 @@
+id: kotlin-test-citation
+valid:
+  - "fun `the tile keeps its size`() {}"
+  - "fun scoreRoundsUp() {}"
+  - "fun term256ColorsRender() {}"
+  - "fun build2Tiles() {}"
+  - "fun keepsApp12() {}"
+  - "fun f() { assertEquals(\"3 items\", text) }"
+  - "fun f() { val link = \"1:#89\" }"
+  - "fun f() { val v = \"Apache-2.0\" }"
+  - "class ItemsTest"
+invalid:
+  - "fun `item 5 keeps the size`() {}"
+  - "fun item5KeepsTheSize() {}"
+  - "fun keepsItem12() {}"
+  - "fun f() { val s = \"TODO\" }"
+  - "fun f() { val s = \"see §5.1\" }"
+  - "fun f() { val s = \"as App-12 says\" }"
+  - "class Item5Test"
+  - "fun f() { val s = \"docs/a.md#21-enter-timing\" }"

@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Merge scrolls only in the same direction
+
+Description: Fix. Merging pending scrolls in opposite directions loses rows that
+ should have been blanked. Upstream libvterm could merge only scrolls in
+ the same direction.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/cpp/libvterm/src/screen.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/lib/src/main/cpp/libvterm/src/screen.c b/lib/src/main/cpp/libvterm/src/screen.c
+index f81ec7e43ad32ca4a31c31f90190b07826b9da78..5a075871bdbe7380fb49494a0c0818fcabc92d5c 100644
+--- a/lib/src/main/cpp/libvterm/src/screen.c
++++ b/lib/src/main/cpp/libvterm/src/screen.c
+@@ -410,7 +410,14 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
+   }
+   else if(rect_equal(&screen->pending_scrollrect, &rect) &&
+      ((screen->pending_scroll_downward  == 0 && downward  == 0) ||
+-      (screen->pending_scroll_rightward == 0 && rightward == 0))) {
++      (screen->pending_scroll_rightward == 0 && rightward == 0)) &&
++     /* TNTmux: a scroll stops at the region's edge, so only scrolls one way add up: down
++      * then up blanks rows that one merged move would fill with moved ones. A user
++      * moverect that returns 1 keeps the moved rows rather than reading them again. */
++     !(screen->pending_scroll_downward  < 0 && downward  > 0) &&
++     !(screen->pending_scroll_downward  > 0 && downward  < 0) &&
++     !(screen->pending_scroll_rightward < 0 && rightward > 0) &&
++     !(screen->pending_scroll_rightward > 0 && rightward < 0)) {
+     screen->pending_scroll_downward  += downward;
+     screen->pending_scroll_rightward += rightward;
+   }

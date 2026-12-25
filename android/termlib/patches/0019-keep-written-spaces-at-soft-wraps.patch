@@ -1,0 +1,156 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Fri, 11 Dec 2026 22:47:33 +0000
+Subject: Keep written spaces at soft wraps
+
+Description: Fix. Copying across a soft-wrapped row called trimEnd() and dropped
+ written spaces at the wrap boundary. Track unwritten cells separately
+ from written spaces in PackedCells and strip only trailing unwritten
+ cells when joining soft-wrapped rows in SelectionManager.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-12-11
+---
+ .../org/connectbot/terminal/PackedCells.kt    | 36 +++++++++++++------
+ .../connectbot/terminal/SelectionManager.kt   | 24 +++++++++----
+ 2 files changed, 43 insertions(+), 17 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/PackedCells.kt b/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
+index d2e3d3a8d9c4f8a6eec5ae4083b57dfab757dabe..07233dd1521162960a25562d51574cfe80ab0c81 100644
+--- a/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
++++ b/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
+@@ -99,7 +99,9 @@ internal class PackedCells private constructor(
+             }
+         }
+     }
+-    fun flags(col: Int): Int = attributes[col] and 0xFFFFFF
++    // TNTmux: bit 23 marks unwritten cells (chars[0] == 0); keep it out of cell flags.
++    fun flags(col: Int): Int = attributes[col] and FLAGS_MASK
++    internal fun unwritten(col: Int): Boolean = attributes[col] and UNWRITTEN != 0
+     fun foreground(col: Int): Color = Color(colors[col * 2])
+     fun background(col: Int): Color = Color(colors[col * 2 + 1])
+     fun charAt(col: Int): Char = if (width(col) == 0 && col > 0) charAt(col - 1) else text.getOrElse(offsets[col]) { '\u0000' }
+@@ -237,6 +239,8 @@ internal class PackedCells private constructor(
+             if (width(col) != ints[base + CellData.WIDTH / 4] || flags(col) != ints[base + CellData.FLAGS / 4]) return false
+             // Continuation cells carry no independently rendered content or attributes.
+             if (width(col) == 0) continue
++            // TNTmux: unwritten cells differ from written spaces for soft-wrap copy.
++            if (unwritten(col) != (ints[base] == 0)) return false
+             if (placeholder(col) && placeholderIds[col] != ints[base + 14]) return false
+             if (colors[col * 2] != ints[base + CellData.FOREGROUND / 4] or (0xFF shl 24) ||
+                 colors[col * 2 + 1] != ints[base + CellData.BACKGROUND / 4] or (0xFF shl 24)
+@@ -264,12 +268,15 @@ internal class PackedCells private constructor(
+ 
+     fun writeRecord(buffer: ByteBuffer, offset: Int, col: Int) {
+         for (i in 0 until CellData.STRIDE) buffer.putInt(offset + i * 4, 0)
+-        var index = offsets[col]
+-        var slot = 0
+-        while (index < offsets[col + 1] && slot < CellData.CODE_POINTS) {
+-            val cp = Character.codePointAt(text, index, offsets[col + 1])
+-            buffer.putInt(offset + slot++ * 4, if (CellData.isScalar(cp)) cp else 0xFFFD)
+-            index += Character.charCount(cp)
++        // TNTmux: leave code points zero for unwritten cells so sb_popline preserves them.
++        if (!unwritten(col)) {
++            var index = offsets[col]
++            var slot = 0
++            while (index < offsets[col + 1] && slot < CellData.CODE_POINTS) {
++                val cp = Character.codePointAt(text, index, offsets[col + 1])
++                buffer.putInt(offset + slot++ * 4, if (CellData.isScalar(cp)) cp else 0xFFFD)
++                index += Character.charCount(cp)
++            }
+         }
+         buffer.putInt(offset + CellData.WIDTH, width(col))
+         buffer.putInt(offset + CellData.FOREGROUND, colors[col * 2])
+@@ -336,7 +343,9 @@ internal class PackedCells private constructor(
+                 // TNTmux: read colors from the packed cell records.
+                 colors[column * 2] = ints[base + CellData.FOREGROUND / 4] or (0xFF shl 24)
+                 colors[column * 2 + 1] = ints[base + CellData.BACKGROUND / 4] or (0xFF shl 24)
+-                attributes[column++] = (width shl 24) or ints[base + CellData.FLAGS / 4]
++                // TNTmux: mark unwritten cells (chars[0] == 0) so soft-wrap copy keeps written spaces.
++                val unwritten = if (width != 0 && ints[base] == 0) UNWRITTEN else 0
++                attributes[column++] = (width shl 24) or unwritten or (ints[base + CellData.FLAGS / 4] and FLAGS_MASK)
+                 offsets[column] = used
+             }
+         }
+@@ -348,6 +357,10 @@ internal class PackedCells private constructor(
+     }
+ 
+     companion object {
++        // TNTmux: bit 23 marks unwritten cells; bits 0..22 hold cell flags.
++        private const val UNWRITTEN = 1 shl 23
++        private const val FLAGS_MASK = UNWRITTEN - 1
++
+         fun from(cells: List<TerminalLine.Cell>): PackedCells {
+             if (cells is PackedCells) return cells
+             val columns = cells.sumOf { it.width.coerceIn(1, 2) }
+@@ -363,7 +376,9 @@ internal class PackedCells private constructor(
+                 cell.combiningChars.forEach { text.append(it) }
+                 colors[col * 2] = cell.fgColor.toArgb()
+                 colors[col * 2 + 1] = cell.bgColor.toArgb()
+-                attrs[col] = (width shl 24) or (if (cell.bold) 1 else 0) or (cell.underline shl 1) or
++                // TNTmux: mark NUL cells unwritten while keeping written spaces distinct.
++                val unwritten = if (cell.char == '\u0000' && cell.combiningChars.isEmpty()) UNWRITTEN else 0
++                attrs[col] = (width shl 24) or unwritten or (if (cell.bold) 1 else 0) or (cell.underline shl 1) or
+                     (if (cell.italic) 8 else 0) or (if (cell.blink) 16 else 0) or
+                     (if (cell.reverse) 32 else 0) or (if (cell.strike) 128 else 0)
+                 offsets[++col] = text.length
+@@ -376,7 +391,8 @@ internal class PackedCells private constructor(
+             CharArray(columns),
+             IntArray(columns + 1) { it },
+             IntArray(columns * 2) { if (it % 2 == 0) fg.toArgb() else bg.toArgb() },
+-            IntArray(columns) { 1 shl 24 },
++            // TNTmux: freshly allocated empty rows contain unwritten cells.
++            IntArray(columns) { (1 shl 24) or UNWRITTEN },
+         )
+     }
+ }
+diff --git a/lib/src/main/java/org/connectbot/terminal/SelectionManager.kt b/lib/src/main/java/org/connectbot/terminal/SelectionManager.kt
+index 9730a7b1093b94bb80a133c602889d7bd150392e..ff09d0c29a3600b14271add7c1bd8a6b487744be 100644
+--- a/lib/src/main/java/org/connectbot/terminal/SelectionManager.kt
++++ b/lib/src/main/java/org/connectbot/terminal/SelectionManager.kt
+@@ -481,6 +481,17 @@ internal class SelectionManager {
+         val (_, selStartCol) = range.getStartPosition()
+         val (_, selEndCol) = range.getEndPosition()
+ 
++        // TNTmux: keep written trailing spaces across a soft wrap, stripping only unwritten cells.
++        fun rowText(line: TerminalLine, start: Int, end: Int, joined: Boolean): String {
++            val safeStart = start.coerceIn(0, line.cells.size)
++            var safeEnd = end.coerceIn(safeStart, line.cells.size)
++            if (joined) {
++                while (safeEnd > safeStart && line.cells.unwritten(safeEnd - 1)) safeEnd--
++                return line.cells.text(safeStart, safeEnd)
++            }
++            return line.cells.text(safeStart, safeEnd).trimEnd()
++        }
++
+         return buildString {
+             for (row in minRow..maxRow) {
+                 val line = getSnapshotLine(snapshot, row)
+@@ -489,9 +500,9 @@ internal class SelectionManager {
+ 
+                 when (mode) {
+                     SelectionMode.LINE -> {
+-                        // Build line text and trim trailing whitespace.
+-                        val lineText = line.text.trimEnd()
+-                        append(lineText)
++                        // TNTmux: preserve written spaces on soft-wrapped rows.
++                        val joined = row < maxRow && line.softWrapped
++                        append(rowText(line, 0, line.cells.size, joined))
+                         if (row < maxRow && !line.softWrapped) append('\n')
+                     }
+ 
+@@ -504,10 +515,9 @@ internal class SelectionManager {
+                             maxRow -> selEndCol
+                             else -> line.cells.size - 1
+                         }
+-
+-                        // Build line text and trim trailing whitespace
+-                        val lineText = line.cells.text(startCol.coerceIn(0, line.cells.size), (endCol + 1).coerceIn(startCol.coerceIn(0, line.cells.size), line.cells.size)).trimEnd()
+-                        append(lineText)
++                        // TNTmux: preserve written spaces on soft-wrapped rows.
++                        val joined = row < maxRow && line.softWrapped
++                        append(rowText(line, startCol, endCol + 1, joined))
+                         if (row < maxRow && !line.softWrapped) append('\n')
+                     }
+ 

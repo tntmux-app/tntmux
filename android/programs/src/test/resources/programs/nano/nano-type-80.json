@@ -1,0 +1,100 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "7.2",
+ "tmuxVersion": "3.6",
+ "program": "nano",
+ "scenario": "type",
+ "width": 80,
+ "height": 24,
+ "command": "nano",
+ "title": "115b6bb8fa29",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire",
+  "tail": true
+ },
+ "output": "G1s/MjAwNGgbKEIbKTAbWz8xMDQ5aBtbMTsyNHIbW20PG1s0bBtbMzk7NDltG1s/MWgbPRtbPzFoGz0bWz8yNWwbWzM5OzQ5bRtbbQ8bW0gbW0obWzIyOzM0SBtbMDs3bQ9bIFJlYWRpbmcuLi4gXRtbbQ8bWzIyOzMzSBtbMDs3bQ9bIFJlYWQgMCBsaW5lcyBdG1ttDxtbSBtbMDs3bQ8gIEdOVSBuYW5vIDcuMiAgICAgICAgICAgICAgICAgICAgICAgIG5vdGVzLnR4dCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTs3OUgbW20PDRtbMjNkG1swOzdtD15HG1ttDyBIZWxwG1sxNEcbWzA7N20PXk8bW20PIFdyaXRlIE91dCAbWzA7N20PXlcbW20PIFdoZXJlIElzICAbWzA7N20PXksbW20PIEN1dBtbNTNHG1swOzdtD15UG1ttDyBFeGVjdXRlICAgG1swOzdtD15DG1ttDyBMb2NhdGlvbg0bWzI0ZBtbMDs3bQ9eWBtbbQ8gRXhpdBtbMTRHG1swOzdtD15SG1ttDyBSZWFkIEZpbGUgG1swOzdtD15cG1ttDyBSZXBsYWNlICAgG1swOzdtD15VG1ttDyBQYXN0ZSAgICAgG1swOzdtD15KG1ttDyBKdXN0aWZ5ICAgG1swOzdtD14vG1ttDyBHbyBUbyBMaW5lDRtbMmQbWzM0aBtbPzI1aBtbPzI1bBtbMTs0OUgbWzA7N20PKhtbNzlHG1ttDxtbMzRoG1s/MjVoDRtbMmR0aGUbWz8yNWwbWzM0aBtbPzI1aCBxdWljaxtbPzI1bBtbMzRoG1s/MjVoIGJyb3duG1s/MjVsG1szNGgbWz8yNWggZm94G1s/MjVsDRtbMjJkG1tLG1szNGgbWz8yNWgbWzI7MjFIanVtcHMbWz8yNWwbWzM0aBtbPzI1aCBvdmVyG1s/MjVsG1szNGgbWz8yNWggdGhlG1s/MjVsG1szNGgbWz8yNWggbGF6eRtbPzI1bBtbMzRoG1s/MjVoIGRvZxtbPzI1bBtbMzRoG1s/MjVoIHdoaWxlG1s/MjVsG1szNGgbWz8yNWggdGhlG1s/MjVsG1szNGgbWz8yNWggY2F0G1s/MjVsG1szNGgbWz8yNWggc2xlZXBzG1s/MjVsG1szNGgbWz8yNWggYnkbWz8yNWwbWzM0aBtbPzI1aCB0aGUbWz8yNWwbWzM0aBtbPzI1aCB3YXJtG1s/MjVsG1szNGgbWz8yNWgNG1swOzdtDzwbW20PYXJtIGZpcmUbW0s=",
+ "screen": [
+  "  GNU nano 7.2                        notes.txt *",
+  "<arm fire",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "^G Help      ^O Write Out ^W Where Is  ^K Cut       ^T Execute   ^C Location",
+  "^X Exit      ^R Read File ^\\ Replace   ^U Paste     ^J Justify   ^/ Go To Line",
+  ""
+ ],
+ "cursor": [
+  9,
+  1
+ ]
+}

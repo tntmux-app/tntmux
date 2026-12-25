@@ -1,0 +1,29 @@
+id: bash-download
+language: bash
+severity: error
+message: "Download only through a pinned fetcher, such as scripts/toolchain/install.py's: a pinned URL, and a SHA-256 checked before use."
+files: ["scripts/**", ".githooks/**"]
+# The pinned fetchers.
+ignores:
+  - scripts/harness/build-image.sh
+  - scripts/jvm/fetch-test-deps.sh
+rule:
+  kind: command
+  any:
+    - has:
+        field: name
+        regex: '^\\?(?:\S*/)?(?:curl|wget)$'
+    # A fetcher behind a command that runs another.
+    - all:
+        - has:
+            field: name
+            regex: ^(?:command|sudo|env|exec|timeout|nice|nohup|xargs)$
+        # command -v names a command without running it.
+        - not:
+            has:
+              kind: word
+              regex: ^-[vV]$
+        # Any of its arguments: field: argument would read only the first.
+        - has:
+            kind: word
+            regex: '^\\?(?:\S*/)?(?:curl|wget)$'

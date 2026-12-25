@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+head=$(git rev-parse HEAD)
+check_head=false
+while read -r local_ref local_oid _remote_refs; do
+  # Git supplies an all-zero local object ID for a deletion.
+  case "$local_oid" in *[!0]*) ;; *) continue ;; esac
+  if [ "$(git rev-parse --verify "$local_oid^{commit}" 2>/dev/null)" != "$head" ]; then
+    echo "pre-push: check out $local_ref and push it separately so check.py can check its commit." >&2
+    exit 1
+  fi
+  check_head=true
+done
+if "$check_head"; then
+  if ! git diff --quiet --ignore-submodules=none HEAD -- || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+    echo "pre-push: commit or stash your changes so check.py runs on the commit being pushed." >&2
+    exit 1
+  fi
+  exec "$root/scripts/dev/check.py"
+fi

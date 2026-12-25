@@ -1,0 +1,37 @@
+name: DCO
+
+# Read the trusted base workflow and script. Treat the contribution as commit data.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] Runs the protected base script on read-only API data.
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dco-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Check every contribution commit, and the change's description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # An install of its own, unpacked from a checksum-verified archive, never one a pull request's job could
+          # have changed.
+          TNTMUX_TOOLCHAIN_ROOT: ${{ runner.temp }}/dco-toolchain
+        shell: bash
+        run: |
+          env=$(scripts/toolchain/install.py --env vale)
+          eval "$env"
+          python3 scripts/ci/check_dco.py

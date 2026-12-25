@@ -1,0 +1,290 @@
+{
+ "name": "autocorrect",
+ "steps": "type:becuase tap:Space",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "because ",
+ "sent": "becuaseause ",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4533,
+   "call": "commitText",
+   "args": [
+    "b",
+    1
+   ]
+  },
+  {
+   "t": 4535,
+   "call": "report",
+   "args": [
+    1,
+    1,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4537,
+   "sent": "b"
+  },
+  {
+   "t": 4575,
+   "screen": "$ b",
+   "command": "b"
+  },
+  {
+   "t": 4749,
+   "call": "commitText",
+   "args": [
+    "e",
+    1
+   ]
+  },
+  {
+   "t": 4753,
+   "call": "report",
+   "args": [
+    2,
+    2,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4757,
+   "sent": "e"
+  },
+  {
+   "t": 4777,
+   "screen": "$ be",
+   "command": "be"
+  },
+  {
+   "t": 4948,
+   "call": "commitText",
+   "args": [
+    "c",
+    1
+   ]
+  },
+  {
+   "t": 4952,
+   "call": "report",
+   "args": [
+    3,
+    3,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4956,
+   "sent": "c"
+  },
+  {
+   "t": 4990,
+   "screen": "$ bec",
+   "command": "bec"
+  },
+  {
+   "t": 5152,
+   "call": "commitText",
+   "args": [
+    "u",
+    1
+   ]
+  },
+  {
+   "t": 5154,
+   "call": "report",
+   "args": [
+    4,
+    4,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5155,
+   "sent": "u"
+  },
+  {
+   "t": 5177,
+   "screen": "$ becu",
+   "command": "becu"
+  },
+  {
+   "t": 5361,
+   "call": "commitText",
+   "args": [
+    "a",
+    1
+   ]
+  },
+  {
+   "t": 5363,
+   "call": "report",
+   "args": [
+    5,
+    5,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5364,
+   "sent": "a"
+  },
+  {
+   "t": 5378,
+   "screen": "$ becua",
+   "command": "becua"
+  },
+  {
+   "t": 5564,
+   "call": "commitText",
+   "args": [
+    "s",
+    1
+   ]
+  },
+  {
+   "t": 5568,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5572,
+   "sent": "s"
+  },
+  {
+   "t": 5599,
+   "screen": "$ becuas",
+   "command": "becuas"
+  },
+  {
+   "t": 5769,
+   "call": "commitText",
+   "args": [
+    "e",
+    1
+   ]
+  },
+  {
+   "t": 5772,
+   "call": "report",
+   "args": [
+    7,
+    7,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5775,
+   "sent": "e"
+  },
+  {
+   "t": 5804,
+   "screen": "$ becuase",
+   "command": "becuase"
+  },
+  {
+   "t": 6597,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 6598,
+   "call": "setComposingRegion",
+   "args": [
+    0,
+    7
+   ]
+  },
+  {
+   "t": 6601,
+   "call": "commitCorrection",
+   "args": []
+  },
+  {
+   "t": 6602,
+   "call": "commitText",
+   "args": [
+    "because ",
+    1
+   ]
+  },
+  {
+   "t": 6607,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 6607,
+   "call": "report",
+   "args": [
+    8,
+    8,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6611,
+   "sent": ""
+  },
+  {
+   "t": 6614,
+   "sent": ""
+  },
+  {
+   "t": 6614,
+   "sent": ""
+  },
+  {
+   "t": 6616,
+   "sent": ""
+  },
+  {
+   "t": 6617,
+   "sent": "ause "
+  },
+  {
+   "t": 6644,
+   "screen": "$ becuas",
+   "command": "becuas"
+  },
+  {
+   "t": 6704,
+   "screen": "$ because ",
+   "command": "because "
+  }
+ ]
+}

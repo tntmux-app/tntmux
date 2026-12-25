@@ -1,0 +1,8 @@
+id: yaml-suppression-reason
+valid:
+  - "# ast-grep-ignore: yaml-citation -- the upstream's own wording\na: 1"
+  - "# A plain comment.\na: 1"
+invalid:
+  - "# ast-grep-ignore\na: 1"
+  - "# ast-grep-ignore: yaml-x\na: 1"
+  - "# ast-grep-ignore: yaml-x --\na: 1"

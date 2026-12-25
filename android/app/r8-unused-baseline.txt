@@ -1,0 +1,58 @@
+# The app's code that nothing in the app uses, as R8 lists it. scripts/ci/r8_unused.py checks R8's list against
+# this one, which may only shrink: delete a line once its code is gone, private, or used by the app. Run
+# scripts/android/run-r8-unused.sh to check, and with --write to rewrite this file to R8's list. A line a change
+# adds, a renamed entry's included, is an exception, and needs its reason after " # ".
+com.tntmux.core.ui.DialogHostKt#getLocalDialogHost()  # its own file reads it, and :core:testing's ComposeHostTest provides an in-place dialog host through it
+com.tntmux.core.workspace.BoundedInboundBuffer#getRetainedBytes()  # the bound is each buffer's contract, and the field is how a test reads it
+com.tntmux.core.workspace.BoundedInputBuffer#getRetainedBytes()  # the bound is each buffer's contract, and the field is how a test reads it
+com.tntmux.core.workspace.TerminalController#getLastResumeDurationMillis()  # TerminalInstrumentationTest bounds a warm recovery by it, and three host tests check it
+com.tntmux.diagnostics.TileRecorder#getVisibility()  # TileEnergyTest reads the class each event moves a tile to
+com.tntmux.feature.desktop.DesktopColors  # it holds only constants, which the compiler copies into each use
+com.tntmux.programs.Agy#getBox()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.Agy#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Agy#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Bash#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Bash#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.ClaudeCode#getBox()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.ClaudeCode#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.ClaudeCode#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Codex#getBox()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.Codex#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Codex#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.CopilotCli#getBox()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.CopilotCli#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.CopilotCli#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Emacs#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Emacs#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Fish#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Fish#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.GeminiCli#getBox()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.GeminiCli#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.GeminiCli#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.InputBox#getMargin()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.InputBox#getPrompt()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.InputBox#getWrap()  # KeyboardPrograms draws each program's box from its shape
+com.tntmux.programs.Nano#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Nano#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.OpenCode#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.OpenCode#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Pagers#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Pagers#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.ProgramPlugin#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.ProgramPlugin#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.TmuxModes#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.TmuxModes#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Vi#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Vi#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.programs.Zsh#getInputInBox()  # only ProgramReplayTest reads it
+com.tntmux.programs.Zsh#getRequiresInputRecording()  # only ProgramReplayTest reads it
+com.tntmux.terminal.gl.TerminalGlDesktopTerminal#getHistoryWatched$termlib()  # TerminalEngineRenderingTest checks that an older terminal's history still asks for frames once a newer one goes, and Robolectric draws no frames
+com.tntmux.terminal.gl.TerminalGlImage#getKey()  # DesktopLayoutInteractionTest picks a notice, a grip, or a size label out of the chrome by the key that names it, where pixels would need a drawn oracle
+com.tntmux.terminal.gl.TerminalGlSelection#copySelection()  # overrides termlib's SelectionController, and the app's selection never calls it
+com.tntmux.terminal.gl.TerminalGlSelection#setSelectionMode(org.connectbot.terminal.SelectionMode)  # overrides termlib's SelectionController, and the app's selection never calls it
+com.tntmux.terminal.gl.TerminalGlSelection#startSelection(org.connectbot.terminal.SelectionMode)  # overrides termlib's SelectionController, and the app's selection never calls it
+com.tntmux.terminal.gl.TerminalGlSelection#toggleSelection()  # overrides termlib's SelectionController, and the app's selection never calls it
+com.tntmux.terminal.gl.TerminalGlSelection#toggleSelectionMode()  # overrides termlib's SelectionController, and the app's selection never calls it
+com.tntmux.terminal.termlib.TerminalDiagnostics#getLogger()  # WorkspaceServiceTest checks that the app's Application installs its logger, until a TerminalRuntime replaces termlib's statics
+com.tntmux.terminal.termlib.TerminalOutputPacing#getListener()  # AppGraph sets it, and its getter goes when a TerminalRuntime replaces termlib's statics
+com.tntmux.terminal.termlib.TerminalScrollOps#setEnabled(boolean)  # tests compare scrolls that read no moved rows with upstream's path

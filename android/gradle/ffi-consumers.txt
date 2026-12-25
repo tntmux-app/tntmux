@@ -1,0 +1,11 @@
+main :app
+main :core:connections
+main :core:keyvault
+main :core:testing
+main :core:tmux
+main :core:workspace
+main :diagnostics
+main :feature:desktop
+main :feature:hostkeys
+main :feature:sessions
+main :terminal:engine

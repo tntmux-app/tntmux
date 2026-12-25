@@ -1,0 +1,43 @@
+%begin 1793814979 271 0
+%end 1793814979 271 0
+%window-add @0
+%sessions-changed
+%session-changed $0 cap
+%window-renamed @0 tmux
+%output %0 \033[?2004h\033[01;32mtntmux@devbox\033[00m:\033[01;34m/\033[00m$ 
+%window-renamed @0 bash
+%begin 1793814980 279 1
+cap: 1 windows (created Wed Nov  4 17:56:19 2026) (attached)
+%end 1793814980 279 1
+%begin 1793814980 280 1
+parse error: unknown command: not-a-real-command
+%error 1793814980 280 1
+%begin 1793814980 281 1
+%end 1793814980 281 1
+%output %0 printf '<e:\134033[1mX c:\134015 b:\134\134 t:\134011>'\015\012\033[?2004l\015
+%output %0 <e:\033[1mX c:\015 b:\134 t:\011>\033[?2004h\033[01;32mtntmux@devbox\033[00m:\033[01;34m/\033[00m$ 
+%begin 1793814981 282 1
+%end 1793814981 282 1
+%window-pane-changed @0 %1
+%layout-change @0 8205,80x24,0,0{40x24,0,0,0,39x24,41,0,1} 8205,80x24,0,0{40x24,0,0,0,39x24,41,0,1} *
+%output %0 \015\033[K\015\033[01;32mtntmux@devbox\033[00m:\033[01;34m/\033[00m$ 
+%output %1 \033[?2004h\033[01;32mtntmux@devbox\033[00m:\033[01;34m/\033[00m$ 
+%begin 1793814982 285 1
+%end 1793814982 285 1
+%window-renamed @0 weird name ☃
+%begin 1793814982 287 1
+%end 1793814982 287 1
+%session-window-changed $0 @1
+%window-add @1
+%output %2 \033[?2004h\033[01;32mtntmux@devbox\033[00m:\033[01;34m/\033[00m$ 
+%begin 1793814982 290 1
+%end 1793814982 290 1
+%session-window-changed $0 @0
+%unlinked-window-close @1
+%begin 1793814983 293 1
+%end 1793814983 293 1
+%session-renamed $0 cap renamed
+%begin 1793814983 295 1
+%end 1793814983 295 1
+%sessions-changed
+%exit

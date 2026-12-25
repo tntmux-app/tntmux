@@ -1,0 +1,345 @@
+{
+ "name": "glide-left-type",
+ "steps": "glide:-300 type:x",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo one two",
+ "after": "echo one twox",
+ "sent": "x",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5733,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5736,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5739,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 5741,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5742,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5856,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5857,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5857,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 5858,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5858,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5990,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5990,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5991,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 5991,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5992,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6113,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6114,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6115,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 6116,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6117,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6244,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6246,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6248,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 6249,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6251,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6366,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6367,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6368,
+   "call": "setSelection",
+   "args": [
+    11,
+    11
+   ]
+  },
+  {
+   "t": 6369,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6370,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6408,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6409,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6410,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6411,
+   "call": "report",
+   "args": [
+    12,
+    12,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8245,
+   "call": "commitText",
+   "args": [
+    "x",
+    1
+   ]
+  },
+  {
+   "t": 8247,
+   "call": "report",
+   "args": [
+    13,
+    13,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8248,
+   "sent": "x"
+  },
+  {
+   "t": 8281,
+   "screen": "$ echo one twox",
+   "command": "echo one twox"
+  }
+ ]
+}

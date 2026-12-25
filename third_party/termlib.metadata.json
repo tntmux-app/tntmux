@@ -1,0 +1,21 @@
+{
+  "termlib": {
+    "upstream": "https://github.com/connectbot/termlib",
+    "revision": "7a50d641ec92ef164645af1f4e39d0bf1a86b480",
+    "license": "Apache-2.0",
+    "shipped": true,
+    "security_critical": true,
+    "cpe": null,
+    "local_modifications": "android/termlib/patches/series"
+  },
+  "libvterm": {
+    "upstream": "https://bazaar.leonerd.org.uk/c/libvterm/",
+    "revision": "847",
+    "path_in_termlib": "lib/src/main/cpp/libvterm",
+    "license": "MIT",
+    "shipped": true,
+    "security_critical": true,
+    "cpe": "cpe:2.3:a:leonerd:libvterm:*:*:*:*:*:*:*:*",
+    "local_modifications": "termlib records its changes in README.termlib. TNTmux patches under this component's path are listed in THIRD_PARTY_NOTICES."
+  }
+}

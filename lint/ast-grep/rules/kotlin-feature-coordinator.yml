@@ -1,0 +1,9 @@
+id: kotlin-feature-coordinator
+language: kotlin
+severity: error
+message: "A feature reaches the workspace through WorkspaceCommands, its SettingsRepository, and the tile's TerminalController: the coordinators are the app's to build and run."
+# Feature modules' shipped code. The app module wires the coordinators, and tests may build them.
+files: ["android/feature/**/src/main/**"]
+rule:
+  any: [{kind: simple_identifier}, {kind: type_identifier}]
+  regex: ^(CollectionCoordinator|WorkspaceCoordinator)$

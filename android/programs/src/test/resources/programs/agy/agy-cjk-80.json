@@ -1,0 +1,69 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.5.29",
+ "tmuxVersion": "3.6",
+ "program": "agy",
+ "scenario": "cjk",
+ "width": 80,
+ "height": 24,
+ "command": "agy",
+ "title": "c62ac2180ea7",
+ "steps": [
+  {
+   "text": "雪が降る日は静かな町を歩いて帰りましょう"
+  },
+  {
+   "text": " 안녕하세요"
+  },
+  {
+   "text": " 반갑습니다"
+  },
+  {
+   "text": " 오늘"
+  },
+  {
+   "text": " 날씨가"
+  },
+  {
+   "text": " 정말"
+  },
+  {
+   "text": " 좋네요"
+  }
+ ],
+ "expect": {
+  "input": "雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가 정말 좋네요"
+ },
+ "output": "G1s/MjAyNiRwG1s/MjAyNyRwG103NTAxOz8HG10xMTs/BxtbPzIwMjdoG1s/NVcbWz8yMDA0aBtbPjQ7Mm0bWz41dRtbP3UbWzAgcQ0bW0oKG1s2QxtbMzg7NTsxNzlt4paEG1szODs1OzIwODs0ODs1OzIwOG3iloAbWzM4OzU7MjAzOzQ4OzU7MjA5beKWgBtbNDlt4paEG1ttIBtbN2IbWzk0OzFtQW50aWdyYXZpdHkgQ0xJIDEuNS4yORtbbQobWzM1RBtbMzg7NTsxNDk7NDg7NTsxMTNt4paAG1szODs1OzE0Mzs0ODs1OzEwN23iloAbWzM4OzU7MTczOzQ4OzU7MTczbeKWgBtbMzg7NTsyMDk7NDg7NTsyMDlt4paAG1szODs1OzIwMzs0ODs1OzE2N23iloDiloAbW20gG1s2YhtbOTBtR2VtaW5pIEFQSSBrZXkbW20KG1syOEQbWzM4OzU7MTA3OzQ4OzU7MTEzbeKWgBtbMzg7NTs3MTs0ODs1OzcybeKWgBtbMzg7NTs3Mjs0ODs1OzY4beKWgBtbMzg7NTs2Nzs0OW3iloAbWzM4OzU7MTAzbeKWgBtbMzg7NTs5ODs0ODs1OzY4beKWgBtbMzg7NTs5Nzs0ODs1OzYybeKWgBtbMzg7NTsxMzI7NDg7NTs5N23iloAbW20gG1s1YhtbOTBtR2VtaW5pIDMuMSBQcm8gKExvdykbW20NCiAgIBtbMzg7NTs3OG3iloQbWzQ4OzU7NzRt4paAG1szODs1OzczbeKWgBtbbSAgICAbWzM4OzU7Njg7NDg7NTs2OW3iloDiloAbWzQ5beKWhBtbbSAbWzRiG1s5MG1+L3dvcmsbW20NCiAgG1szODs1Ozc1beKWhBtbMzg7NTs3OTs0ODs1Ozc1beKWgBtbMzg7NTs3NTs0OW3iloAbW20gG1s1YhtbMzg7NTs2OW3iloAbWzQ4OzU7Njlt4paAG1s0OW3iloQbW20NCgobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5NG0+G1ttDQobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5MG0/IGZvciBzaG9ydGN1dHMbW20bWzQ1WBtbNDVDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdxtbbQ0bWzJBG1syQxtbPzI1aBtbPzI1bBtbPzdsG1tL6Zuq44GM6ZmN44KL5pel44Gv6Z2ZG1s/N2gbWzE3RwoKG1s0M0MbWzFLIBtbMm1HG1ttG1syQRtbNlobWz8yNWgbWz8yNWwbWz83bBtbS+OBi+OBqueUuuOCkuatqeOBhOOBpuW4sOOCiuOBvuOBl+OCh+OBhhtbPzdoG1s0M0cbWz8yNWgbWz8yNWwbWz83bBtbQxtbS+yViBtbPzdoG1s0NkcbWz8yNWgbWz8yNWwbWz83bBtbS+uFle2VmOyEuOyalBtbPzdoG1s1NEcbWz8yNWgbWz8yNWwbWz83bBtbQxtbS+uwmBtbPzdoG1s1N0cbWz8yNWgbWz8yNWwbWz83bBtbS+qwkeyKteuLiOuLpBtbPzdoG1s2NUcbWz8yNWgbWz8yMDA0aBtbPjQ7Mm0bWz8yNWwbWz83bBtbQxtbS+yYpOuKmBtbPzdoG1s3MEcbWz8yNWgbWz8yNWwbWz83bBtbQxtbS+uCoOyUqOqwgBtbPzdoG1s3N0cbWz8yNWgbWz8yNWwbWz83bA0KG1tLICDsoJXrp5AbWz83aBtbN0cNChtbOTBt4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSAG1ttDQobWzYwQxtbMm1HZW1pbmkgMy4xIFBybyDCtyBsb3cNG1ttG1syQRtbNkMbWz8yNWgbWz8yNWwbWz83bBtbQxtbS+yii+uEpOyalBtbPzdoG1sxNEcbWz8yNWg=",
+ "screen": [
+  "",
+  "      ▄▀▀▄        Antigravity CLI 1.5.29",
+  "     ▀▀▀▀▀▀       Gemini API key",
+  "    ▀▀▀▀▀▀▀▀      Gemini 3.1 Pro (Low)",
+  "   ▄▀▀    ▀▀▄     ~/work",
+  "  ▄▀▀      ▀▀▄",
+  "",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "> 雪が降る日は静かな町を歩いて帰りましょう 안녕하세요 반갑습니다 오늘 날씨가",
+  "  정말 좋네요",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "                                                            Gemini 3.1 Pro · low",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  13,
+  9
+ ]
+}

@@ -1,0 +1,138 @@
+{
+ "name": "suggestion-tap",
+ "steps": "type:hel suggest:hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "hello ",
+ "sent": "hello ",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 0,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4457,
+   "call": "commitText",
+   "args": [
+    "h",
+    1
+   ]
+  },
+  {
+   "t": 4459,
+   "call": "report",
+   "args": [
+    1,
+    1,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4460,
+   "sent": "h"
+  },
+  {
+   "t": 4490,
+   "screen": "$ h",
+   "command": "h"
+  },
+  {
+   "t": 4679,
+   "call": "commitText",
+   "args": [
+    "e",
+    1
+   ]
+  },
+  {
+   "t": 4682,
+   "call": "report",
+   "args": [
+    2,
+    2,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4686,
+   "sent": "e"
+  },
+  {
+   "t": 4718,
+   "screen": "$ he",
+   "command": "he"
+  },
+  {
+   "t": 4881,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 4883,
+   "call": "report",
+   "args": [
+    3,
+    3,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4884,
+   "sent": "l"
+  },
+  {
+   "t": 4901,
+   "screen": "$ hel",
+   "command": "hel"
+  },
+  {
+   "t": 8349,
+   "call": "commitText",
+   "args": [
+    "lo ",
+    1
+   ]
+  },
+  {
+   "t": 8351,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8353,
+   "sent": "lo "
+  },
+  {
+   "t": 8370,
+   "screen": "$ hello ",
+   "command": "hello "
+  }
+ ]
+}

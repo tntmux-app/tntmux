@@ -1,0 +1,6 @@
+main :androidMain
+test :androidUnit
+test :androidDevice
+test :androidFixtures
+main :api
+main :androidApi

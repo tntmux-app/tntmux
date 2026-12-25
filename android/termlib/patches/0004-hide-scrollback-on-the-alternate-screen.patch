@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Hide scrollback on the alternate screen
+
+Description: Fix. Alternate-screen snapshots expose history from the normal screen.
+ Upstream could publish an empty scrollback while the alternate screen
+ is active.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../main/java/org/connectbot/terminal/TerminalEmulator.kt    | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index a714b10deeaff13f6cc5afa05af7047d40e8a5b5..49c4fbf8801f8ba2535a2677da2beb4b2657607d 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -1312,7 +1312,10 @@ internal class TerminalEmulatorImpl(
+                     if (images.isEmpty()) line else line.copy(images = images)
+                 }
+             },
+-            scrollback = if (!hasImages) {
++            // TNTmux: hide scrollback on the alternate screen.
++            scrollback = if (isAltScreenActive) {
++                emptyList()
++            } else if (!hasImages) {
+                 scrollbackCopy
+             } else {
+                 scrollbackCopy.mapIndexed { row, line ->

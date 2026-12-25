@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a problem with TNTmux.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: What happened?
+      description: Include the steps to reproduce it and what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: tmux
+    attributes:
+      label: tmux version and server OS
+      description: Run tmux -V on the remote machine and include the OS version if you know it.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: App and Android versions, and diagnostics
+      description: Reproduce the problem, then open Settings → Support and use Copy diagnostics or Export bug report…, and paste the report. If you cannot copy it, enter the app and Android versions. Review everything you paste and remove host names, addresses, keys, and any other private information.
+      render: text

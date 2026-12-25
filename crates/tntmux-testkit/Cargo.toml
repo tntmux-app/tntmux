@@ -1,0 +1,17 @@
+[package]
+name = "tntmux-testkit"
+description = "In-memory tmux and shared Rust test fixtures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+async-trait = { workspace = true }
+tokio = { workspace = true }
+tntmux-core = { path = "../tntmux-core" }
+
+[lints]
+workspace = true

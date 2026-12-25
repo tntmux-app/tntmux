@@ -1,0 +1,15 @@
+id: kotlin-test-delay
+valid:
+  - "fun f() = runTest { delay(50) }"
+  - "fun f() = runTest { launch { delay(50) } }"
+  - "fun f() { runTest(timeout = 5.seconds) { kotlinx.coroutines.delay(50) } }"
+  - "fun f() = scope.runTest { delay(50) }"
+  - "fun f() = kotlinx.coroutines.test.runTest { delay(50) }"
+  - "fun f() = runTest { withContext(testDispatcher) { delay(50) } }"
+invalid:
+  - "fun f() = runBlocking { delay(50) }"
+  - "suspend fun f() { kotlinx.coroutines.delay(50) }"
+  - "fun f() = runTest { runBlocking { delay(50) } }"
+  - "fun f() = runTest { thread { runBlocking { delay(50) } } }"
+  - "fun f() = runTest { withContext(Dispatchers.IO) { delay(50) } }"
+  - "import kotlinx.coroutines.delay as pause"

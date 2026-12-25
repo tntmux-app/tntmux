@@ -1,0 +1,78 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "punct",
+ "width": 40,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "I"
+  },
+  {
+   "text": " think"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " change"
+  },
+  {
+   "text": " looks"
+  },
+  {
+   "text": " fine"
+  },
+  {
+   "text": " overall—mostly"
+  },
+  {
+   "text": " ok"
+  },
+  {
+   "text": " 今日は　とても良い天気ですね　明日は　雨が降るそうです"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "I think the change looks fine overall—mostly ok 今日は　とても良い天気ですね　明日は　雨が降るそうです now"
+ },
+ "output": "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",
+ "screen": [
+  "",
+  "           Claude Code v2.1.319",
+  " ▐▛███▛█   Opus 5.5",
+  "▝▜██████▀  API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                    ◐ medium · /effort",
+  "────────────────────────────────────────",
+  "❯ I think the change looks fine",
+  "  overall—mostly ok 今日は　とても良い",
+  "  天気ですね　明日は　雨が降るそうです",
+  "  now",
+  "────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  5,
+  21
+ ]
+}

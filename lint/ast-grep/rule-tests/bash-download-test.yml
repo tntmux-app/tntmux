@@ -1,0 +1,18 @@
+id: bash-download
+valid:
+  - "echo curl"
+  - "grep -n 'curl ' file"
+  - "scripts/toolchain/install.py --env vale"
+  - "command -v curl"
+invalid:
+  - "curl -fsSL https://example.com/x"
+  - "wget -q https://example.com/x"
+  - "out=$(curl -s https://example.com)"
+  - "/usr/bin/curl -s https://example.com"
+  - "\\curl -s https://example.com"
+  - "command curl -s https://example.com"
+  - "sudo wget https://example.com"
+  - "env A=1 curl https://example.com"
+  - "timeout 5 curl https://example.com"
+  - "exec curl https://example.com"
+  - "echo https://example.com | xargs curl"

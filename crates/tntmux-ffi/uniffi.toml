@@ -1,0 +1,8 @@
+# uniffi binding-generation config (consumed by the app's build, android/build-logic,
+# and scripts/jvm/gen-bindings.sh). Generated bindings are build products —
+# never committed.
+
+[bindings.kotlin]
+package_name = "com.tntmux.ffi"
+cdylib_name = "tntmux_ffi"
+generate_immutable_records = true

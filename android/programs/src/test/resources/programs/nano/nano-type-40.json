@@ -1,0 +1,100 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "7.2",
+ "tmuxVersion": "3.6",
+ "program": "nano",
+ "scenario": "type",
+ "width": 40,
+ "height": 24,
+ "command": "nano",
+ "title": "115b6bb8fa29",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire",
+  "tail": true
+ },
+ "output": "G1s/MjAwNGgbKEIbKTAbWz8xMDQ5aBtbMTsyNHIbW20PG1s0bBtbMzk7NDltG1s/MWgbPRtbPzFoGz0bWz8yNWwbWzM5OzQ5bRtbbQ8bW0gbW0obWzIyOzE0SBtbMDs3bQ9bIFJlYWRpbmcuLi4gXRtbbQ8bWzIyOzEzSBtbMDs3bQ9bIFJlYWQgMCBsaW5lcyBdG1ttDxtbSBtbMDs3bQ8gIEdOVSBuYW5vIDcuMiAgICBub3Rlcy50eHQgICAgICAgICAgICAgG1sxOzM5SBtbbQ8NG1syM2QbWzA7N20PXkcbW20PIEhlbHAgICAbWzA7N20PXk8bW20PIFdyaXRlIE8bWzA7N20PXlcbW20PIFdoZXJlIEkbWzA7N20PXksbW20PIEN1dA0bWzI0ZBtbMDs3bQ9eWBtbbQ8gRXhpdCAgIBtbMDs3bQ9eUhtbbQ8gUmVhZCBGaRtbMDs3bQ9eXBtbbQ8gUmVwbGFjZRtbMDs3bQ9eVRtbbQ8gUGFzdGUNG1syZBtbMzRoG1s/MjVoG1s/MjVsG1sxOzI5SBtbMDs3bQ8qG1szOUcbW20PG1szNGgbWz8yNWgNG1syZHRoZRtbPzI1bBtbMzRoG1s/MjVoIHF1aWNrG1s/MjVsG1szNGgbWz8yNWggYnJvd24bWz8yNWwbWzM0aBtbPzI1aCBmb3gbWz8yNWwNG1syMmQbW0sbWzM0aBtbPzI1aBtbMjsyMUhqdW1wcxtbPzI1bBtbMzRoG1s/MjVoIG92ZXIbWz8yNWwbWzM0aBtbPzI1aCB0aGUbWz8yNWwbWzM0aBtbPzI1aA0bWzA7N20PPBtbbQ9lIGxhenkbW0sbWz8yNWwbWzM0aBtbPzI1aCBkb2cbWz8yNWwbWzM0aBtbPzI1aCB3aGlsZRtbPzI1bBtbMzRoG1s/MjVoIHRoZRtbPzI1bBtbMzRoG1s/MjVoIGNhdBtbPzI1bBtbMzRoG1s/MjVoIHNsZWVwcxtbPzI1bBtbMzRoG1s/MjVoIGJ5G1s/MjVsG1szNGgbWz8yNWgNG1tDYnkgdGhlG1tLG1s/MjVsG1szNGgbWz8yNWggd2FybRtbPzI1bBtbMzRoG1s/MjVoIGZpcmU=",
+ "screen": [
+  "  GNU nano 7.2    notes.txt *",
+  "<by the warm fire",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "^G Help   ^O Write O^W Where I^K Cut",
+  "^X Exit   ^R Read Fi^\\ Replace^U Paste",
+  ""
+ ],
+ "cursor": [
+  17,
+  1
+ ]
+}

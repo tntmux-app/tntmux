@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Each ComposeView saves its state under its id: the routes' and the desktop's popups' must differ. -->
+    <item name="desktop_popups" type="id" />
+    <item type="id" name="desktop_action_copy_line" />
+    <item type="id" name="desktop_action_focus_tile" />
+    <item type="id" name="desktop_action_jump_to_next_output" />
+    <item type="id" name="desktop_action_jump_to_next_prompt" />
+    <item type="id" name="desktop_action_jump_to_previous_prompt" />
+    <item type="id" name="desktop_action_match_size" />
+    <item type="id" name="desktop_action_next_tile" />
+    <item type="id" name="desktop_action_open_drawer" />
+    <item type="id" name="desktop_action_open_line_link" />
+    <item type="id" name="desktop_action_previous_tile" />
+    <item type="id" name="desktop_action_read_last_output" />
+    <item type="id" name="desktop_action_show_keyboard" />
+</resources>

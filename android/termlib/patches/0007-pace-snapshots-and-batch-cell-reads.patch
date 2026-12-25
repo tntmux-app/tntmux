@@ -1,0 +1,341 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Pace snapshots and batch cell reads
+
+Description: Performance and a fix. Pace snapshots on a shared beat, stop them off
+ screen, and lift the output cap on interaction. Read packed cells in
+ bulk, cache box-drawing flags, and measure cell advance at the grid's
+ reference size. Upstream could expose a snapshot-scheduling hook, bulk
+ reads and storage for per-terminal renderer state, and adopt the grid
+ measurement fix. Tests read the pacing state and the snapshot counts.
+ The performance changes were measured on a Pixel 5, except for display
+ gating and lifting the cap on interaction, which were checked in
+ Robolectric.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-29
+---
+ .../org/connectbot/terminal/PackedCells.kt    |  70 +++++++++---
+ .../connectbot/terminal/TerminalDispatcher.kt |   5 +
+ .../connectbot/terminal/TerminalEmulator.kt   | 106 ++++++++++++++++--
+ .../connectbot/terminal/TerminalTextPaint.kt  |   7 +-
+ 4 files changed, 162 insertions(+), 26 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/PackedCells.kt b/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
+index f118ea86037b589f43e21fdaf381cf26b3d159d8..d2e3d3a8d9c4f8a6eec5ae4083b57dfab757dabe 100644
+--- a/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
++++ b/lib/src/main/java/org/connectbot/terminal/PackedCells.kt
+@@ -7,6 +7,8 @@ package org.connectbot.terminal
+ 
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.toArgb
++// TNTmux: read a contiguous block of cell data.
++import com.tntmux.terminal.termlib.terminalCellInts
+ import java.nio.ByteBuffer
+ import kotlin.math.abs
+ 
+@@ -116,6 +118,43 @@ internal class PackedCells private constructor(
+ 
+     fun columnText(): String = String(CharArray(size) { if (placeholder(it)) ' ' else charAt(it) })
+ 
++    // TNTmux: Bit 0 scanned, bit 1 any box-drawing or block character, bit 2 a vertical dash:
++    // rows ask on every snapshot, and the cells never change.
++    private var boxDrawing = 0
++
++    /** The cell's only code point, or -1 when it holds none or several (combining marks, sequences). */
++    internal fun singleCodePoint(col: Int): Int {
++        val start = offsets[col]
++        val end = offsets[col + 1]
++        if (end <= start) return -1
++        val codePoint = Character.codePointAt(text, start, end)
++        return if (start + Character.charCount(codePoint) == end) codePoint else -1
++    }
++
++    /** Whether any cell holds a box-drawing or block character (as [boxCharacter] finds them). */
++    internal fun hasBoxDrawing(): Boolean = boxFlags() and 2 != 0
++
++    /** Whether any cell holds a vertical dash: the only cell a box cell above or below joins. */
++    internal fun hasVerticalDash(): Boolean = boxFlags() and 4 != 0
++
++    private fun boxFlags(): Int {
++        if (boxDrawing == 0) {
++            var flags = 1
++            for (col in indices) {
++                if (offsets[col + 1] - offsets[col] != 1) continue
++                val c = text[offsets[col]]
++                if (c !in '\u2500'..'\u259F') continue
++                flags = flags or 2
++                if (c in '\u2506'..'\u2507' || c in '\u250A'..'\u250B' || c in '\u254E'..'\u254F') {
++                    flags = flags or 4
++                    break
++                }
++            }
++            boxDrawing = flags
++        }
++        return boxDrawing
++    }
++
+     fun boxCharacter(col: Int): Char? = if (col in indices && offsets[col + 1] - offsets[col] == 1) {
+         text[offsets[col]].takeIf { it in '\u2500'..'\u259F' }
+     } else {
+@@ -190,21 +229,23 @@ internal class PackedCells private constructor(
+ 
+     fun matches(buffer: ByteBuffer, offset: Int, start: Int, count: Int): Boolean {
+         if (start < 0 || count > size - start) return false
++        // TNTmux: read a contiguous block of cell data.
++        val ints = terminalCellInts(buffer, offset, count)
+         for (i in 0 until count) {
+             val col = start + i
+-            val base = offset + i * CellData.BYTES
+-            if (width(col) != buffer.getInt(base + CellData.WIDTH) || flags(col) != buffer.getInt(base + CellData.FLAGS)) return false
++            val base = i * CellData.STRIDE
++            if (width(col) != ints[base + CellData.WIDTH / 4] || flags(col) != ints[base + CellData.FLAGS / 4]) return false
+             // Continuation cells carry no independently rendered content or attributes.
+             if (width(col) == 0) continue
+-            if (placeholder(col) && placeholderIds[col] != buffer.getInt(base + 14 * 4)) return false
+-            if (colors[col * 2] != buffer.getInt(base + CellData.FOREGROUND) or (0xFF shl 24) ||
+-                colors[col * 2 + 1] != buffer.getInt(base + CellData.BACKGROUND) or (0xFF shl 24)
++            if (placeholder(col) && placeholderIds[col] != ints[base + 14]) return false
++            if (colors[col * 2] != ints[base + CellData.FOREGROUND / 4] or (0xFF shl 24) ||
++                colors[col * 2 + 1] != ints[base + CellData.BACKGROUND / 4] or (0xFF shl 24)
+             ) {
+                 return false
+             }
+             var index = offsets[col]
+             for (slot in 0 until CellData.CODE_POINTS) {
+-                val raw = buffer.getInt(base + slot * 4)
++                val raw = ints[base + slot]
+                 if (slot > 0 && raw == 0) break
+                 val cp = if (raw == 0) {
+                     32
+@@ -265,15 +306,17 @@ internal class PackedCells private constructor(
+ 
+         fun read(buffer: ByteBuffer, offset: Int, count: Int) {
+             require(count >= 0 && count <= columns - column)
++            // TNTmux: read a contiguous block of cell data.
++            val ints = terminalCellInts(buffer, offset, count)
+             for (i in 0 until count) {
+-                val base = offset + i * CellData.BYTES
+-                val width = buffer.getInt(base + CellData.WIDTH)
+-                if (buffer.getInt(base) == 0x10EEEE) placeholderIds[column] = buffer.getInt(base + 14 * 4)
++                val base = i * CellData.STRIDE
++                val width = ints[base + CellData.WIDTH / 4]
++                if (ints[base] == 0x10EEEE) placeholderIds[column] = ints[base + 14]
+                 require(width in 0..2 && width <= columns - column)
+                 offsets[column] = used
+                 if (width != 0) {
+                     for (slot in 0 until CellData.CODE_POINTS) {
+-                        val raw = buffer.getInt(base + slot * 4)
++                        val raw = ints[base + slot]
+                         if (slot > 0 && raw == 0) break
+                         val cp = if (raw == 0) {
+                             32
+@@ -290,9 +333,10 @@ internal class PackedCells private constructor(
+                         }
+                     }
+                 }
+-                colors[column * 2] = buffer.getInt(base + CellData.FOREGROUND) or (0xFF shl 24)
+-                colors[column * 2 + 1] = buffer.getInt(base + CellData.BACKGROUND) or (0xFF shl 24)
+-                attributes[column++] = (width shl 24) or buffer.getInt(base + CellData.FLAGS)
++                // TNTmux: read colors from the packed cell records.
++                colors[column * 2] = ints[base + CellData.FOREGROUND / 4] or (0xFF shl 24)
++                colors[column * 2 + 1] = ints[base + CellData.BACKGROUND / 4] or (0xFF shl 24)
++                attributes[column++] = (width shl 24) or ints[base + CellData.FLAGS / 4]
+                 offsets[column] = used
+             }
+         }
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalDispatcher.kt b/lib/src/main/java/org/connectbot/terminal/TerminalDispatcher.kt
+index c034502f8f4da500fabeaac5f0875a19ee3024e1..4e444f14b894abef223c7127a6783129bf3534d8 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalDispatcher.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalDispatcher.kt
+@@ -27,6 +27,11 @@ internal class TerminalDispatcher {
+         workers.schedule({ execute(action) }, delayMillis, TimeUnit.MILLISECONDS)
+     }
+ 
++    // TNTmux: schedule the next output beat at nanosecond resolution.
++    fun executeAfterNanos(delayNanos: Long, action: () -> Unit) {
++        workers.schedule({ execute(action) }, delayNanos, TimeUnit.NANOSECONDS)
++    }
++
+     fun <T> call(action: () -> T): T {
+         if (executing.get() == true) return action()
+         val task = FutureTask(action)
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index 49c4fbf8801f8ba2535a2677da2beb4b2657607d..91f753475ba8b087bfea01fccb480ca03bedea5d 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -22,9 +22,14 @@ import android.os.Handler
+ import android.os.Looper
+ import android.os.SystemClock
+ import androidx.annotation.VisibleForTesting
++import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.ui.graphics.Color
+ // TNTmux: encode modified characters as terminal input.
+ import com.tntmux.terminal.termlib.dispatchControlled
++// TNTmux: terminals share an output beat and keep their own snapshot state.
++import com.tntmux.terminal.termlib.terminalNextOutputBeat
++import com.tntmux.terminal.termlib.terminalOutputBeat
++import java.util.concurrent.atomic.AtomicLong
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+@@ -479,10 +484,86 @@ internal class TerminalEmulatorImpl(
+     // Session lock: emulator operations -> native lifetime lock -> native mutex.
+     // Synchronous JNI callbacks may reenter this monitor, never native methods.
+     // MUST be initialized before terminalNative.
+-    private val damageLock = Any()
++    // TNTmux: internal, so termlib's test fixtures read the pacing state below under it, and batch writes.
++    internal val damageLock = Any()
+     private val pendingDamageRegions = mutableListOf<DamageRegion>()
+     private var damagePosted = false
+     private var nextSnapshotNanos = System.nanoTime()
++    internal var snapshotIntervalNanos = 16_666_667L
++        private set
++    /** Thousandths of a frame a second of the shared output beat, or 0 off the beat. */
++    internal var snapshotBeatMilliFps = 0L
++        private set
++    /** TNTmux: this terminal's own output cap (setOutputLimit); main thread. */
++    internal val outputLimit = mutableStateOf<Int?>(null)
++    private var displayActive = true
++    private var displayLifecycleActive = true
++    /**
++     * TNTmux: how many snapshot runs output scheduled. Tests check that a hidden display schedules
++     * none, which the snapshots built can't show: a run while hidden builds none either.
++     */
++    internal var scheduledSnapshotCount = 0L
++        private set
++    /** The newest snapshot a frame has recorded (its sequence number); the render thread draws it later. */
++    internal val drawnSnapshotSequence = AtomicLong()
++
++    /**
++     * [beatMilliFps]: the interval is an output cap at that rate, on the beat shared with
++     * other terminals (TerminalOutputPacing.kt); 0 follows the display.
++     */
++    internal fun setSnapshotInterval(interval: Long, beatMilliFps: Long = 0): Unit = synchronized(damageLock) {
++        val earlier = snapshotIntervalNanos - interval
++        snapshotIntervalNanos = interval
++        snapshotBeatMilliFps = beatMilliFps
++        // Interaction ends the output cap at once: a snapshot waiting out the longer
++        // interval is posted again for its earlier time, superseding the late run.
++        if (earlier > 0) {
++            nextSnapshotNanos -= earlier
++            if (damagePosted && !closed && displayActive && displayLifecycleActive) postSnapshotRunLocked()
++        }
++    }
++
++    /** Each posted snapshot run carries its number; only the latest one does any work. */
++    private var postedRun = 0L
++
++    private fun postSnapshotRunLocked() {
++        val run = ++postedRun
++        val now = System.nanoTime()
++        val due = if (snapshotBeatMilliFps > 0) terminalOutputBeat(maxOf(nextSnapshotNanos, now), snapshotBeatMilliFps) else nextSnapshotNanos
++        val waitNanos = due - now
++        if (waitNanos <= 0) snapshots.execute { processScheduledUpdates(run) }
++        else snapshots.executeAfterNanos(waitNanos) { processScheduledUpdates(run) }
++    }
++
++    /**
++     * When the latest scheduled snapshot ran (System.nanoTime). TNTmux: tests check that terminals
++     * on one beat publish together, which no snapshot shows.
++     */
++    @Volatile internal var lastSnapshotRunNanos = 0L
++        private set
++
++    internal fun setDisplayActive(active: Boolean): Unit = synchronized(damageLock) {
++        if (closed || displayActive == active) return@synchronized
++        displayActive = active
++        requestActiveDisplayLocked()
++    }
++
++    internal fun setDisplayLifecycleActive(active: Boolean): Unit = synchronized(damageLock) {
++        if (closed || displayLifecycleActive == active) return@synchronized
++        displayLifecycleActive = active
++        requestActiveDisplayLocked()
++    }
++
++    private fun requestActiveDisplayLocked() {
++        if (displayActive && displayLifecycleActive &&
++            (pendingDamageRegions.isNotEmpty() || cursorMoved || propertyChanged)) {
++            // A newly revealed window should not inherit a previous frame's wait:
++            // a run still posted for the old time is superseded by one for now
++            // (capped output: the next shared beat).
++            nextSnapshotNanos = System.nanoTime()
++            if (damagePosted) postSnapshotRunLocked() else requestProcessPendingUpdatesLocked()
++        }
++    }
+     private var cursorMoved = false
+     private var propertyChanged = false
+ 
+@@ -498,7 +579,9 @@ internal class TerminalEmulatorImpl(
+     internal val snapshot: StateFlow<TerminalSnapshot> = _snapshot.asStateFlow()
+ 
+     // Sequence number for ordering snapshots
+-    private var sequenceNumber = 0L
++    // TNTmux: internal, so tests count the snapshots built.
++    internal var sequenceNumber = 0L
++        private set
+ 
+     // Terminal dimensions
+     override val dimensions: TerminalDimensions
+@@ -1521,21 +1604,22 @@ internal class TerminalEmulatorImpl(
+      * MUST be called with damageLock held.
+      */
+     private fun requestProcessPendingUpdatesLocked() {
+-        if (closed || damagePosted) return
++        if (closed || !displayActive || !displayLifecycleActive || damagePosted) return
+         damagePosted = true
+-        val waitNanos = nextSnapshotNanos - System.nanoTime()
+-        if (waitNanos <= 0) {
+-            snapshots.execute { processScheduledUpdates() }
+-        } else {
+-            snapshots.executeAfter((waitNanos + 999_999) / 1_000_000) { processScheduledUpdates() }
+-        }
++        scheduledSnapshotCount++
++        postSnapshotRunLocked()
+     }
+ 
+-    private fun processScheduledUpdates(): Unit = synchronized(damageLock) {
++    private fun processScheduledUpdates(run: Long): Unit = synchronized(damageLock) {
++        // TNTmux: A run superseded by an earlier one (interaction ended the cap) leaves state alone.
++        if (run != postedRun) return@synchronized
+         damagePosted = false
++        if (closed || !displayActive || !displayLifecycleActive) return@synchronized
+         // Limit sustained work to roughly one snapshot per refresh interval,
+         // without adding a full interval to every newly arriving input burst.
+-        nextSnapshotNanos = System.nanoTime() + 16_000_000L
++        val now = System.nanoTime()
++        lastSnapshotRunNanos = now
++        nextSnapshotNanos = if (snapshotBeatMilliFps > 0) terminalNextOutputBeat(now, snapshotBeatMilliFps) else now + snapshotIntervalNanos
+         processPendingUpdates()
+     }
+ 
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalTextPaint.kt b/lib/src/main/java/org/connectbot/terminal/TerminalTextPaint.kt
+index 18f4f973a18787244351f38bb50e3dffd01f577b..e4ec231a603eeac86230ef4d8984db4f03cd55a6 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalTextPaint.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalTextPaint.kt
+@@ -7,6 +7,8 @@ package org.connectbot.terminal
+ 
+ import android.graphics.Typeface
+ import android.text.TextPaint
++// TNTmux: measure at the grid's reference size.
++import com.tntmux.terminal.gl.terminalCellAdvance
+ 
+ /**
+  * Renderer-owned paint with fixed font geometry. Construct a new instance when
+@@ -63,10 +65,11 @@ internal class TerminalTextPaint(typeface: Typeface, size: Float) : TextPaint()
+     }
+ 
+     fun measureCell(text: CharArray, start: Int, count: Int): Float {
+-        if (count != 1 || text[start].code >= 256) return measureText(text, start, count)
++        // TNTmux: measure at the grid's reference size.
++        if (count != 1 || text[start].code >= 256) return terminalCellAdvance(this, text, start, count)
+         val index = text[start].code + if (isFakeBoldText) 256 else 0
+         val cached = glyphAdvances[index]
+         if (!cached.isNaN()) return cached
+-        return measureText(text, start, count).also { glyphAdvances[index] = it }
++        return terminalCellAdvance(this, text, start, count).also { glyphAdvances[index] = it }
+     }
+ }

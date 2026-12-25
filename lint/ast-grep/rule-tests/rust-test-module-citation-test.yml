@@ -1,0 +1,8 @@
+id: rust-test-module-citation
+valid:
+  - "fn f() { let s = \"TODO\"; }"
+  - "mod tests { fn the_tile() { let s = \"3 items\"; } }"
+invalid:
+  - "mod tests { fn item_5() {} }"
+  - "mod tests { fn f() { let s = \"the plan, step 4\"; } }"
+  - "mod test { fn f() { let s = \"TODO\"; } }"

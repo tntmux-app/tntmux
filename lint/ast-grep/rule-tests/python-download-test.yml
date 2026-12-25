@@ -1,0 +1,16 @@
+id: python-download
+valid:
+  - "urllib.parse.urlparse(url)"
+  - "open(url)"
+  - "subprocess.run([\"git\", \"fetch\"])"
+  - "subprocess.run([\"echo\", \"curl\"])"
+  - "import urllib.request"
+  - "import http.client"
+invalid:
+  - "urllib.request.urlopen(url)"
+  - "urlopen(url)"
+  - "urllib.request.urlretrieve(url, path)"
+  - "subprocess.run([\"curl\", \"-fsSL\", url], check=True)"
+  - "subprocess.check_output(['wget', url])"
+  - "from urllib.request import urlopen as fetch"
+  - "import requests"

@@ -1,0 +1,26 @@
+{
+  "about": "What coverage leaves out, each with its reason. Every other Android module and crate is measured. Maintainers own this file (.github/CODEOWNERS), since an entry here shrinks what the coverage gate reads.",
+  "android_modules": {
+    ":app:smoke": "The black-box smoke of the minified app: its sources are the test itself, with no app code to measure.",
+    ":build-logic": "The build's Gradle conventions, not app code.",
+    ":core:testing": "Fixtures shared by host tests.",
+    ":ffi": "The generated bindings, whose code Rust's report measures, and the JNA glue (CallbackThreads.kt, RawPaneOutput.kt), which the JVM proofs run but nothing measures.",
+    ":termlib": "termlib, its patches and TNTmux's renderer packages, which scripts/android/termlib-coverage.sh measures by hand, apart from the gate."
+  },
+  "app_probe_packages": {
+    "com.tntmux.terminal.api.*": "TNTmux's own code in :termlib, which :app's host tests run: termlib-coverage.sh records it in its own probe files.",
+    "com.tntmux.terminal.gl.*": "TNTmux's own code in :termlib, which :app's host tests run: termlib-coverage.sh records it in its own probe files.",
+    "com.tntmux.terminal.termlib.*": "TNTmux's own code in :termlib, which :app's host tests run: termlib-coverage.sh records it in its own probe files."
+  },
+  "rust_test_crates": {
+    "tntmux-harness": "The Docker harness, which drives the crates' tests.",
+    "tntmux-testkit": "Support code for the crates' tests."
+  },
+  "rust_test_modules": {
+    "_tests\\.rs$": "A production crate's in-crate test modules, matched after its src/."
+  },
+  "rust_foreign_paths": {
+    "/\\.cargo/registry/": "Dependencies' sources.",
+    "/\\.rustup/|/rustc/": "The standard library's sources."
+  }
+}

@@ -1,0 +1,99 @@
+{
+ "name": "emoji",
+ "steps": "emoji:1F600 tap:Delete",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo a",
+ "after": "echo a",
+ "sent": "😀",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 2,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8892,
+   "call": "commitText",
+   "args": [
+    "😀",
+    1
+   ]
+  },
+  {
+   "t": 8894,
+   "call": "report",
+   "args": [
+    8,
+    8,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8896,
+   "sent": "😀"
+  },
+  {
+   "t": 8920,
+   "screen": "$ echo a😀",
+   "command": "echo a😀"
+  },
+  {
+   "t": 13013,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 13014,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 13014,
+   "call": "deleteSurroundingText",
+   "args": [
+    2,
+    0
+   ]
+  },
+  {
+   "t": 13016,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 13016,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 13018,
+   "sent": ""
+  },
+  {
+   "t": 13044,
+   "screen": "$ echo a",
+   "command": "echo a"
+  }
+ ]
+}

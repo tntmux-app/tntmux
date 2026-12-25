@@ -1,0 +1,12 @@
+// For scripts/dev/test.py --profile only; CI never applies it. Records each selected
+// host test JVM with Java Flight Recorder, for scripts/dev/profile-report.py.
+if (gradle.parent != null) return
+gradle.beforeProject { project ->
+    def output = project.providers.gradleProperty('tntmuxProfileOut').get()
+    project.tasks.withType(Test).configureEach { task ->
+        def file = new File(output, task.path.drop(1).replace(':', '-') + '.jfr')
+        task.outputs.file(file).withPropertyName('flightRecording')
+        task.outputs.doNotCacheIf('The profile measures this run') { true }
+        task.jvmArgs("-XX:StartFlightRecording=filename=${file},settings=profile,dumponexit=true")
+    }
+}

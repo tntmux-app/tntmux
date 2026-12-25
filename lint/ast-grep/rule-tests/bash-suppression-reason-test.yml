@@ -1,0 +1,8 @@
+id: bash-suppression-reason
+valid:
+  - "# ast-grep-ignore: bash-download -- the pinned fetcher's own test\nx=1"
+  - "# A plain comment.\nx=1"
+invalid:
+  - "# ast-grep-ignore\nx=1"
+  - "# ast-grep-ignore: bash-x\nx=1"
+  - "# ast-grep-ignore: bash-x --\nx=1"

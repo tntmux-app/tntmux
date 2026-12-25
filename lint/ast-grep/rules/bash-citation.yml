@@ -1,0 +1,9 @@
+id: bash-citation
+language: bash
+severity: error
+message: "Say what the code does, not where its change came from: no TODO, section numbers or anchors made from them, owner citations, decision dates, plan steps or planning codes."
+files: ["scripts/**", ".githooks/**"]
+rule:
+  any: [{kind: comment}, {kind: string}, {kind: raw_string}, {kind: ansi_c_string}, {kind: heredoc_body},
+        {kind: word}]
+  regex: '\bTODO\b|\bFIXME\b|§\s*\d|\((?:the )?owner,|\b(?:the )?owner(?:''s)? (?:decision|decided|approved|approval|chose|asked|request(?:ed)?)\b|\b(?:decided|decision|approved|agreed|chose|as of|since)\b[^.;\n]{0,30}\b20\d\d-\d\d-\d\d\b|\([^()\n]{0,30},\s*20\d\d-\d\d-\d\d\)|\b[Ii]tems?\s+\d+[a-z]?\b|\b(?:[Gg]oing public|[Pp]lan|PLAN\.md|redesign)(?:''s)?,?\s+steps?\s+\d+|\b[Ss]tep\s+\d+\s+of\s+(?:the\s+)?(?:plan|going public)|\b(?:Sys|App|Core|FFI|Term|Ext|Build|Doc)-\d+\b|\.md#\d+(?:-\d+)*-[a-z]'

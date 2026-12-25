@@ -1,0 +1,143 @@
+{
+ "name": "shift-swipe-after-word",
+ "steps": "swipe:echo tap:Shift swipe:hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-28",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "echo Hello",
+ "sent": "echo Hello",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "text": ""
+  },
+  {
+   "t": 2,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8050,
+   "call": "commitText",
+   "args": [
+    "echo",
+    1
+   ]
+  },
+  {
+   "t": 8064,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 8068,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 8070,
+   "text": "echo"
+  },
+  {
+   "t": 8070,
+   "call": "report",
+   "args": [
+    4,
+    4,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8080,
+   "sent": "echo"
+  },
+  {
+   "t": 8106,
+   "screen": "$ echo",
+   "command": "echo"
+  },
+  {
+   "t": 9856,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 0,
+     "code": 59,
+     "meta": 0
+    }
+   ]
+  },
+  {
+   "t": 9860,
+   "screen": "$ echo",
+   "command": "echo"
+  },
+  {
+   "t": 9862,
+   "call": "sendKeyEvent",
+   "args": [
+    {
+     "action": 1,
+     "code": 59,
+     "meta": 1
+    }
+   ]
+  },
+  {
+   "t": 11933,
+   "call": "commitText",
+   "args": [
+    " Hello",
+    1
+   ]
+  },
+  {
+   "t": 11950,
+   "screen": "$ echo",
+   "command": "echo"
+  },
+  {
+   "t": 11964,
+   "screen": "$ echo",
+   "command": "echo"
+  },
+  {
+   "t": 11968,
+   "text": "echo Hello"
+  },
+  {
+   "t": 11968,
+   "call": "report",
+   "args": [
+    10,
+    10,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 11996,
+   "sent": " Hello"
+  },
+  {
+   "t": 12027,
+   "screen": "$ echo Hello",
+   "command": "echo Hello"
+  }
+ ]
+}

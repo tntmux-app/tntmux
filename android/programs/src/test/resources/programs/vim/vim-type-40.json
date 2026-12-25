@@ -1,0 +1,102 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "9.0",
+ "tmuxVersion": "3.6",
+ "program": "vim",
+ "scenario": "type",
+ "width": 40,
+ "height": 24,
+ "command": "vim",
+ "title": "115b6bb8fa29",
+ "steps": [
+  {
+   "keys": "i"
+  },
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire"
+ },
+ "output": "G1s/MTAwMGgbWz8xMDQ5aBtbPzFoGz0bWz8yMDA0aBtbMTsyNHIbWzI3bRtbMjRtG1syM20bWzBtG1tIG1tKG1s/MjVsG1syNDsxSDxvdGVzLnR4dCINPHh0IiAwTCwgMEIbWzI7MUjilr0bWzZuG1syOzFIICAbWzM7MUgbUHp6G1wbWzAlbRtbNm4bWzM7MUggICAgICAgICAgIBtbMTsxSBtbMjsxSBtbOTRtfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMzsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzQ7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1s1OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbNjsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzc7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1s4OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbOTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzEwOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTE7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxMjsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzEzOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTQ7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxNTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzE2OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTc7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxODsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzE5OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjA7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1syMTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzIyOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjM7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1swbRtbMjQ7MjNIMCwwLTEbWzlDQWxsG1sxOzFIG1szNGgbWz8yNWgbWz8yNWwbWzI0OzEzSGkbWzE7MUgbWzI0OzEzSCAbWzE7MUgbWzI0OzFIG1sxbS0tIElOU0VSVCAtLRtbMG0bWzI0OzIzSBtbSxtbMjQ7MjNIMCwxG1sxMUNBbGwbWzE7MUgbWzM0aBtbPzI1aBtbPzI1bHRoZRtbMjQ7MjNIMSw0G1sxOzRIG1szNGgbWz8yNWgbWz8yNWwgcXVpY2sbWzI0OzI1SDEwG1sxOzEwSBtbMzRoG1s/MjVoG1s/MjVsIGJyb3duG1syNDsyNkg2G1sxOzE2SBtbMzRoG1s/MjVoG1s/MjVsIGZveBtbMjQ7MjVIMjAbWzE7MjBIG1szNGgbWz8yNWgbWz8yNWwganVtcHMbWzI0OzI2SDYbWzE7MjZIG1szNGgbWz8yNWgbWz8yNWwgb3ZlchtbMjQ7MjVIMzEbWzE7MzFIG1szNGgbWz8yNWgbWz8yNWwgdGhlG1syNDsyNkg1G1sxOzM1SBtbMzRoG1s/MjVoG1s/MjVsIGxhenkbWzI0OzI1SDQwG1sxOzQwSBtbMzRoG1s/MjVoG1s/MjVsICAbWzI7MUhkb2cbWzI7NEgbW0sbWzI0OzI2SDQbWzI7NEgbWzM0aBtbPzI1aBtbPzI1bCB3aGlsZRtbMjQ7MjVINTAbWzI7MTBIG1szNGgbWz8yNWgbWz8yNWwgdGhlG1syNDsyNkg0G1syOzE0SBtbMzRoG1s/MjVoG1s/MjVsIGNhdBtbMjQ7MjZIOBtbMjsxOEgbWzM0aBtbPzI1aBtbPzI1bCBzbGVlcHMbWzI0OzI1SDY1G1syOzI1SBtbMzRoG1s/MjVoG1s/MjVsIGJ5G1syNDsyNkg4G1syOzI4SBtbMzRoG1s/MjVoG1s/MjVsIHRoZRtbMjQ7MjVINzIbWzI7MzJIG1szNGgbWz8yNWgbWz8yNWwgd2FybRtbMjQ7MjZINxtbMjszN0gbWzM0aBtbPzI1aBtbPzI1bCBmaXJyG1szOzFIZRtbMzsySBtbSxtbMjQ7MjVIODIbWzM7MkgbWzM0aBtbPzI1aA==",
+ "screen": [
+  "the quick brown fox jumps over the lazy",
+  "dog while the cat sleeps by the warm fir",
+  "e",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "-- INSERT --          1,82          All",
+  ""
+ ],
+ "cursor": [
+  1,
+  2
+ ]
+}

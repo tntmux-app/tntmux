@@ -1,0 +1,7 @@
+extends: existence
+message: "Describe the present; git holds when this was decided ('%s')."
+level: error
+nonword: true
+tokens:
+  - '\b(?:decided|decision|approved|agreed|chose|as of|since)\b[^.;\n]{0,30}\b20\d\d-\d\d-\d\d\b'
+  - '\([^()\n]{0,30},\s*20\d\d-\d\d-\d\d\)'

@@ -1,0 +1,66 @@
+// For scripts/dev/coverage-map.sh only; CI never applies it. The JaCoCo agent serves its counts
+// on a local port instead of writing a file, and after each host test the build saves them and
+// resets them, so a test's dump holds what ran since the previous test finished. The worker does
+// not wait for the dump: whatever the next test runs before it arrives (shared set-up, mostly)
+// counts for the test before it.
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
+class DumpAfterEachTest implements TestListener {
+    final File out
+    final int port
+    final Class<?> client
+    int count = 0
+
+    DumpAfterEachTest(File out, int port, Class<?> client) {
+        this.out = out
+        this.port = port
+        this.client = client
+    }
+
+    void beforeSuite(TestDescriptor suite) {}
+
+    void afterSuite(TestDescriptor suite, TestResult result) {}
+
+    void beforeTest(TestDescriptor test) {}
+
+    void afterTest(TestDescriptor test, TestResult result) {
+        out.mkdirs()
+        def dump = client.getDeclaredConstructor().newInstance()
+        dump.dump = true
+        dump.reset = true
+        count++
+        dump.dump('127.0.0.1', port).save(new File(out, "${count}.exec"), false)
+        new File(out, 'index.tsv') << "${count}\t${test.className}\t${test.name}\t${result.endTime - result.startTime}\t${result.resultType}\n"
+    }
+}
+
+// android/build-logic, the build's own plugins, is an included build; this script is for the main one.
+if (gradle.parent != null) return
+def properties = gradle.startParameter.projectProperties
+def out = new File(properties.tntmuxCoverageMapOut)
+def mapPort = properties.tntmuxCoverageMapPort as int
+def jacocoJar = new File(properties.tntmuxCoverageMapJacoco)
+// org.jacoco.core, verified by coverage-map.sh against the pinned SHA-256.
+def jacoco = new URLClassLoader([jacocoJar.toURI().toURL()] as URL[], DumpAfterEachTest.classLoader)
+def client = jacoco.loadClass('org.jacoco.core.tools.ExecDumpClient')
+gradle.afterProject { project, state ->
+    project.tasks.withType(Test).configureEach { task ->
+        def agent = task.extensions.findByType(JacocoTaskExtension)
+        if (agent == null) return
+        agent.output = JacocoTaskExtension.Output.TCP_SERVER
+        agent.address = '127.0.0.1'
+        agent.port = mapPort
+        def taskOut = new File(out, task.path.drop(1).replace(':', '/'))
+        task.inputs.file(jacocoJar).withPropertyName('coverageMapJacoco').withPathSensitivity(PathSensitivity.NONE)
+        task.inputs.property('coverageMapPort', mapPort)
+        task.outputs.dir(taskOut).withPropertyName('coverageMapProbes')
+        task.outputs.doNotCacheIf('The coverage map measures this run') { true }
+        // coverage-map.sh runs tasks in series, so one host owns the port.
+        task.maxParallelForks = 1
+        task.forkEvery = 0
+        task.addTestListener(new DumpAfterEachTest(taskOut, mapPort, client))
+    }
+}

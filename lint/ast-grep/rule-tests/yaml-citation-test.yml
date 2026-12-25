@@ -1,0 +1,7 @@
+id: yaml-citation
+valid:
+  - "# The canary's cases."
+  - "key: '§5'"
+invalid:
+  - "# The canary (docs/x.md §7)."
+  - "key: 1 # plan step 4"

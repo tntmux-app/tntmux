@@ -1,0 +1,10 @@
+id: kotlin-feature-coordinator
+valid:
+  - "class Screen(private val owner: WorkspaceCommands)"
+  - "fun f(owner: WorkspaceCommands) { owner.focus(id) }"
+  - "/** Unlike [CollectionCoordinator], this names no coordinator. */ fun f() {}"
+invalid:
+  - "import com.tntmux.core.workspace.CollectionCoordinator"
+  - "class Screen(private val owner: CollectionCoordinator)"
+  - "fun f(workspace: WorkspaceCoordinator) {}"
+  - "val coordinator = CollectionCoordinator(repository, preferences, hosts, workspace, scope)"

@@ -1,0 +1,11 @@
+# Clippy's configuration. scripts/ci/lint.py clippy fails every warning, a disallowed method's included. A call this
+# file refuses on purpose carries #[expect(clippy::disallowed_methods, reason = "...")], which fails once nothing
+# needs it.
+disallowed-methods = [
+    { path = "std::thread::sleep", replacement = "tokio::time::sleep", reason = "a test that sleeps in real time is slow and flaky: sleep on tokio's paused clock (#[tokio::test(start_paused = true)]), or wait on the condition itself" },
+    { path = "tokio::sync::mpsc::unbounded_channel", replacement = "tokio::sync::mpsc::channel", reason = "an unbounded channel grows without limit under load: give it a capacity" },
+    { path = "std::sync::mpsc::channel", replacement = "std::sync::mpsc::sync_channel", reason = "an unbounded channel grows without limit under load: give it a capacity" },
+    { path = "tokio::task::spawn", replacement = "tokio::task::JoinSet::spawn", reason = "a detached task outlives its owner and hides its panic: spawn it through the owner that tracks its tasks, or in a test through tntmux_testkit::spawn" },
+    { path = "tokio::runtime::Handle::spawn", replacement = "tokio::task::JoinSet::spawn_on", reason = "a detached task outlives its owner and hides its panic: spawn it through the owner that tracks its tasks" },
+    { path = "tokio::runtime::Runtime::spawn", replacement = "tokio::task::JoinSet::spawn_on", reason = "a detached task outlives its owner and hides its panic: spawn it through the owner that tracks its tasks" },
+]

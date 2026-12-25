@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Reuse cells and damage across row moves
+
+Description: Performance and two fixes. A full-width move carries cells and pending
+ damage, and history reuses each pushed line's cells. Upstream could
+ retain those moves, refresh the wrap flag when the row below changes,
+ and restore wide-cell widths to their own slots. Tests damage every row
+ to compare the kept rows with libvterm's screen. Row reuse was measured
+ on a Pixel 5.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-29
+---
+ .../connectbot/terminal/TerminalEmulator.kt   | 117 ++++++++++++++++--
+ 1 file changed, 107 insertions(+), 10 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index 1be55b7230565da8c5f97a5a007ddf7088c34bc2..f92d1feabfa472609a3969d8242afd44c3f98a37 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -24,6 +24,8 @@ import android.os.SystemClock
+ import androidx.annotation.VisibleForTesting
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.ui.graphics.Color
++// TNTmux: share row-move policy and counters with the renderer.
++import com.tntmux.terminal.termlib.TerminalScrollOps
+ // TNTmux: encode modified characters as terminal input.
+ import com.tntmux.terminal.termlib.dispatchControlled
+ // TNTmux: terminals share an output beat and keep their own snapshot state.
+@@ -919,7 +921,10 @@ internal class TerminalEmulatorImpl(
+         // and the cached cells move with the native screen. libvterm invokes
+         // sb_pushline before moverect, so the scrollback callback cannot infer
+         // this region without using stale information from the previous scroll.
+-        synchronized(damageLock) {
++        // TNTmux: a full-width move is no damage (TerminalScrollOps): its rows' cells move in
++        // currentLines, and the damage still pending on them moves too. Returning 1 tells
++        // libvterm to skip its own damage; only the rows a scroll exposes are read.
++        val handled = synchronized(damageLock) {
+             // TNTmux: More pushes than this move scrolls off the top mean an erase-scroll came first.
+             val pushed = if (dest.startRow == 0 && dest.startCol == 0 && dest.endCol == cols) src.startRow - dest.startRow else 0
+             if (scrollbackPushes > pushed.coerceAtLeast(0)) dropSemanticRows()
+@@ -970,10 +975,60 @@ internal class TerminalEmulatorImpl(
+             for (row in dest.startRow until dest.endRow) {
+                 movedSegmentRows.add(row)
+             }
+-            addDamageRegion(dest.startRow, dest.endRow, dest.startCol, dest.endCol, preserveSegments = true)
++            val moved = TerminalScrollOps.enabled && currentLines.size == rows &&
++                dest.startCol == 0 && src.startCol == 0 && dest.endCol == cols && src.endCol == cols &&
++                dest.endRow - dest.startRow == src.endRow - src.startRow
++            if (moved) {
++                shiftPendingDamage(src, dest)
++                // A row's wrap flag is the next row's continuation, which the move changes for the
++                // rows above its first and at its last: refresh theirs.
++                for (row in listOf(dest.startRow - 1, dest.endRow - 1)) {
++                    if (row in 0 until rows) addDamageRegion(row, row + 1, 0, 1, preserveSegments = true)
++                }
++                TerminalScrollOps.movesHandled.incrementAndGet()
++            } else {
++                addDamageRegion(dest.startRow, dest.endRow, dest.startCol, dest.endCol, preserveSegments = true)
++            }
+             requestProcessPendingUpdatesLocked()
++            moved
+         }
+-        return 0
++        return if (handled) 1 else 0
++    }
++
++    /**
++     * TNTmux: the damage still pending on [src]'s rows moves with them to [dest]; the rest stays.
++     * A region straddling the move splits. The rows a scroll vacates are erased, and so damaged,
++     * by libvterm itself.
++     */
++    private fun shiftPendingDamage(src: TermRect, dest: TermRect) {
++        if (pendingDamageRegions.isEmpty()) return
++        val shift = dest.startRow - src.startRow
++        val shifted = ArrayList<DamageRegion>(pendingDamageRegions.size + 2)
++        for (region in pendingDamageRegions) {
++            val start = maxOf(region.startRow, src.startRow)
++            val end = minOf(region.endRow, src.endRow)
++            if (start >= end) {
++                shifted += region
++                continue
++            }
++            shifted += region.copy(startRow = start + shift, endRow = end + shift)
++            if (region.startRow < start) shifted += region.copy(endRow = start)
++            if (region.endRow > end) shifted += region.copy(startRow = end)
++        }
++        pendingDamageRegions.clear()
++        // As addDamageRegion does: past its bound, the whole screen.
++        pendingDamageRegions += if (shifted.size > 100) collapsedDamage(shifted) else shifted
++    }
++
++    /**
++     * TNTmux: [regions] as the whole screen, read again. Text damage keeps its bounds apart (a
++     * box around it all), so the links it overwrote are still dropped.
++     */
++    private fun collapsedDamage(regions: List<DamageRegion>): List<DamageRegion> {
++        val screen = DamageRegion(0, rows, 0, cols, preserveSegments = true)
++        val text = regions.filter { !it.preserveSegments }.ifEmpty { return listOf(screen) }
++        return listOf(screen, DamageRegion(text.minOf { it.startRow }, text.maxOf { it.endRow },
++            text.minOf { it.startCol }, text.maxOf { it.endCol }, preserveSegments = false))
+     }
+ 
+     override fun moveCursor(pos: CursorPosition, oldPos: CursorPosition, visible: Boolean): Int = moveCursor(pos.row, pos.col, oldPos.row, oldPos.col, visible)
+@@ -1071,13 +1126,34 @@ internal class TerminalEmulatorImpl(
+ 
+     override fun cellBuffer(): ByteBuffer = checkNotNull(scrollbackCellBuffer)
+ 
++    /** TNTmux: the screen line being pushed, while its cells still match what libvterm pushes. */
++    private var scrollbackCandidate: PackedCells? = null
++
+     override fun pushScrollbackLine(cols: Int, start: Int, count: Int, cells: ByteBuffer, softWrapped: Boolean): Int {
+-        if (start == 0) pendingScrollback = PackedCells.Builder(cols)
+-        val builder = checkNotNull(pendingScrollback)
+-        builder.read(cells, 0, count)
++        if (start == 0) {
++            pendingScrollback = null
++            // libvterm defers moverect to the end of a write, so the k-th line pushed since the
++            // last move is still currentLines[k] (as for its segments below): reuse its cells
++            // rather than build a copy, unless pending damage made them stale.
++            scrollbackCandidate = if (!TerminalScrollOps.enabled) null else synchronized(damageLock) {
++                currentLines.getOrNull(scrollbackPushes)?.cells?.takeIf { it.size == cols }
++            }
++        }
++        val candidate = scrollbackCandidate
++        if (pendingScrollback == null && candidate != null && candidate.matches(cells, 0, start, count)) {
++            // Still the screen line's cells.
++        } else {
++            val builder = pendingScrollback ?: PackedCells.Builder(cols).also { builder ->
++                if (candidate != null) builder.copy(candidate, 0, start)
++                pendingScrollback = builder
++            }
++            builder.read(cells, 0, count)
++        }
+         if (start + count < cols) return 0
+-        val cellList = builder.build()
++        val cellList = pendingScrollback?.build() ?: checkNotNull(candidate)
++        if (pendingScrollback == null) TerminalScrollOps.linesReused.incrementAndGet()
+         pendingScrollback = null
++        scrollbackCandidate = null
+ 
+         synchronized(damageLock) {
+             // TNTmux: Preserve the scrolled-out line's segments. libvterm defers moverect to the end of
+@@ -1119,7 +1195,9 @@ internal class TerminalEmulatorImpl(
+             if (start + count == cols && cols <= line.cells.size && cols > 0 && line.cells.width(cols - 1) == 2) {
+                 for (slot in 0 until CellData.CODE_POINTS) cells.putInt((count - 1) * CellData.BYTES + slot * 4, 0)
+                 cells.putInt((count - 1) * CellData.BYTES, 32)
+-                cells.putInt((count - 1) * CellData.BYTES + 24, 1)
++                // TNTmux: the width's own slot. A fixed 24 (six code points) predates sixteen, and
++                // libvterm rejected the width left at 2, failing the resize.
++                cells.putInt((count - 1) * CellData.BYTES + CellData.WIDTH, 1)
+             }
+             if (start + count < cols) return 1
+             scrollback.removeLast()
+@@ -1325,7 +1403,22 @@ internal class TerminalEmulatorImpl(
+                 transferRanges[row * 2 + 1] = maxOf(transferRanges[row * 2 + 1], end)
+             }
+         }
++        // TNTmux: a row's wrap flag is the next row's continuation, which changes when that row is
++        // written onto or moved. One cell of the row above each row read is read too, for its flag;
++        // until then, a flag went stale whenever only the row below it changed.
++        for (row in 1 until rows) {
++            val above = (row - 1) * 2
++            if (transferRanges[row * 2] < transferRanges[row * 2 + 1] && transferRanges[above] >= transferRanges[above + 1]) {
++                val previous = currentLines[row - 1].cells
++                transferRanges[above] = 0
++                transferRanges[above + 1] = if (previous.size != cols) cols else if (cols > 1 && previous.width(1) == 0) 2 else 1
++            }
++        }
+         var builder: PackedCells.Builder? = null
++        // TNTmux: cells read from the native screen (TerminalScrollOps).
++        var read = 0L
++        for (row in 0 until rows) read += maxOf(0, transferRanges[row * 2 + 1] - transferRanges[row * 2])
++        TerminalScrollOps.cellsRead.addAndGet(read)
+         screenTransfer.fetch(terminalNative, transferRanges) { row, start, count, buffer, offset, softWrapped ->
+             val previous = currentLines[row].cells
+             if (builder == null && (previous.size != cols || !previous.matches(buffer, offset, start, count))) {
+@@ -1710,8 +1803,10 @@ internal class TerminalEmulatorImpl(
+      * (like cacafire). Regions are coalesced if they overlap or touch on row boundaries.
+      *
+      * MUST be called with damageLock held.
++     *
++     * TNTmux: internal, so tests damage every row, to compare kept rows with libvterm's screen.
+      */
+-    private fun addDamageRegion(
++    internal fun addDamageRegion(
+         startRow: Int,
+         endRow: Int,
+         startCol: Int,
+@@ -1721,8 +1816,10 @@ internal class TerminalEmulatorImpl(
+         // If list is getting large, coalesce more aggressively
+         if (pendingDamageRegions.size > 100) {
+             // Just mark entire screen as damaged to avoid O(n²) coalescing
++            // TNTmux: without forgetting where text damage must drop overwritten links.
++            val all = pendingDamageRegions + DamageRegion(startRow, endRow, startCol, endCol, preserveSegments = preserveSegments)
+             pendingDamageRegions.clear()
+-            pendingDamageRegions.add(DamageRegion(0, rows, 0, cols, preserveSegments = preserveSegments))
++            pendingDamageRegions += collapsedDamage(all)
+             return
+         }
+ 

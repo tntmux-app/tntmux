@@ -1,0 +1,9 @@
+id: kotlin-suppression-reason
+language: kotlin
+severity: error
+message: "Name the rule a suppression silences, and say why: ast-grep-ignore: <rule> -- <why>."
+rule:
+  any: [{kind: line_comment}, {kind: multiline_comment}]
+  regex: ast-grep-ignore
+  not:
+    regex: 'ast-grep-ignore: [a-z0-9-]+(?:, ?[a-z0-9-]+)* -- \S'

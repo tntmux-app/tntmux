@@ -1,0 +1,72 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.0.125",
+ "tmuxVersion": "3.6",
+ "program": "copilot",
+ "scenario": "dashes",
+ "width": 40,
+ "height": 24,
+ "command": "node",
+ "title": "GitHub Copilot",
+ "steps": [
+  {
+   "text": "a"
+  },
+  {
+   "text": " state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " three"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " four"
+  },
+  {
+   "text": " ends"
+  },
+  {
+   "text": " here"
+  }
+ ],
+ "expect": {
+  "input": "a state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in - three - four ends here"
+ },
+ "output": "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",
+ "screen": [
+  " [Current]  Sessions   Issues  →",
+  "",
+  "  ╭─╮╭─╮",
+  "  ╰─╯╰─╯  Copilot v1.0.125 uses AI.",
+  "  █ ▘▝ █  Check for mistakes.",
+  "   ▔▔▔▔",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Please use /login to sign in to use",
+  "Copilot",
+  " ~/work",
+  "  Run on: This computer ctrl+e change …",
+  "────────────────────────────────────────",
+  "❯ a state-of-the-art-and-up-to-date-f",
+  "  ollow-up-to-the-well-known-run-of-t",
+  "  he-mill-check-in - three - four",
+  "  ends here",
+  "────────────────────────────────────────",
+  " Interactive · Manual Approval · @ fi…",
+  ""
+ ],
+ "cursor": [
+  11,
+  21
+ ]
+}

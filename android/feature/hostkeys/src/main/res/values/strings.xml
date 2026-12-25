@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hostkeys_algorithm_warning">This host is already pinned with %1$s, but is now presenting a %2$s key.</string>
+    <string name="hostkeys_changed_reason">The server key changed. This can indicate interception. The connection was refused.</string>
+    <string name="hostkeys_confirm_pin_removal">%1$s\n%2$s\nThe next connection must be verified as first contact.</string>
+    <string name="hostkeys_fingerprint">Fingerprint: %1$s</string>
+    <string name="hostkeys_first_connection">First connection</string>
+    <string name="hostkeys_host_and_port">%1$s:%2$s</string>
+    <string name="hostkeys_host_endpoint">%1$s · %2$s:%3$s</string>
+    <string name="hostkeys_host_key_mismatch">Host key mismatch</string>
+    <string name="hostkeys_host_key_type_warning">Host key type warning</string>
+    <string name="hostkeys_host_label">Host: %1$s</string>
+    <string name="hostkeys_key_type">Key type: %1$s</string>
+    <string name="hostkeys_loading_host_pins">Loading host pins</string>
+    <string name="hostkeys_no_pins">No host keys are pinned for this host.</string>
+    <string name="hostkeys_pin_connect">Pin &amp; connect</string>
+    <string name="hostkeys_pinned_date">Pinned %1$s</string>
+    <string name="hostkeys_pinned_key">Pinned: %1$s</string>
+    <string name="hostkeys_port_label">Port: %1$s</string>
+    <string name="hostkeys_presented_key">Presented: %1$s</string>
+    <string name="hostkeys_remove_pin">Remove pin</string>
+    <string name="hostkeys_remove_pin_action">Remove pin…</string>
+    <string name="hostkeys_remove_this_host_pin">Remove this host pin?</string>
+    <string name="hostkeys_removing_host_pin">Removing host pin</string>
+    <string name="hostkeys_revoked_host_key">Revoked host key</string>
+    <string name="hostkeys_revoked_reason">This key is explicitly revoked. The connection was refused.</string>
+    <string name="hostkeys_sign_in">Sign in</string>
+    <string name="hostkeys_verify_fingerprint">Check this fingerprint out of band on the host (for example with ssh-keygen) or through another already-trusted session before pinning it.</string>
+    <string name="hostkeys_load_failed">Host pins could not be loaded safely.</string>
+    <string name="hostkeys_remove_failed">The selected host pin was not removed.</string>
+</resources>

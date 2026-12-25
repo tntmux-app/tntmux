@@ -1,0 +1,602 @@
+# The full acceptance, nightly and by hand: every phase of scripts/ci/phases.json, which pull requests run
+# only as feedback.py selects them (ci.yml). Separate jobs build and test the
+# APKs so a device retry uses the original build. docs/ci.md says what each runs and costs.
+#
+# CI policy (docs/ci.md): jobs run only on GitHub-hosted ubuntu-24.04 runners.
+# Dependencies (docs/practices/dependencies.md): actions are pinned by full commit SHA,
+# and every toolchain is installed from scripts/toolchain/pins.py.
+name: full acceptance
+
+on:
+  # Nightly, and by hand: rare or expensive suites run nightly, not on every pull request.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TNTMUX_FRESH_HOST_TESTS: '1'
+  GRADLE_OPTS: -Dorg.gradle.caching=false
+  # Each harness container carries this run's label, and the sweep removes only this run's.
+  TNTMUX_HARNESS_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+
+# Each job measures its own share of the phases (phases.json's "jobs"). A cancelled or timed-out step
+# signals only its bash, so each measured step `exec`s measure.py, which forwards the signal to the phase's
+# process group and lets the scripts' cleanup traps run.
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      # The image's own SDKs and toolchains fill most of its disk, and ours replace them.
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      # This job installs every cargo tool and fetches every crate and the pinned kotlinc (the JVM FFI proof),
+      # so it saves the cache ci.yml and the other jobs restore (only when it passes). Cargo checks each crate
+      # against Cargo.lock, and the fetch script each download against its pinned SHA-256.
+      - name: Cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+
+      # The archives go once they're unpacked.
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust crates tmux
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      # Every target's crates, the Android ones too, for the cache this job saves: its builds fetch only the
+      # host's.
+      - name: Every crate the lockfile names
+        run: cargo fetch --locked
+
+      - name: Initialize measurements (this job's phases)
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job rust
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      - name: Format
+        run: exec python3 scripts/ci/measure.py run fmt -- cargo fmt --all --check
+
+      - name: Clippy
+        run: exec python3 scripts/ci/measure.py run clippy -- cargo clippy --workspace --all-targets --features tntmux-core/desktop-tools --locked -- -D warnings
+
+      - name: Build
+        run: exec python3 scripts/ci/measure.py run build -- cargo build --workspace --locked
+
+      - name: Test
+        run: exec python3 scripts/ci/measure.py run test -- cargo test --workspace --features tntmux-core/desktop-tools --locked
+
+      # The tests that drive the pinned tmux installed above: ignored by a plain
+      # `cargo test`, as the harness's are.
+      - name: Local tmux tests
+        run: exec python3 scripts/ci/measure.py run local-tmux -- cargo test -p tntmux-core --test control_live --test control_model_live --test ops_live --locked -- --include-ignored
+
+      # The sshd-in-Docker harness: a pinned base image and the tmux matrix, built from source.
+      - name: Build harness image (pinned base + tmux matrix)
+        run: exec python3 scripts/ci/measure.py run harness-build -- scripts/harness/build-image.sh
+
+      # One image ID for the whole job.
+      - name: Pin this run's harness image
+        run: |
+          image=$(scripts/harness/build-image.sh --print-id)
+          echo "TNTMUX_HARNESS_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Harness smoke tests (tmux matrix, auth, leak sweep)
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS harness-smoke -- cargo test -p tntmux-harness --locked -- --include-ignored --nocapture
+
+      - name: Transport conformance vs harness
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS transport-openssh -- cargo test -p tntmux-core --features desktop-tools --test transport_harness --test output_visibility --test enter_gap_harness --test application_scroll --test capture_restore --test window_sizing --test ops_harness --locked -- --include-ignored --nocapture
+
+      # The russh transport: clippy and its unit tests with the feature on, then the same parity suite the
+      # OpenSSH transport passes, plus host-key and auth negatives, against the harness.
+      - name: Russh transport clippy (feature on)
+        run: exec python3 scripts/ci/measure.py run russh-clippy -- cargo clippy -p tntmux-core --all-targets --features transport-russh --locked -- -D warnings
+
+      - name: Russh transport unit tests
+        run: exec python3 scripts/ci/measure.py run russh-unit -- cargo test -p tntmux-core --features transport-russh --lib --locked
+
+      - name: Russh transport conformance vs harness
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS transport-russh -- cargo test -p tntmux-core --features transport-russh --test transport_russh --locked -- --include-ignored --nocapture
+        timeout-minutes: 15
+
+      # The churn soaks, deliberately their own test binary (and step): process-wide fd and RSS sampling
+      # means something only apart from other tests' sockets and subprocesses.
+      - name: Russh churn soaks (isolated)
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS russh-soak -- cargo test -p tntmux-core --features transport-russh --test transport_russh_soak --locked -- --include-ignored --nocapture
+        timeout-minutes: 15
+
+      - name: FFI walking skeleton vs harness
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS ffi -- cargo test -p tntmux-ffi --locked -- --include-ignored --nocapture
+
+      # Kotlin bindings generated from the built cdylib, compiled with the pinned kotlinc and driven over JNA
+      # against a harness container. Its pins: scripts/jvm/pins.sh.
+      - name: JVM FFI proof
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS jvm -- scripts/jvm/run-jvm-test.py
+
+      # cargo deny reads yanks from cargo's index cache, which a locked build never refreshes, and its
+      # own `fetch index` doesn't either. A dry-run update refreshes the entries a full resolution reads
+      # and leaves Cargo.lock alone. Deny runs even when that fails (a yanked exact pin can't resolve,
+      # and its entry is fresh by then), and the step then fails either way.
+      - name: Licenses, advisories, bans, sources
+        run: exec python3 scripts/ci/measure.py run deny -- bash -c 'cargo update --dry-run --quiet; refreshed=$?; cargo deny --locked check && exit "$refreshed"'
+
+      # A backstop for a killed test or a cut-short cleanup trap.
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Cache Gradle's dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Cache the pinned Gradle distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk shellcheck rust sdk
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      - name: Initialize measurements (this job's phases)
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      # Every Gradle build of the job keeps one task history, so none recompiles what an earlier one built.
+      - name: One Gradle task history for the job
+        run: |
+          dir=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_cache; print(build_cache.gradle_project_cache())' scripts/ci)
+          echo "TNTMUX_GRADLE_PROJECT_CACHE_DIR=$dir" >> "$GITHUB_ENV"
+
+      - name: Verify patched crate provenance
+        run: exec python3 scripts/ci/measure.py run source-patch-provenance -- python3 scripts/ci/source_patches.py verify
+
+      - name: CI telemetry and coverage adversarial fixtures
+        run: exec python3 scripts/ci/measure.py run ci-fixtures -- python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
+
+      - name: Repo policy
+        run: exec python3 scripts/ci/measure.py run policy -- scripts/check-repo-policy.py
+
+      - name: Audit workflow security
+        run: exec python3 scripts/ci/measure.py run workflow-security -- scripts/ci/check-workflows.sh
+
+      - name: Check Kotlin format
+        run: exec python3 scripts/ci/measure.py run kotlin-format -- python3 scripts/ci/kotlin_format.py
+
+      - name: Repo policy self-test (adversarial fixtures)
+        run: exec python3 scripts/ci/measure.py run policy-fixtures -- scripts/test-repo-policy.py
+
+      - name: Shellcheck
+        run: exec python3 scripts/ci/measure.py run shellcheck -- shellcheck scripts/*.sh scripts/harness/*.sh scripts/jvm/*.sh scripts/android/*.sh scripts/ci/*.sh scripts/dev/*.sh scripts/toolchain/*.sh
+
+      - name: Android emulator ownership self-tests
+        run: exec python3 scripts/ci/measure.py run emulator-lock-fixtures -- scripts/android/test-emulator-lock.py
+
+      - name: Android emulator lifecycle self-tests
+        run: exec python3 scripts/ci/measure.py run emulator-lifecycle-fixtures -- scripts/android/test-emulator-lifecycle.py
+
+      - name: JVM compiler cache self-test
+        run: exec python3 scripts/ci/measure.py run kotlinc-cache-fixtures -- scripts/jvm/test-compiler-cache.sh
+
+      - name: Designated paste faults (shared JVM assertions)
+        run: exec python3 scripts/ci/measure.py run paste-contract-faults -- bash scripts/jvm/run-paste-faults.sh
+
+      - name: Binding consumer integration fixtures
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run binding-fixtures -- python3 scripts/dev/check-binding-fixture.py
+
+      - name: Dependency analysis canary
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run dependency-analysis-canary -- python3 scripts/dev/check-dependency-analysis-fixture.py
+
+      - name: Offline API 37 Robolectric from a JVM module
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run jvm-robolectric -- python3 scripts/ci/jvm_robolectric.py
+
+      # The keyboard model's adversarial sequences with fresh seeds (docs/keyboard.md, "Model tiers"), on a
+      # single-use Gradle; every pull request runs fixed ones. A failure names its seed, and
+      # TNTMUX_KEYBOARD_SEEDS=<seed> scripts/dev/test.py KeyboardModelTiersTest replays it.
+      - name: Keyboard model, fresh adversarial seeds
+        timeout-minutes: 30
+        run: exec python3 scripts/ci/measure.py run keyboard-seeds -- scripts/android/run-keyboard-seeds.sh
+
+      - name: Fresh host tests under JaCoCo, lint and binding checks
+        run: exec python3 scripts/ci/measure.py run host-lint-coverage -- scripts/android/run-coverage.sh host --lint
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  assembly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      apks: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Initialize this job's measurements
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job assembly
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust cargo-ndk sdk
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      - name: Share Gradle task history within the job
+        run: echo "TNTMUX_GRADLE_PROJECT_CACHE_DIR=$(python3 scripts/ci/build_cache.py --print-project-cache)" >> "$GITHUB_ENV"
+
+      - name: Assemble and check the app and instrumentation APKs
+        run: exec python3 scripts/ci/measure.py run apk -- scripts/android/build-apk.py --acceptance "$RUNNER_TEMP/acceptance-apks"
+
+      - name: Save the APKs for both device jobs
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-apks-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-apks/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assembly-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  device:
+    needs: assembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Initialize this job's measurements
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job device
+
+      - name: Download the assembly job's APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # An empty selector downloads every artifact in the run. Require the producer's ID.
+          artifact-ids: ${{ needs.assembly.outputs.apks || 'missing-assembly-id' }}
+          path: ${{ runner.temp }}/acceptance-apks
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk sdk emulator
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
+      # rule allows.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Build and pin this job's harness image (pinned base + tmux matrix)
+        run: |
+          scripts/harness/build-image.sh
+          image=$(scripts/harness/build-image.sh --print-id)
+          echo "TNTMUX_HARNESS_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Android hosts, sessions, terminal and clipboard (API 36)
+        timeout-minutes: 90
+        run: TNTMUX_ANDROID_API=36 exec python3 scripts/ci/measure.py run android -- scripts/android/run-device-tests.sh --prebuilt-apks "$RUNNER_TEMP/acceptance-apks"
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  keystore:
+    needs: assembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Initialize this job's measurements
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job keystore
+
+      - name: Download the assembly job's APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # An empty selector downloads every artifact in the run. Require the producer's ID.
+          artifact-ids: ${{ needs.assembly.outputs.apks || 'missing-assembly-id' }}
+          path: ${{ runner.temp }}/acceptance-apks
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            "$HOME/.cargo" "$HOME/.rustup"
+          df -h /
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk sdk emulator
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
+      # rule allows.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Android Keystore suites (API 37)
+        timeout-minutes: 30
+        run: TNTMUX_ANDROID_API=37 TNTMUX_ANDROID_KEYSTORE_ONLY=1 exec python3 scripts/ci/measure.py run android-keystore -- scripts/android/run-device-tests.sh --prebuilt-apks "$RUNNER_TEMP/acceptance-apks"
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keystore-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  acceptance:
+    name: full-acceptance
+    needs: [rust, jvm, assembly, device, keystore]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every acceptance job
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo '## Full acceptance'
+            echo
+            echo '| Job | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$JOBS"
+            echo
+            echo 'Outside this run: Live Gboard runs in its own nightly workflow. Background hold, radio recovery and soak run on a phone.'
+            echo
+            echo 'Retry failed jobs on this run. If the APK artifact is missing or expired, rerun assembly with its dependents.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$JOBS"
+
+  # Its own job, so a timeout or cancellation of the run is tracked too, and only this job
+  # can write issues. One issue, opened by this workflow with this exact title: a failed
+  # nightly opens it or comments on it naming the failed steps, a passing one closes it.
+  track-nightly:
+    needs: acceptance
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.acceptance.result }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the nightly issue
+        run: |
+          title="Nightly acceptance failing"
+          # The job token's issues are authored by github-actions[bot] (app/github-actions matches none).
+          number=$(gh issue list --state open --author 'github-actions[bot]' --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ "$RESULT" = success ]; then
+            [ -z "$number" ] || gh issue close "$number" --comment "Passed: $RUN_URL"
+            exit 0
+          fi
+          # A step the job's time limit stopped is cancelled, not failed.
+          failed=$(gh run view "$RUN_ID" --json jobs \
+            --jq '[.jobs[] | select(.name != "track-nightly") | .name as $job | .steps[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\($job): \(.name)"] | join(", ")') ||
+            failed="(the run's steps could not be read)"
+          what="Result: $RESULT. Failed or stopped steps: ${failed:-none recorded}. $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again. $what"
+          else
+            gh issue create --title "$title" --body "The scheduled full acceptance run failed. $what This issue closes when a nightly run passes."
+          fi

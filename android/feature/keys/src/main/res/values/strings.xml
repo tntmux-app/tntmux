@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keys_copy_public_key">Copy public key</string>
+    <string name="keys_copy_public_key_description">Copy public key of %1$s</string>
+    <string name="keys_delete_key_action">Delete…</string>
+    <string name="keys_delete_key_description">Delete %1$s</string>
+    <string name="keys_delete_key_title">Delete “%1$s”?</string>
+    <string name="keys_delete_key_unknown_usage">Hosts that use it will ask for another key.</string>
+    <string name="keys_delete_key_unused">No host uses it.</string>
+    <string name="keys_device_key_first_copy">Made the first time its command is copied.</string>
+    <string name="keys_import">Import</string>
+    <string name="keys_import_key_action">Import key…</string>
+    <string name="keys_imported_keys">Imported keys</string>
+    <string name="keys_importing">Importing…</string>
+    <string name="keys_key_details">%1$s · %2$s</string>
+    <string name="keys_key_passphrase">Key passphrase</string>
+    <string name="keys_no_ssh_keys_imported_yet">No SSH keys imported yet.</string>
+    <string name="keys_passphrase">Passphrase</string>
+    <string name="keys_passphrase_explanation">This key is encrypted. Its passphrase opens it once to import it, and isn\'t kept.</string>
+    <string name="keys_public_key_copied">Public key copied</string>
+    <string name="keys_device_key">This phone\'s key</string>
+    <string name="keys_wrong_passphrase">Wrong passphrase</string>
+    <plurals name="keys_delete_key_users">
+        <item quantity="one">%1$d host uses it, and will ask for another key.</item>
+        <item quantity="other">%1$d hosts use it, and will ask for another key.</item>
+    </plurals>
+    <string name="keys_file_too_large">This file is too large to be an SSH key.</string>
+    <string name="keys_file_unreadable">This file can\'t be read.</string>
+    <string name="keys_import_busy">The key can\'t be imported right now. Try again.</string>
+    <string name="keys_not_private_key">This file isn\'t a private key the app can read.</string>
+    <string name="keys_delete_busy">The key can\'t be deleted right now. Try again.</string>
+    <string name="keys_unsupported_encryption">This key\'s encryption isn\'t supported. Re-encrypt it with ssh-keygen -p.</string>
+    <string name="keys_dsa">DSA keys aren\'t supported. Use an Ed25519 key instead.</string>
+    <string name="keys_security_key">Security keys (-sk) can\'t be imported.</string>
+    <string name="keys_rsa_size">RSA keys must be 2048, 3072 or 4096 bits, not %1$s. Use an Ed25519 key instead.</string>
+    <string name="keys_named_key_type">%1$s keys aren\'t supported. Use an Ed25519 key instead.</string>
+    <string name="keys_unsupported_type">This key type isn\'t supported. Use an Ed25519 key instead.</string>
+    <string name="keys_rsa_requires_hardware">This phone\'s secure hardware can\'t hold this RSA key. Use an Ed25519 key instead.</string>
+    <string name="keys_key_preparation">Couldn\'t prepare this key for secure storage.</string>
+</resources>

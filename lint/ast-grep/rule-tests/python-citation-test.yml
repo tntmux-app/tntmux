@@ -1,0 +1,17 @@
+id: python-citation
+valid:
+  - "\"\"\"Step 5 of the plan.\"\"\""
+  - "def item1(ledger): pass"
+  - "def test_scores_round_up(self): pass"
+  - "def test_app_12(self): pass"
+  - "x = \"3 items\""
+  - "x = \"the owner of the tile\""
+  - "class TestItems: pass"
+invalid:
+  - "x = \"TODO: more\""
+  - "print(\"see §5.1\")"
+  - "def test_item5_flags(self): pass"
+  - "x = \"(owner, 2026-11-12)\""
+  - "x = \"decided on 2026-11-12\""
+  - "class TestItem5: pass"
+  - "x = \"\"\"first\nTODO second\"\"\""

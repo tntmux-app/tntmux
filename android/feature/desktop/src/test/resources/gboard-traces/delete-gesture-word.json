@@ -1,0 +1,174 @@
+{
+ "name": "delete-gesture-word",
+ "steps": "delslide:-150",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo one two three",
+ "after": "echo one two ",
+ "sent": "",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    18,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5457,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5461,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5461,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5462,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5655,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5656,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5657,
+   "call": "setSelection",
+   "args": [
+    13,
+    18
+   ]
+  },
+  {
+   "t": 5659,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5660,
+   "call": "report",
+   "args": [
+    13,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5696,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5697,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5698,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 5699,
+   "call": "report",
+   "args": [
+    13,
+    18,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5701,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5702,
+   "call": "setSelection",
+   "args": [
+    18,
+    18
+   ]
+  },
+  {
+   "t": 5704,
+   "call": "deleteSurroundingText",
+   "args": [
+    5,
+    0
+   ]
+  },
+  {
+   "t": 5711,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 5712,
+   "call": "report",
+   "args": [
+    13,
+    13,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5740,
+   "sent": ""
+  },
+  {
+   "t": 5742,
+   "sent": ""
+  },
+  {
+   "t": 5743,
+   "sent": ""
+  },
+  {
+   "t": 5744,
+   "sent": ""
+  },
+  {
+   "t": 5745,
+   "sent": ""
+  },
+  {
+   "t": 5761,
+   "screen": "$ echo one two thre",
+   "command": "echo one two thre"
+  },
+  {
+   "t": 5813,
+   "screen": "$ echo one two ",
+   "command": "echo one two "
+  }
+ ]
+}

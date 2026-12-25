@@ -1,0 +1,114 @@
+{
+ "name": "clipboard-lines",
+ "steps": "clip",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-28",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "echo two",
+ "clipboard": "echo one\necho two",
+ "sent": "",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "text": ""
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6317,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6318,
+   "text": ""
+  },
+  {
+   "t": 6318,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6319,
+   "call": "commitText",
+   "args": [
+    "echo one\necho two",
+    1
+   ]
+  },
+  {
+   "t": 6324,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 6328,
+   "screen": "$ ",
+   "command": ""
+  },
+  {
+   "t": 6329,
+   "pasted": "echo one\necho two"
+  },
+  {
+   "t": 6330,
+   "text": "echo two"
+  },
+  {
+   "t": 6330,
+   "call": "report",
+   "args": [
+    8,
+    8,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6335,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 6335,
+   "text": "echo two"
+  },
+  {
+   "t": 6335,
+   "call": "report",
+   "args": [
+    8,
+    8,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 6350,
+   "screen": "echo two",
+   "command": "echo two"
+  }
+ ]
+}

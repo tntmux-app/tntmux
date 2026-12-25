@@ -1,0 +1,11 @@
+id: kotlin-ignore
+valid:
+  - "@Test fun f() {}"
+  - "fun f() { ignore() }"
+invalid:
+  - "@Ignore @Test fun f() {}"
+  - "@Ignore(\"flaky\") @Test fun f() {}"
+  - "@org.junit.Ignore @Test fun f() {}"
+  - "@Disabled @Test fun f() {}"
+  - "@kotlin.test.Ignore @Test fun f() {}"
+  - "import org.junit.Ignore as Skip"

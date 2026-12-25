@@ -1,0 +1,7 @@
+extends: existence
+message: "Describe what '%s' refers to instead of citing an issue or pull request number in docs or code comments."
+level: error
+nonword: true
+tokens:
+  - '(?<![\w&/])#\d+\b'
+  - '\b(?:PRs?|[Pp]ull requests?|[Ii]ssues?)\s+#?\d+\b'

@@ -1,0 +1,5 @@
+# Google Rust style guide settings supported by stable rustfmt
+# (https://google.github.io/styleguide/rustguide.html).
+edition = "2024"
+max_width = 100
+hex_literal_case = "Lower"

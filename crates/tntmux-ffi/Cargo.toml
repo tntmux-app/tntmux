@@ -1,0 +1,38 @@
+[package]
+name = "tntmux-ffi"
+description = "TNTmux FFI: uniffi bindings exposing tntmux-core to Kotlin (Android)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# cdylib for Android (.so via cargo-ndk) + desktop JVM tests; rlib so the
+# workspace can unit-test the crate normally.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+# uniffi-bindgen must be built against the exact uniffi version the
+# library uses; this thin binary is how the app's build (android/build-logic)
+# and scripts/jvm/gen-bindings.sh run it (library mode, no UDL).
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+log = { workspace = true }
+tntmux-core = { path = "../tntmux-core", features = ["transport-russh"] }
+tokio = { workspace = true }
+uniffi = { workspace = true }
+
+[dev-dependencies]
+tntmux-harness = { path = "../tntmux-harness" }
+tntmux-testkit = { path = "../tntmux-testkit" }
+
+[lints]
+workspace = true

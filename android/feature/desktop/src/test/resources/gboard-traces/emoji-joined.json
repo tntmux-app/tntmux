@@ -1,0 +1,162 @@
+{
+ "name": "emoji-joined",
+ "steps": "emoji:1F62E-200D-1F4A8 tap:Delete",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "echo a",
+ "after": "ech",
+ "sent": "😮‍💨",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8862,
+   "call": "commitText",
+   "args": [
+    "😮‍💨",
+    1
+   ]
+  },
+  {
+   "t": 8866,
+   "screen": "$ echo a",
+   "command": "echo a"
+  },
+  {
+   "t": 8871,
+   "screen": "$ echo a",
+   "command": "echo a"
+  },
+  {
+   "t": 8873,
+   "call": "report",
+   "args": [
+    11,
+    11,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 8882,
+   "sent": "😮‍💨"
+  },
+  {
+   "t": 8899,
+   "screen": "$ echo a😮‍💨",
+   "command": "echo a😮‍💨"
+  },
+  {
+   "t": 9207,
+   "screen": "$ echo a😮‍💨",
+   "command": "echo a😮‍💨"
+  },
+  {
+   "t": 13053,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 13054,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 13054,
+   "call": "deleteSurroundingText",
+   "args": [
+    5,
+    0
+   ]
+  },
+  {
+   "t": 13058,
+   "screen": "$ echo a😮‍💨",
+   "command": "echo a😮‍💨"
+  },
+  {
+   "t": 13061,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 13061,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 13070,
+   "sent": ""
+  },
+  {
+   "t": 13071,
+   "sent": ""
+  },
+  {
+   "t": 13071,
+   "sent": ""
+  },
+  {
+   "t": 13091,
+   "screen": "$ echo a",
+   "command": "echo a"
+  },
+  {
+   "t": 13144,
+   "screen": "$ ech",
+   "command": "ech"
+  },
+  {
+   "t": 13452,
+   "screen": "$ ech",
+   "command": "ech"
+  },
+  {
+   "t": 14457,
+   "call": "report",
+   "args": [
+    3,
+    3,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 14670,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 14672,
+   "call": "report",
+   "args": [
+    3,
+    3,
+    -1,
+    -1
+   ]
+  }
+ ]
+}

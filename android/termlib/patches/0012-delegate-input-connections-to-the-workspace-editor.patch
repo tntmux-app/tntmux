@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Delegate input connections to the workspace editor
+
+Description: Hook. The workspace editor creates the full IME connection and wraps
+ termlib's connection for a typing boost, bounded input and deletion by
+ code point. Upstream could expose an editor hook for creating and
+ wrapping connections.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../org/connectbot/terminal/ImeInputView.kt   | 30 +++++++++++++++----
+ 1 file changed, 24 insertions(+), 6 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt b/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
+index 3faa3355664203dbeb293ae71b17baf29aab2cdf..34db779d87b9b664fd72fc61f6400afd4047826d 100644
+--- a/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
++++ b/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
+@@ -33,6 +33,9 @@ import android.view.inputmethod.InputMethodManager
+ import android.view.inputmethod.TextAttribute
+ import androidx.annotation.RequiresApi
+ import androidx.core.view.SoftwareKeyboardControllerCompat
++// TNTmux: use the workspace editor's connection.
++import com.tntmux.terminal.api.ImeEditor
++import com.tntmux.terminal.termlib.termlibConnection
+ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+ 
+ /**
+@@ -201,16 +204,21 @@ internal class ImeInputView(
+                 EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+         }
+ 
+-        return TerminalInputConnection(this, useFullEditor).also { activeConnection = it }
++        editor?.connect(outAttrs, useFullEditor)?.let { return it }
++        // TNTmux: with what the app adds (termlibConnection, TerminalImeView.kt).
++        return termlibConnection(TerminalInputConnection(this, useFullEditor).also { activeConnection = it })
+     }
+ 
++    // TNTmux: the app's keyboard makes the full editor's connection (docs/keyboard.md, "Where the code lives").
++    internal var editor: ImeEditor? = null
++
+     override fun onCheckIsTextEditor(): Boolean = true
+ 
+     /** Delegate IME paste actions to the same clipboard handler as the terminal context menu. */
+     var onPasteRequest: (() -> Unit)? = null
+ 
+     private var activeConnection: TerminalInputConnection? = null
+-    private var shortcutInputMode: ImeShortcutInputMode = ImeShortcutInputMode.DISABLED
++    internal var shortcutInputMode: ImeShortcutInputMode = ImeShortcutInputMode.DISABLED
+ 
+     /** Apply or clear the temporary editor mode used for terminal modifier shortcuts. */
+     fun syncShortcutInputMode(preferredMode: ImeShortcutInputMode) {
+@@ -231,7 +239,8 @@ internal class ImeInputView(
+ 
+     /** Process a raw view key event and restore full IME input after a one-shot shortcut. */
+     fun handleRawKeyEvent(event: KeyEvent): Boolean {
+-        if (event.action == KeyEvent.ACTION_DOWN) resetImeBuffer()
++        // TNTmux: retain the workspace editor's composing text.
++        if (event.action == KeyEvent.ACTION_DOWN && editor?.keepsEditable != true) resetImeBuffer()
+         val handled = keyboardHandler.onKeyEvent(ComposeKeyEvent(event))
+         if (handled && event.action == KeyEvent.ACTION_DOWN) {
+             finishShortcutInput(restartWhenStillActive = false)
+@@ -257,6 +266,8 @@ internal class ImeInputView(
+         // input on the next IME message.
+         activeConnection?.editable?.clear()
+         activeConnection?.resetComposition()
++        // TNTmux: reset both editing buffers together.
++        editor?.reset()
+         onUpdateSelection(this, 0, 0, -1, -1)
+     }
+ 
+@@ -273,9 +284,10 @@ internal class ImeInputView(
+         onRestartInput(this)
+     }
+ 
+-    private fun finishShortcutInput(restartWhenStillActive: Boolean) {
++    // TNTmux: let the workspace editor finish the shortcut.
++    internal fun finishShortcutInput(restartWhenStillActive: Boolean) {
+         if (shortcutInputMode == ImeShortcutInputMode.DISABLED) {
+-            if (restartWhenStillActive) restartInputSoon()
++            if (restartWhenStillActive) restartAfterShortcut()
+             return
+         }
+         val nextMode = if (keyboardHandler.hasTerminalShortcutModifiers()) {
+@@ -285,7 +297,13 @@ internal class ImeInputView(
+         }
+         val changed = nextMode != shortcutInputMode
+         shortcutInputMode = nextMode
+-        if (changed || restartWhenStillActive) restartInputSoon()
++        if (changed || restartWhenStillActive) restartAfterShortcut()
++    }
++
++    // TNTmux: after a shortcut's key, which may change the line: the fresh editor waits for it.
++    private fun restartAfterShortcut() {
++        editor?.awaitLine()
++        restartInputSoon()
+     }
+ 
+     /**

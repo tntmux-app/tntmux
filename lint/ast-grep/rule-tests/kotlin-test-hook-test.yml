@@ -1,0 +1,39 @@
+id: kotlin-test-hook
+valid:
+  - "fun draw() { val frames = countForTesting() }"
+  - "fun f() { renderer.votedForTesting = rate }"
+  - "class Tile(val testing: Boolean)"
+  - "fun testingDone(): Boolean = true"
+  - "class Tile(val clock: Clock = clockForTesting)"
+  - "fun draw(clock: Clock = clockForTesting) {}"
+  - "fun draw() { val localForTesting = 1 }"
+  - "fun draw() { fun helperForTesting() {} }"
+  - "fun draw() { listOf(1).forEach { itemForTesting -> use(itemForTesting) } }"
+  - "val typed: (sizeForTesting: Int) -> Unit = {}"
+  - |
+    class Tile {
+        init {
+            val localForTesting = 1
+        }
+    }
+invalid:
+  - "internal fun layoutForTesting(): Layout = layout"
+  - "fun TerminalEmulator.screenForTesting(): List<String> = emptyList()"
+  - "internal val alertsForTesting: List<String> get() = alerts"
+  - "internal var onLaidOutForTesting: (() -> Unit)? = null"
+  - "class Tile(internal val clockForTesting: Clock)"
+  - "class Tile(sizingForTesting: Sizing)"
+  - "fun draw(clockForTesting: Clock) {}"
+  - "class TerminalGlChromeForTesting(val chrome: Chrome)"
+  - "interface HookTesting"
+  - "enum class Mode { NormalTesting, Plain }"
+  - |
+    object TerminalKeyTesting {
+        var lookup: Int = 0
+    }
+  - |
+    class Renderer {
+        companion object ProbeForTesting {
+            val count = 0
+        }
+    }

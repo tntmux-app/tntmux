@@ -1,0 +1,118 @@
+import groovy.json.JsonSlurper
+
+// Dependency Analysis records compile-only usage but omits its unused advice.
+class CompileOnlyUsage {
+    static boolean isCompileOnly(String name) {
+        name in ['compileOnly', 'compileOnlyApi'] || name.endsWith('CompileOnly') || name.endsWith('CompileOnlyApi')
+    }
+
+    static List<String> unused(
+        String path, String baseScope, String kind, Map<String, Set<String>> classpaths, File declarations, File usage,
+        List<File> graphs
+    ) {
+        def json = new JsonSlurper()
+        def declared = json.parse(declarations).findAll { declaration ->
+            // Platforms select versions without supplying classes to the compiler.
+            def category = declaration.gradleVariantIdentification.attributes['org.gradle.category']
+            isCompileOnly(declaration.configurationName) && !(category in ['platform', 'enforced-platform'])
+        }
+        if (declared.isEmpty()) return []
+
+        def views = graphs.collect { json.parse(it) }.findAll { view ->
+            view.sourceKind.kind in ['MAIN', 'ANDROID_TEST_FIXTURES'] &&
+                view.configurationName == view.sourceKind.compileClasspathName
+        }
+        views.each { view ->
+            if (!classpaths.containsKey(view.configurationName)) {
+                throw new GradleException("No Gradle configuration for classpath ${view.configurationName} in ${path}")
+            }
+        }
+        def mainScopes = views.findAll { it.sourceKind.kind == 'MAIN' }
+            .collectMany { classpaths[it.configurationName] }.toSet()
+        def scopesByView = views.findAll { it.sourceKind.kind == kind }.collectEntries { view ->
+            def scopes = classpaths[view.configurationName]
+            // A classpath that inherits main declarations does not own them.
+            [(view.configurationName): kind == 'MAIN' ? scopes : scopes - mainScopes]
+        }
+        def ownedScopes = scopesByView.values().flatten().toSet()
+        def missingBase = declared.find { declaration ->
+            declaration.configurationName in [baseScope, baseScope + 'Api'] &&
+                !ownedScopes.contains(declaration.configurationName)
+        }
+        if (missingBase) {
+            throw new GradleException("Dependency analysis did not report ${missingBase.configurationName} usage in ${path}")
+        }
+        def checked = declared.findAll { ownedScopes.contains(it.configurationName) }
+        if (checked.isEmpty()) return []
+
+        def entries = json.parse(usage).usages
+        def usedByScope = [:].withDefault { [] as Set }
+        views.findAll { scopesByView[it.configurationName] }.each { view ->
+            def direct = entries.findAll { entry ->
+                entry.usages.any { record ->
+                    record.sourceKind.kind == kind &&
+                        record.sourceKind.compileClasspathName == view.configurationName &&
+                        record.bucket in ['API', 'IMPL', 'COMPILE_ONLY']
+                }
+            }.collect { it.coordinates }.toSet()
+            // Multiplatform declarations point to the code-bearing Android or JVM artifact.
+            // Credit only the corresponding edge in this source set's compile graph.
+            def wrappers = view.graphJson.edges.findAll { edge ->
+                edge.target in direct && edge.source.type == 'module' && edge.target.type == 'module' &&
+                    edge.source.resolvedVersion == edge.target.resolvedVersion &&
+                    edge.target.identifier in [edge.source.identifier + '-android', edge.source.identifier + '-jvm']
+            }.collect { it.source }
+            def used = (direct + wrappers).collect { it.resolvedProject ?: it }
+            scopesByView[view.configurationName].each { config -> usedByScope[config].addAll(used) }
+        }
+        checked.findAll { declaration ->
+            !usedByScope[declaration.configurationName].any { coordinate ->
+                coordinate.identifier == declaration.identifier &&
+                    coordinate.gradleVariantIdentification.capabilities.containsAll(
+                        declaration.gradleVariantIdentification.capabilities
+                    )
+            }
+        }.collect { "Unused ${it.configurationName} dependency ${it.identifier} in ${path}".toString() }
+    }
+}
+
+// The application supplies its analysis inventory. The standalone fixture analyzes its root.
+def extras = extensions.extraProperties
+def analysisProjects = extras.has('analyzedProjectPaths') ? extras.get('analyzedProjectPaths') : [path]
+def addCheck = { String taskName, String baseScope, String kind ->
+    tasks.register(taskName) {
+        def reports = analysisProjects.collect { module ->
+            def project = rootProject.project(module)
+            def advice = project.tasks.named('computeAdvice')
+            def classpaths = project.configurations.names
+                .findAll { it == 'compileClasspath' || it.endsWith('CompileClasspath') }
+                .collectEntries { classpath ->
+                    def scopes = project.configurations.getByName(classpath).hierarchy.collect { it.name }
+                        .findAll { CompileOnlyUsage.isCompileOnly(it) }
+                    [(classpath): scopes.toSet()]
+                }
+            [
+                path: module,
+                classpaths: classpaths,
+                declarations: advice.flatMap { it.declarations },
+                usage: advice.flatMap { it.dependencyUsages },
+                graphs: advice.flatMap { it.dependencyGraphViews },
+            ]
+        }
+        inputs.files(reports.collectMany { [it.declarations, it.usage, it.graphs] })
+            .withPathSensitivity(PathSensitivity.NONE)
+        inputs.property('compileOnlyClasspaths', reports.collectEntries { [(it.path): it.classpaths] })
+        doLast {
+            def findings = reports.collectMany { report ->
+                CompileOnlyUsage.unused(
+                    report.path, baseScope, kind, report.classpaths, report.declarations.get().asFile,
+                    report.usage.get().asFile, report.graphs.get().collect { it.asFile },
+                )
+            }
+            if (!findings.isEmpty()) throw new GradleException(findings.sort().join('\n'))
+        }
+    }
+}
+def mainCheck = addCheck('verifyCompileOnlyDependencies', 'compileOnly', 'MAIN')
+def fixturesCheck = addCheck('verifyTestFixturesCompileOnlyDependencies', 'testFixturesCompileOnly', 'ANDROID_TEST_FIXTURES')
+tasks.named('buildHealth') { dependsOn(mainCheck, fixturesCheck) }

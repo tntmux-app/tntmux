@@ -1,0 +1,17 @@
+[package]
+name = "tntmux-harness"
+description = "TNTmux test harness: sshd-in-Docker containers with a pinned tmux version matrix (dev/test only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# std-only by design: container management is a handful of blocking
+# `docker`/`ssh-keygen` invocations. Test crates depend on this as a
+# dev-dependency only.
+[dependencies]
+
+[lints]
+workspace = true

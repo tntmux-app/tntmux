@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Clamp the saved cursor after a resize
+
+Description: Fix. Shrinking the terminal can leave a saved cursor beyond the new
+ screen. Upstream libvterm could clamp the saved position as well as
+ resetting invalid margins.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/cpp/libvterm/src/state.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/lib/src/main/cpp/libvterm/src/state.c b/lib/src/main/cpp/libvterm/src/state.c
+index 18aac8957f2f8b3d897e2505923a84dbe90b24ed..a2e35477ce9f44c4396f77b9062f9591346f6cd3 100644
+--- a/lib/src/main/cpp/libvterm/src/state.c
++++ b/lib/src/main/cpp/libvterm/src/state.c
+@@ -2067,6 +2067,13 @@ static int on_resize(int rows, int cols, void *user)
+     state->pos.col = 0;
+   if(state->pos.col >= cols)
+     state->pos.col = cols - 1;
++  /* TNTmux: the margins above are reset when a shrink leaves them invalid, but a cursor
++   * saved before a shrink (DECSC) is restored as is, and text then reads and writes
++   * lineinfo past the screen. Keep it on the screen, as the cursor itself. */
++  if(state->saved.pos.row >= rows)
++    state->saved.pos.row = rows - 1;
++  if(state->saved.pos.col >= cols)
++    state->saved.pos.col = cols - 1;
+ 
+   updatecursor(state, &oldpos, 1);
+ 

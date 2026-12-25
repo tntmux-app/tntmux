@@ -1,0 +1,165 @@
+{
+ "name": "typed-word",
+ "steps": "type:hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "hello",
+ "sent": "hello",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4582,
+   "call": "commitText",
+   "args": [
+    "h",
+    1
+   ]
+  },
+  {
+   "t": 4589,
+   "call": "report",
+   "args": [
+    1,
+    1,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4616,
+   "sent": "h"
+  },
+  {
+   "t": 4631,
+   "screen": "$ h",
+   "command": "h"
+  },
+  {
+   "t": 4797,
+   "call": "commitText",
+   "args": [
+    "e",
+    1
+   ]
+  },
+  {
+   "t": 4801,
+   "call": "report",
+   "args": [
+    2,
+    2,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 4805,
+   "sent": "e"
+  },
+  {
+   "t": 4837,
+   "screen": "$ he",
+   "command": "he"
+  },
+  {
+   "t": 5009,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 5014,
+   "call": "report",
+   "args": [
+    3,
+    3,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5017,
+   "sent": "l"
+  },
+  {
+   "t": 5053,
+   "screen": "$ hel",
+   "command": "hel"
+  },
+  {
+   "t": 5208,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 5211,
+   "call": "report",
+   "args": [
+    4,
+    4,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5212,
+   "sent": "l"
+  },
+  {
+   "t": 5230,
+   "screen": "$ hell",
+   "command": "hell"
+  },
+  {
+   "t": 5415,
+   "call": "commitText",
+   "args": [
+    "o",
+    1
+   ]
+  },
+  {
+   "t": 5419,
+   "call": "report",
+   "args": [
+    5,
+    5,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5423,
+   "sent": "o"
+  },
+  {
+   "t": 5456,
+   "screen": "$ hello",
+   "command": "hello"
+  }
+ ]
+}

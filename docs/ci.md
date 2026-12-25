@@ -1,0 +1,227 @@
+# CI
+
+CI has three lanes: feedback on each change, a nightly full acceptance run, and
+a nightly run of the real keyboard. [Testing](testing.md) says where each kind
+of test lives and how to run it, and
+[toolchain pins](toolchain-pins.md#a-machine-with-none-of-these) explains the
+pinned toolchains.
+
+Every job runs on a GitHub-hosted `ubuntu-24.04` runner, which
+`scripts/check-repo-policy.py` enforces. Build jobs install only the pins they
+need with `scripts/toolchain/install.py`. Every checkout sets
+`persist-credentials: false`, and zizmor audits workflows and rejects actions
+not pinned by full commit SHA.
+
+Cargo builds patched crates from their checked-in snapshots
+([dependency patches](dependency-patches.md)), and full acceptance verifies them
+against upstream archives and patches. The package-cycle check reads termlib's
+pinned Git objects with its patch queue; if the submodule is missing, run `git
+submodule update --init --recursive`.
+
+## The lanes
+
+| Lane            | Workflow          | When                                 | Runs                                                  | Time limit                       |
+| --------------- | ----------------- | ------------------------------------ | ----------------------------------------------------- | -------------------------------- |
+| Feedback        | `ci.yml`          | each pull request and push to `main` | selected policy, Rust, and Android jobs               | 3–35 minutes per job             |
+| Full acceptance | `acceptance.yml`  | nightly at 03:17 UTC, and by hand    | every phase of `scripts/ci/phases.json`, in five jobs | per-job timeouts in the workflow |
+| Live Gboard     | `gboard-live.yml` | nightly at 04:47 UTC, and by hand    | the real keyboard on the emulator                     | 90 minutes                       |
+
+`dependency-updates.yml` also runs Renovate weekly on Monday at 07:17 UTC (and
+on manual dispatch from the default branch) under the
+[dependency policy](practices/dependencies.md#dependency-update-prs).
+
+When a scheduled nightly fails, it opens or comments on its failure issue
+("Nightly acceptance failing" or "Live Gboard nightly failing"), and the next
+passing night closes it.
+
+### Feedback (`ci.yml`)
+
+A selector (`scripts/ci/public_feedback.py` over `scripts/ci/feedback.py`) reads
+the changed paths before installing tools. Policy runs first; Rust, Android host
+tests, Android compile/Lint/assembly, and R8's unused-code check run in separate
+jobs only when selected. The aggregate `ci` check requires every selected job to
+pass and checks coverage from their combined reports. The `DCO` job checks
+contributor sign-offs and every pull request's change description.
+
+The selector compares a pull request to its merge base and a push to the
+previous `main` commit (or the whole tree on a root commit with an all-zero
+`TNTMUX_CI_BASE`). Any unmapped path selects every bounded feedback job. A new
+push cancels an earlier run for the same pull request; pushes to `main` finish.
+
+| The change touches                                                                    | What runs                                                                                         |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Only Markdown in a pull request                                                       | Repository policy, prose (Vale), offline links (lychee), Markdown formatting (dprint), and DCO    |
+| CI scripts, Python, shell, or workflows                                               | Policy, formatters (`ruff`, `shfmt`), `shellcheck`, zizmor (for workflows), and selected fixtures |
+| Rust logic                                                                            | `rustfmt`, clippy, plain Rust tests & coverage; Android compilation and Lint against bindings     |
+| Transports, the FFI, harness inputs, Cargo pins, or the catalog's Kotlin and JNA pins | The Rust job adds the Docker harness and JVM FFI proof                                            |
+| Android host sources or build inputs                                                  | Kotlin formatting (`spotlessCheck`), JaCoCo host tests, and Android compile/Lint/assembly         |
+| Instrumented Android tests                                                            | Kotlin formatting and Android compile/Lint/assembly                                               |
+| Android main sources, build inputs, or termlib                                        | R8 unused-code check and `:app:smoke` compilation                                                 |
+| Pinned toolchains or an unmapped path                                                 | All bounded feedback jobs                                                                         |
+
+- **Android host and compile jobs:** host tests run under the `coverage` build
+  type (`:coverageHost`). The compile job builds host and instrumented tests,
+  runs Android Lint, Autonomous Apps `buildHealth`, `:checkAllBindingConsumers`,
+  and `build-logic` unit tests, assembles the debug APK with its Rust JNI
+  libraries, and verifies ABI libraries and JaCoCo isolation (`policy.py
+  --apk`). When binding gates, `build-logic`, or Gradle pins change, CI also
+  runs the standalone `binding-fixtures` check.
+- **Rust coverage (`scripts/ci/run-rust-coverage.sh`):** `rust-coverage` runs
+  workspace and local-tmux tests (no Docker) against the `rust` floors.
+  `rust-harness` adds the Docker harness and JVM FFI proof against the
+  `rust_harness` floors and sweeps its containers on exit. A changed line in a
+  file routed only to `rust-coverage` must be covered without Docker, or the
+  file must be routed to `rust-harness`.
+
+#### The checks
+
+Each check's failure message names the fix.
+
+- **Formatters:** `android/gradlew spotlessCheck` (ktfmt for Kotlin), `cargo fmt
+  --check` (Rust), `ruff format --check` (Python at 80 columns), `shfmt -d -i 2
+  -ci -bn` (shell), and `dprint check` (Markdown at 80 columns, offline
+  WebAssembly plugin).
+- **Prose (`scripts/ci/lint.py prose`):** runs Vale with Google's style package
+  and TNTmux rules (`.vale.ini`) over touched Markdown and code comments. Error
+  rules fail on any touched file; new rules with a backlog start at warning and
+  use reviewdog to fail only added lines. To keep an intentional exception, wrap
+  Markdown with `<!-- vale <Rule> = NO/YES -->`, put a code-comment term in
+  backticks, or add recurring multi-word labels/terms to
+  `.vale/styles/config/vocabularies/TNTmux/accept.txt` with `(?-i)` (never add
+  single common words).
+- **Code rules (`scripts/ci/lint.py code`):** ast-grep (`sgconfig.yml`,
+  `lint/ast-grep/rules`) checks touched code after running its own rule tests.
+  Key rules include `kotlin-test-hook` (forbids `*Testing` declarations in
+  shipped main code outside `:core:testing` and `:app:smoke`) and
+  `kotlin-feature-coordinator` (features must use `WorkspaceCommands`, never
+  `CollectionCoordinator` or `WorkspaceCoordinator`). Suppress an intentional
+  exception on the preceding line with `# ast-grep-ignore: <rule> -- <why>` (or
+  `//` in Kotlin/Rust); stale suppressions fail.
+- **Clippy (`scripts/ci/lint.py clippy`):** denies warnings and `clippy.toml`'s
+  disallowed methods. Use `#[expect(clippy::disallowed_methods, reason =
+  "...")]` for deliberate calls; unused expectations fail.
+- **Links (`scripts/ci/lint.py links`):** lychee checks every Markdown file and
+  GitHub heading anchor offline (`lychee.toml`).
+- **Descriptions and DCO (`scripts/ci/check_dco.py`):** runs in the `DCO` job on
+  every pull request. Rejects `Signed-off-by:` on agent commits, checks non-bot
+  commit subjects and PR titles against Google's change-description guide
+  (imperative verb, optional `area:` prefix, no trailing period), runs Vale on
+  bodies (with history-reference rules off), and requires `Signed-off-by:` from
+  outside contributors. `scripts/ci/lint.py descriptions` runs the local commit
+  check.
+- **Repository policy (`scripts/check-repo-policy.py`):** refuses unpinned
+  dependencies/toolchains/images, `curl | sh`, planning codes in filenames, and
+  non-ADR exported docs over 400 lines (longer docs may only shrink). Also runs
+  `module_packages.py` (enforces module namespaces and disjoint source packages)
+  and `package_cycles.py` (0 app cycles; shrink-only terminal cycle allowance;
+  leaves out `:ffi`).
+- **Build & shrinker gates:** `ModuleConventions` turns Kotlin unused-code
+  warnings into errors (excluding `:termlib` and `:ffi`). `ModuleLayersPlugin`
+  enforces [ARCHITECTURE.md](../ARCHITECTURE.md#android)'s module layers.
+  `scripts/android/run-r8-unused.sh` runs R8 without optimization and compares
+  unreachable owned symbols against `android/app/r8-unused-baseline.txt`
+  (shrink-only, with inline `# reason` comments; `run-r8-unused.sh --write`
+  refreshes it while keeping reasons).
+
+### Full acceptance (`acceptance.yml`)
+
+Five jobs run every phase in `scripts/ci/phases.json` exactly once; the final
+`full-acceptance` check requires all five:
+
+- **`rust`:** workspace `fmt`, `clippy`, `build`, `test`, `local-tmux`, Docker
+  harness suites (`harness-smoke`, `transport-openssh`, `transport-russh`,
+  `russh-soak`, `ffi`, JVM bindings proof), `russh` feature checks, and fresh
+  `cargo deny`.
+- **`jvm`:** policy & CI fixtures, `shellcheck`, zizmor, source-patch
+  provenance, Kotlin formatting (`kotlin-format`), standalone binding &
+  dependency-analysis canaries, `jvm-robolectric`, 20,000 fresh keyboard seeds,
+  and fresh host tests with JaCoCo, Lint, `buildHealth`, and binding checks.
+- **`assembly`:** builds the debug app and three instrumentation APKs under
+  locks and verification metadata, checking debug Lint, coverage isolation, and
+  the packaged APK.
+- **`device`:** runs the app instrumentation suite on a fresh API 36 emulator
+  against the Docker harness (depends on `assembly`).
+- **`keystore`:** runs the key vault and secrets instrumentation suites on a
+  fresh API 37 emulator (depends on `assembly`).
+
+Use `gh run rerun <run-id> --failed` to retry failed jobs on the same SHA using
+the original assembly artifacts (or rerun the assembly job if artifacts
+expired). In hosted CI, `rust` saves Cargo/Kotlin caches and `jvm` saves Gradle
+caches; feedback jobs restore them.
+
+### Live Gboard (`gboard-live.yml`)
+
+One job builds the trace APK, boots the pinned API 36 emulator with its exact
+Gboard build, runs `gboard-trace.py live` ([keyboard tests](keyboard.md#tests)),
+and uploads each trace.
+
+## Running them yourself
+
+**Toolchains.** Install pinned Linux x86-64 tools under
+`~/.cache/tntmux/build-v1/toolchain`:
+
+```sh
+env=$(scripts/toolchain/install.py --env all) && eval "$env"
+```
+
+Install a subset by naming sets: `jdk`, `shellcheck`, `zizmor`, `vale`,
+`reviewdog`, `ast-grep`, `lychee`, `ruff`, `shfmt`, `dprint`, `tmux`,
+`gitleaks`, `rust`, `crates`, `cargo-about`, `cargo-ndk`, `cargo-deny`, `sdk`,
+`platform`, and `emulator`. Host prerequisites: `curl`, `unzip`, `tar`, `xz`,
+`python3`, a C toolchain (`build-essential`), Git 2.44+ (Ubuntu 24.04 ships
+2.43; `termlib-queue.py` tests use `git merge-file --diff-algorithm`),
+`openssh-client` (host-key parity tests), Docker (harness), `util-linux`'s
+`script` (local-tmux tests), and `libx11-6` + readable/writable `/dev/kvm`
+(emulator).
+
+**Feedback and developer loop:**
+
+```sh
+python3 scripts/ci/feedback.py plan --base origin/main   # or `run`
+```
+
+Scripts under `scripts/dev/` keep local iteration short (`-h` prints usage):
+
+- `worktree.sh new <branch>` creates an isolated worktree ready for host tests.
+- `test.py <Class>` runs focused Android host tests.
+- `changed-coverage.py` reports changed lines your tests missed.
+- `check.py` runs the pre-push gate: policy, selected fixtures, lychee, and
+  commit descriptions every time, plus Kotlin/Rust/Python/shell/Markdown
+  formatters, `shellcheck`, zizmor, Vale, ast-grep, clippy, and changed-line
+  coverage when relevant paths change. Run `scripts/android/run-r8-unused.sh`
+  manually after changing Android main sources.
+
+See [ignored tests](rust-and-host-tests.md#ignored-tests) for running harness
+and local-tmux Rust suites.
+
+## Live tests against your own host
+
+Live SSH tests are `#[ignore]`d in plain workspace runs. Set `TNTMUX_TEST_HOST`
+to a DNS/tailnet host reachable via `ssh` (not an alias or `user@host`) and pass
+`--include-ignored`:
+
+```sh
+TNTMUX_TEST_HOST=my-host cargo test -p tntmux-core --features desktop-tools --test transport_remote --locked -- --include-ignored
+```
+
+- **`transport_remote`:** runs OpenSSH against an isolated temporary tmux socket
+  and cleans it up.
+- **`hostkey_openssh`:** verifies `tailscale status --json` and `ssh-keyscan`
+  host keys through the desktop tailnet verifier (requires `tailscale`).
+- **`transport_russh_live`** (`--features transport-russh,desktop-tools`): tests
+  Tailscale SSH on port 22 (run with `env -u SSH_AUTH_SOCK`) and OpenSSH agent
+  auth on port 2222 via `<host>-openssh`.
+
+Device-test host targeting uses environment variables or `lab.env`
+([which device](device-and-phone-tests.md#which-device)).
+
+## Testing CI and workflow changes
+
+- **Selection changes:** edits limited to `scripts/ci/feedback.py` don't run
+  Android/Rust jobs on their own. Prove them with a scratch draft PR based on
+  the PR branch, then close it and delete its branch.
+- **New workflows:** `workflow_dispatch` requires the workflow on `main`; test
+  an unmerged workflow via a temporary `push` trigger on a scratch branch.
+- **Permissions and concurrency:** a job-level `permissions:` replaces workflow
+  permissions (keep `contents: read` for checkout), and concurrency groups
+  replace earlier pending runs.

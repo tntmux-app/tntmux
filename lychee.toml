@@ -1,0 +1,5 @@
+# lychee's configuration, for scripts/ci/lint.py links: every Markdown link to a file, or to a heading in one,
+# checked offline. Maintainers own it (.github/CODEOWNERS), since it can turn the check off.
+offline = true
+include_fragments = "anchor-only"
+no_progress = true

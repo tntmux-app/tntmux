@@ -1,0 +1,61 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "cursor",
+ "width": 40,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "see"
+  },
+  {
+   "text": " https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/by/the/warm/fire"
+  },
+  {
+   "text": " now"
+  },
+  {
+   "keys": "Left",
+   "repeat": 20
+  }
+ ],
+ "expect": {
+  "input": "see https://example.com/the/quick/brown/fox/jumps/over/the/lazy/dog/while/the/cat/sleeps/"
+ },
+ "output": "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",
+ "screen": [
+  "",
+  "           Claude Code v2.1.319",
+  " ▐▛███▛█   Opus 5.5",
+  "▝▜██████▀  API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                    ◐ medium · /effort",
+  "────────────────────────────────────────",
+  "❯ see https://example.com/the/quick/br",
+  "  own/fox/jumps/over/the/lazy/dog/whil",
+  "  e/the/cat/sleeps/by/the/warm/fire",
+  "  now",
+  "────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  19,
+  20
+ ]
+}

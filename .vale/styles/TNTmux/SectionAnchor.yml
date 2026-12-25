@@ -1,0 +1,7 @@
+extends: existence
+message: "This anchor comes from a section number ('%s'); name the heading for its subject and link to that."
+level: error
+scope: raw
+nonword: true
+tokens:
+  - '\]\([^)\s]*#\d+(?:-\d+)*-[a-z]'

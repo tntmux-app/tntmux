@@ -1,0 +1,16 @@
+id: kotlin-test-sleep
+language: kotlin
+severity: error
+message: "A test that sleeps is slow and flaky: advance virtual time (runTest, a TestDispatcher), or wait on the condition itself."
+files: ["android/**/src/test/**", "android/**/src/androidTest/**", "android/**/src/testFixtures/**", "android/core/testing/**"]
+rule:
+  any:
+    - pattern: Thread.sleep($$$)
+    - pattern: java.lang.Thread.sleep($$$)
+    - pattern: SystemClock.sleep($$$)
+    - pattern: android.os.SystemClock.sleep($$$)
+    - pattern: TimeUnit.$UNIT.sleep($$$)
+    - pattern: java.util.concurrent.TimeUnit.$UNIT.sleep($$$)
+    # An import of the method itself, which hides its calls.
+    - kind: import_header
+      regex: '\b(?:Thread|SystemClock)\.sleep\b'

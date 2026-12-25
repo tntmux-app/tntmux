@@ -1,0 +1,47 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "28.2",
+ "tmuxVersion": "3.6",
+ "program": "emacs",
+ "scenario": "open",
+ "width": 80,
+ "height": 24,
+ "command": "emacs",
+ "title": "115b6bb8fa29",
+ "steps": [],
+ "expect": {
+  "copy": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire and the rain keeps falling outside"
+ },
+ "output": "G1s/MTA0OWgbWzM0bBtbPzFoGz0bW0gbW0obWzI0ZBtbSxtbPzFsGz4bWzM0aBtbPzI1aBtbPzEwNDlsG1szOTs0OW0NG1s/MTA0OWgbWzM0bBtbPzFoGz0bW0gbW0obWzIzZBtbPzI1bBtbMzBtG1s0ODsyOzE5MTsxOTE7MTkxbS1VVVU6LS0tLUYxICAbWzM5OzQ5bRtbMW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0qc2NyYXRjaCogICAbWzBtG1szOTs0OW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0gICBBbGwgTDEgICAgIChGdW5kYW1lbnRhbCkgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tG1szOTs0OW0NChtNG1syZBtbMzRoG1s/MjVoG1szNGwbWzI0ZBtbPzI1bExvYWRpbmcgL2V0Yy9lbWFjcy9zaXRlLXN0YXJ0LmQvMDBkZWJpYW4uZWwgKHNvdXJjZSkuLi5kb25lG1tLG1tIChtbMzRoG1s/MjVoG1szNGwbWz40OzFtG1s/MjAwNGgbWz8xMDA0aBtbMjRkG1s/MjVsRm9yIGluZm9ybWF0aW9uIGFib3V0IEdOVSBFbWFjcyBhbmQgdGhlIEdOVSBzeXN0ZW0sIHR5cGUgG1szODsyOzE3MzsyMTY7MjMwbRtbNDg7Mjs0ODs0ODs0OG1DLWggQy1hG1szOTs0OW0uG1tLG1tIChtbMzRoG1s/MjVoG1szNGwbWzI0ZBtbPzI1bEZvciBpbmZvcm1hdGlvbiBhYm91dCBHTlUgRW1hY3MgYW5kIHRoZSBHTlUgc3lzdGVtLCB0eXBlIBtbMzg7MjsxNzM7MjE2OzIzMG0bWzQ4OzI7NDg7NDg7NDhtQy1oIEMtYRtbMzk7NDltLhtbSxtbSBtbN21GaWxlIEVkaXQgT3B0aW9ucyBCdWZmZXJzIFRvb2xzIFRleHQgSGVscCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMG0bWzM5OzQ5bRtbMjdtDQobTQp0aGUgcXVpY2sgYnJvd24gZm94IGp1bXBzIG92ZXIgdGhlIGxhenkgZG9nIHdoaWxlIHRoZSBjYXQgc2xlZXBzIGJ5IHRoZSB3YXJtIGZpXA0KG00KcmUgYW5kIHRoZSByYWluIGtlZXBzIGZhbGxpbmcgb3V0c2lkZRtbSw0KG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbSwobW0sKG1tLChtbMzBtG1s0ODsyOzE5MTsxOTE7MTkxbS1VVS06LS0tLUYxICAbWzM5OzQ5bRtbMW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW1sb25nLnR4dCAgICAbWzBtG1szOTs0OW0bWzMwbRtbNDg7MjsxOTE7MTkxOzE5MW0gICBBbGwgTDEgICAgIChUZXh0KSAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tG1szOTs0OW0NChtNG1syZBtbMzRoG1s/MjVoG1szNGw=",
+ "screen": [
+  "File Edit Options Buffers Tools Text Help",
+  "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fi\\",
+  "re and the rain keeps falling outside",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "-UU-:----F1  long.txt       All L1     (Text) ----------------------------------",
+  "For information about GNU Emacs and the GNU system, type C-h C-a.",
+  ""
+ ],
+ "cursor": [
+  0,
+  1
+ ]
+}

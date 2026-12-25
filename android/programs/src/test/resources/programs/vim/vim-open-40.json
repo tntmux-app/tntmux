@@ -1,0 +1,47 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "9.0",
+ "tmuxVersion": "3.6",
+ "program": "vim",
+ "scenario": "open",
+ "width": 40,
+ "height": 24,
+ "command": "vim",
+ "title": "115b6bb8fa29",
+ "steps": [],
+ "expect": {
+  "copy": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire and the rain keeps falling outside"
+ },
+ "output": "G1s/MTAwMGgbWz8xMDQ5aBtbPzFoGz0bWz8yMDA0aBtbMTsyNHIbWzI3bRtbMjRtG1syM20bWzBtG1tIG1tKG1s/MjVsG1syNDsxSCJsb25nLnR4dCINPCIgMUwsIDExN0IbWzI7MUjilr0bWzZuG1syOzFIICAbWzM7MUgbUHp6G1wbWzAlbRtbNm4bWzM7MUggICAgICAgICAgIBtbMTsxSBtbMTsxSHRoZSBxdWljayBicm93biBmb3gganVtcHMgb3ZlciB0aGUgbGF6eSAgG1syOzFIZG9nIHdoaWxlIHRoZSBjYXQgc2xlZXBzIGJ5IHRoZSB3YXJtIGZpcnIbWzM7MUhlIGFuZCB0aGUgcmFpbiBrZWVwcyBmYWxsaW5nIG91dHNpZGUbWzM7MzdIG1tLG1s0OzFIG1s5NG1+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1s1OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbNjsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzc7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1s4OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbOTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzEwOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTE7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxMjsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzEzOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTQ7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxNTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzE2OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMTc7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1sxODsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzE5OzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjA7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1syMTsxSH4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAbWzIyOzFIfiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMjM7MUh+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgG1swbRtbMjQ7MjNIMSwxG1sxMUNBbGwbWzE7MUgbWzM0aBtbPzI1aA==",
+ "screen": [
+  "the quick brown fox jumps over the lazy",
+  "dog while the cat sleeps by the warm fir",
+  "e and the rain keeps falling outside",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "~",
+  "<\" 1L, 117B           1,1           All",
+  ""
+ ],
+ "cursor": [
+  0,
+  0
+ ]
+}

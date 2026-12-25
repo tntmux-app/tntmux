@@ -1,0 +1,81 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["cargo", "github-actions", "gradle"],
+  "ignorePaths": ["third_party/**"],
+  "cloneSubmodules": true,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "minimumReleaseAgePackageManagerSync": true,
+  "internalChecksFilter": "strict",
+  "dependencyDashboard": { "enabled": false },
+  "automerge": false,
+  "vulnerabilityAlerts": { "enabled": false },
+  "lockFileMaintenance": { "enabled": false },
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 3,
+  "packageRules": [
+    {
+      "matchManagers": ["cargo"],
+      "prPriority": 10,
+      "rangeStrategy": "replace",
+      "postUpgradeTasks": {
+        "commands": ["python3 scripts/ci/dependency_update.py cargo"],
+        "executionMode": "branch",
+        "fileFilters": ["docs/dependency-audit.csv", "THIRD_PARTY_NOTICES"]
+      }
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action", "workflow"],
+      "matchDatasources": ["github-tags", "github-releases"],
+      "enabled": true,
+      "prPriority": 20,
+      "overrideDatasource": "github-releases",
+      "pinDigests": true,
+      "postUpgradeTasks": {
+        "commands": ["python3 scripts/ci/dependency_update.py actions"],
+        "executionMode": "branch",
+        "fileFilters": ["**/MANIFEST.json"]
+      }
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchFileNames": ["!android/gradle/libs.versions.toml"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchFileNames": ["android/gradle/libs.versions.toml"],
+      "skipArtifactsUpdate": true,
+      "postUpgradeTasks": {
+        "commands": ["python3 scripts/ci/dependency_update.py gradle"],
+        "executionMode": "branch",
+        "fileFilters": [
+          "**/*gradle.lockfile",
+          "**/gradle/verification-metadata.xml",
+          "docs/dependency-audit.csv",
+          "THIRD_PARTY_NOTICES"
+        ]
+      }
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchFileNames": ["android/gradle/libs.versions.toml"],
+      "matchDepTypes": ["plugin"],
+      "registryUrls": [
+        "https://dl.google.com/android/maven2/",
+        "https://plugins.gradle.org/m2/"
+      ]
+    },
+    {
+      "matchUpdateTypes": [
+        "bump", "digest", "lockfileUpdate", "pin", "pinDigest", "replacement", "rollback"
+      ],
+      "enabled": false
+    }
+  ]
+}

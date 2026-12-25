@@ -1,0 +1,11 @@
+id: kotlin-ignore
+language: kotlin
+severity: error
+message: "A skipped test hides what it proved: fix it, or delete it and say why in the commit."
+rule:
+  any:
+    - kind: annotation
+      regex: ^@(?:org\.junit\.(?:jupiter\.api\.)?|kotlin\.test\.)?(?:Ignore|Disabled)\b
+    # An import that renames it would hide its calls.
+    - kind: import_header
+      regex: '\b(?:Ignore|Disabled)\s+as\b'

@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "hash",
+ "width": 80,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "check"
+  },
+  {
+   "text": " e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f00b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1szOW0bWzQ5bRtbMW1DbGF1ZGUgQ29kZRtbMjRHG1syMm0bWzM4OzU7MjQ2bXYyLjEuMzE5DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1PcHVzIDUuNSDCtyBBUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1s2MEMbWzE2QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDCtyDihpAgZm9yIGFnZW50cxtbMzltG1syNDsxSBtbMjI7M0gbWz4wcRtbP3UbXTc1MDE7PwcbW2MbWz8yMDI2JHAbW2MbW0gNG1syQxtbMjFCY2hlY2sbWzdtIA0bWzE4QxtbMkIbWzI3bRtbSxtbMjQ7MUgbWzIyOzhIG1tIDRtbNjBDG1sxOEIbWzM4OzU7MjQ2beKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqBjaGVjayBlMTAwZmJjZTAwOGMwNGVjNDA2MzdhZjBhZjkxZmIyZjA1YWVlZGMyM2Y4NTZhMmQzYzBiMTU4MDYyNWQ3NTVlM2JiMGYwG1tLDRtbMUIgIDBiNTA2MGUzN2FkZWI2ZWE0OWVkMzU0ZTBkZDQ1MGVjYzlmY2FkMzE0ZTRmNDEyNjE1OTM4YzA3M2EbWzdtIBtbMjdtG1syNDsxSBtbMjI7NjFIG1tIDRtbNjBDG1syMUIgbm93G1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzY1SA==",
+ "screen": [
+  "",
+  " ▐▛███▛█   Claude Code v2.1.319",
+  "▝▜██████▀  Opus 5.5 · API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                                                            ◐ medium · /effort",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "❯ check e100fbce008c04ec40637af0af91fb2f05aeedc23f856a2d3c0b1580625d755e3bb0f0",
+  "  0b5060e37adeb6ea49ed354e0dd450ecc9fcad314e4f412615938c073a now",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  64,
+  21
+ ]
+}

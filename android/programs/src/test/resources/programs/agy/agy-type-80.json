@@ -1,0 +1,99 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.5.29",
+ "tmuxVersion": "3.6",
+ "program": "agy",
+ "scenario": "type",
+ "width": 80,
+ "height": 24,
+ "command": "agy",
+ "title": "c62ac2180ea7",
+ "steps": [
+  {
+   "text": "the"
+  },
+  {
+   "text": " quick"
+  },
+  {
+   "text": " brown"
+  },
+  {
+   "text": " fox"
+  },
+  {
+   "text": " jumps"
+  },
+  {
+   "text": " over"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " lazy"
+  },
+  {
+   "text": " dog"
+  },
+  {
+   "text": " while"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " cat"
+  },
+  {
+   "text": " sleeps"
+  },
+  {
+   "text": " by"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " warm"
+  },
+  {
+   "text": " fire"
+  }
+ ],
+ "expect": {
+  "input": "the quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire"
+ },
+ "output": "G1s/MjAyNiRwG1s/MjAyNyRwG103NTAxOz8HG10xMTs/BxtbPzIwMjdoG1s/NVcbWz8yMDA0aBtbPjQ7Mm0bWz41dRtbP3UbWzAgcQ0bW0oKG1s2QxtbMzg7NTsxNzlt4paEG1szODs1OzIwODs0ODs1OzIwOG3iloAbWzM4OzU7MjAzOzQ4OzU7MjA5beKWgBtbNDlt4paEG1ttIBtbN2IbWzk0OzFtQW50aWdyYXZpdHkgQ0xJIDEuNS4yORtbbQobWzM1RBtbMzg7NTsxNDk7NDg7NTsxMTNt4paAG1szODs1OzE0Mzs0ODs1OzEwN23iloAbWzM4OzU7MTczOzQ4OzU7MTczbeKWgBtbMzg7NTsyMDk7NDg7NTsyMDlt4paAG1szODs1OzIwMzs0ODs1OzE2N23iloDiloAbW20gG1s2YhtbOTBtR2VtaW5pIEFQSSBrZXkbW20KG1syOEQbWzM4OzU7MTA3OzQ4OzU7MTEzbeKWgBtbMzg7NTs3MTs0ODs1OzcybeKWgBtbMzg7NTs3Mjs0ODs1OzY4beKWgBtbMzg7NTs2Nzs0OW3iloAbWzM4OzU7MTAzbeKWgBtbMzg7NTs5ODs0ODs1OzY4beKWgBtbMzg7NTs5Nzs0ODs1OzYybeKWgBtbMzg7NTsxMzI7NDg7NTs5N23iloAbW20gG1s1YhtbOTBtR2VtaW5pIDMuMSBQcm8gKExvdykbW20NCiAgIBtbMzg7NTs3OG3iloQbWzQ4OzU7NzRt4paAG1szODs1OzczbeKWgBtbbSAgICAbWzM4OzU7Njg7NDg7NTs2OW3iloDiloAbWzQ5beKWhBtbbSAbWzRiG1s5MG1+L3dvcmsbW20NCiAgG1szODs1Ozc1beKWhBtbMzg7NTs3OTs0ODs1Ozc1beKWgBtbMzg7NTs3NTs0OW3iloAbW20gG1s1YhtbMzg7NTs2OW3iloAbWzQ4OzU7Njlt4paAG1s0OW3iloQbW20NCgobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5NG0+G1ttDQobWzkwbeKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgBtbbQ0KG1s5MG0/IGZvciBzaG9ydGN1dHMbW20bWzQ1WBtbNDVDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdxtbbQ0bWzJBG1syQxtbPzI1aBtbPzI1bHRoZQoKG1s1NEMbWzFLIBtbMm1HG1ttG1syQRtbNTZEG1s/MjVoG1s/MjVsIHF1aWNrG1s/MjVoG1s/MjVsIGIbWz8yNWgbWz8yNWxyb3duG1s/MjVoG1s/MjVsIGZveBtbPzI1aBtbPzIwMDRoG1s+NDsybRtbPzI1bCBqdW1wcxtbPzI1aBtbPzI1bCBvdmVyG1s/MjVoG1s/MjVsG1tDG1s/MjVoG1s/MjVsdGhlG1s/MjVoG1s/MjVsIGxhenkbWz8yNWgbWz8yNWwgZG9nG1s/MjVoG1s/MjVsG1tDG1s/MjVoG1s/MjVsd2hpbGUbWz8yNWgbWz8yNWwgdGhlG1s/MjVoG1s/MjVsIGNhdBtbPzI1aBtbPzI1bCBzbGVlcHMbWz8yNWgbWz8yNWwgYnkbWz8yNWgbWz8yMDA0aBtbPjQ7Mm0bWz8yNWwgdGhlG1s/MjVoG1s/MjVsIHdhcm0bWz8yNWgbWz8yNWwNCiAgZmlyZRtbSw0KG1s5MG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAbW20NChtbNjBDG1sybUdlbWluaSAzLjEgUHJvIMK3IGxvdw0bW20bWzJBG1s2QxtbPzI1aA==",
+ "screen": [
+  "",
+  "      ▄▀▀▄        Antigravity CLI 1.5.29",
+  "     ▀▀▀▀▀▀       Gemini API key",
+  "    ▀▀▀▀▀▀▀▀      Gemini 3.1 Pro (Low)",
+  "   ▄▀▀    ▀▀▄     ~/work",
+  "  ▄▀▀      ▀▀▄",
+  "",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "> the quick brown fox jumps over the lazy dog while the cat sleeps by the warm",
+  "  fire",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "                                                            Gemini 3.1 Pro · low",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  6,
+  9
+ ]
+}

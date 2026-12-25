@@ -1,0 +1,274 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Keep semantic links on their terminal rows
+
+Description: Fix. OSC 8, 133 and 1337 read the live cursor while libvterm defers
+ scroll callbacks. Upstream could split writes before row-sensitive
+ OSCs, move links with their rows, and discard erased, duplicate or
+ evicted segments.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ .../connectbot/terminal/TerminalEmulator.kt   | 150 ++++++++++++++----
+ 1 file changed, 123 insertions(+), 27 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index 91f753475ba8b087bfea01fccb480ca03bedea5d..1be55b7230565da8c5f97a5a007ddf7088c34bc2 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -690,7 +690,35 @@ internal class TerminalEmulatorImpl(
+      */
+     override fun writeInput(data: ByteArray, offset: Int, length: Int): Unit = synchronized(damageLock) {
+         checkNotClosed()
++        // TNTmux: libvterm defers scroll callbacks (VTERM_DAMAGE_SCROLL) to a flush, at the latest when a
++        // write ends, while OSC callbacks read its live cursor. Starting each row-recording OSC in a
++        // fresh write keeps OSC 8/133 rows in the same coordinates as currentLines. A split passes
++        // only its own slice, since the native side copies whatever array it is given.
++        val end = offset + length
++        var start = offset
++        for (index in offset + 2 until end) {
++            if (data[index] == OSC_INTRODUCER && data[index - 1] == ESC && rowOsc(data, index + 1, end)) {
++                nativeWrite(data.copyOfRange(start, index - 1))
++                start = index - 1
++            }
++        }
++        if (start == offset) nativeWrite(data, offset, length) else nativeWrite(data.copyOfRange(start, end))
++    }
++
++    private fun nativeWrite(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+         terminalNative.writeInput(data, offset, length)
++        // A scroll by the screen height or more arrives as pushes and an erase without any
++        // moverect: every row now holds other text, so no link, confirmed or pending, still fits.
++        if (scrollbackPushes > 0) dropSemanticRows()
++        scrollbackPushes = 0
++    }
++
++    private fun dropSemanticRows() {
++        pendingSemanticSegments.clear()
++        semanticSegmentTexts.clear()
++        currentLines = currentLines.mapTo(ArrayList(currentLines.size)) {
++            if (it.semanticSegments.isEmpty()) it else it.copy(semanticSegments = emptyList())
++        }
+     }
+ 
+     /**
+@@ -698,7 +726,10 @@ internal class TerminalEmulatorImpl(
+      */
+     override fun writeInput(buffer: ByteBuffer, length: Int): Unit = synchronized(damageLock) {
+         checkNotClosed()
+-        terminalNative.writeInput(buffer, length)
++        // TNTmux: The native path reads from the buffer's start; keep that range while splitting OSCs.
++        val bytes = ByteArray(length)
++        buffer.duplicate().apply { clear() }.get(bytes)
++        writeInput(bytes, 0, length)
+     }
+ 
+     /**
+@@ -726,6 +757,10 @@ internal class TerminalEmulatorImpl(
+ 
+         if (charactersChanged) {
+             terminalNative.resize(newRows, newCols)
++            // TNTmux: Rows a resize pushes, or restores from scrollback, shift the screen without any moverect.
++            if (scrollbackPushes > 0 || scrollbackPops > 0) dropSemanticRows()
++            scrollbackPushes = 0
++            scrollbackPops = 0
+             rows = newRows
+             cols = newCols
+ 
+@@ -885,6 +920,9 @@ internal class TerminalEmulatorImpl(
+         // sb_pushline before moverect, so the scrollback callback cannot infer
+         // this region without using stale information from the previous scroll.
+         synchronized(damageLock) {
++            // TNTmux: More pushes than this move scrolls off the top mean an erase-scroll came first.
++            val pushed = if (dest.startRow == 0 && dest.startCol == 0 && dest.endCol == cols) src.startRow - dest.startRow else 0
++            if (scrollbackPushes > pushed.coerceAtLeast(0)) dropSemanticRows()
+             if (
+                 dest.startCol == 0 && src.startCol == 0 &&
+                 dest.endCol == cols && src.endCol == cols &&
+@@ -892,6 +930,13 @@ internal class TerminalEmulatorImpl(
+             ) {
+                 val previous = currentLines
+                 val updated = previous.toMutableList()
++                // TNTmux: libvterm erases the rows a scroll vacates. Their old links must not survive to
++                // be moved again before damage processing catches up.
++                for (row in src.startRow until src.endRow) {
++                    if (row !in dest.startRow until dest.endRow && row in updated.indices) {
++                        updated[row] = previous[row].copy(semanticSegments = emptyList())
++                    }
++                }
+                 for (offset in 0 until dest.endRow - dest.startRow) {
+                     val destRow = dest.startRow + offset
+                     val srcRow = src.startRow + offset
+@@ -906,9 +951,22 @@ internal class TerminalEmulatorImpl(
+                     val destRow = dest.startRow + key.row - src.startRow
+                     if (destRow !in dest.startRow until dest.endRow) null else key.copy(row = destRow) to value
+                 }
+-                semanticSegmentTexts.keys.removeAll { it.row in dest.startRow until dest.endRow }
++                semanticSegmentTexts.keys.removeAll { it.row in dest.startRow until dest.endRow || it.row in src.startRow until src.endRow }
+                 semanticSegmentTexts.putAll(movedTexts)
++                // TNTmux: Links waiting for their text move with their rows; one scrolled away is gone.
++                val movedPending = pendingSemanticSegments.mapNotNull { pending ->
++                    val destRow = dest.startRow + pending.row - src.startRow
++                    when {
++                        pending.row in src.startRow until src.endRow ->
++                            pending.copy(row = destRow).takeIf { destRow in dest.startRow until dest.endRow }
++                        pending.row in dest.startRow until dest.endRow -> null
++                        else -> pending
++                    }
++                }
++                pendingSemanticSegments.clear()
++                pendingSemanticSegments.addAll(movedPending)
+             }
++            scrollbackPushes = 0
+             for (row in dest.startRow until dest.endRow) {
+                 movedSegmentRows.add(row)
+             }
+@@ -1003,6 +1061,11 @@ internal class TerminalEmulatorImpl(
+         return 0
+     }
+ 
++    /** TNTmux: Lines pushed to scrollback since the last moverect or completed write. */
++    private var scrollbackPushes = 0
++    /** Lines a resize restored from scrollback; only resizes pop. */
++    private var scrollbackPops = 0
++
+     private var scrollbackCellBuffer: ByteBuffer? = CellData.buffer()
+     private var pendingScrollback: PackedCells.Builder? = null
+ 
+@@ -1017,13 +1080,9 @@ internal class TerminalEmulatorImpl(
+         pendingScrollback = null
+ 
+         synchronized(damageLock) {
+-            // FIRST: Preserve semantic segments from line 0 (the line being scrolled out)
+-            // This must happen BEFORE we shift segments, since moverect was already called
+-            val line0Segments = if (currentLines.isNotEmpty()) {
+-                currentLines[0].semanticSegments
+-            } else {
+-                emptyList()
+-            }
++            // TNTmux: Preserve the scrolled-out line's segments. libvterm defers moverect to the end of
++            // a write, so the k-th line pushed since the last move is still currentLines[k].
++            val line0Segments = currentLines.getOrNull(scrollbackPushes++)?.semanticSegments.orEmpty()
+ 
+             val line = TerminalLine(row = -1, cells = cellList, softWrapped = softWrapped, semanticSegments = line0Segments)
+ 
+@@ -1064,6 +1123,8 @@ internal class TerminalEmulatorImpl(
+             }
+             if (start + count < cols) return 1
+             scrollback.removeLast()
++            // TNTmux: count rows that a resize restores.
++            scrollbackPops++
+             scrollbackDirty = true
+ 
+             propertyChanged = true
+@@ -1180,20 +1241,26 @@ internal class TerminalEmulatorImpl(
+                 promptId = promptId,
+             )
+ 
+-            val updatedSegments = (line.semanticSegments + newSegment).sortedBy { it.startCol }
+-            currentLines = currentLines.toMutableList().apply {
+-                this[row] = line.copy(semanticSegments = updatedSegments)
++            // TNTmux: A redrawn link is already there: never stack duplicates, here or in the queue.
++            if (newSegment !in line.semanticSegments) {
++                val updatedSegments = (line.semanticSegments + newSegment).sortedBy { it.startCol }
++                currentLines = currentLines.toMutableList().apply {
++                    this[row] = line.copy(semanticSegments = updatedSegments)
++                }
+             }
+-            pendingSemanticSegments.add(
+-                PendingSemanticSegment(
+-                    row = row,
+-                    startCol = startCol,
+-                    endCol = endCol,
+-                    semanticType = semanticType,
+-                    metadata = metadata,
+-                    promptId = promptId,
+-                ),
++            val pending = PendingSemanticSegment(
++                row = row,
++                startCol = startCol,
++                endCol = endCol,
++                semanticType = semanticType,
++                metadata = metadata,
++                promptId = promptId,
+             )
++            if (pending !in pendingSemanticSegments) {
++                // A hidden tile may queue links indefinitely: drop the oldest, unconfirmed one too.
++                if (pendingSemanticSegments.size >= MAX_PENDING_SEGMENTS) dropPending(pendingSemanticSegments.removeAt(0))
++                pendingSemanticSegments.add(pending)
++            }
+ 
+             // Mark for update so processPendingUpdates runs
+             propertyChanged = true
+@@ -1201,6 +1268,15 @@ internal class TerminalEmulatorImpl(
+         }
+     }
+ 
++    // TNTmux: remove an evicted link that never matched its text.
++    private fun dropPending(evicted: PendingSemanticSegment) {
++        val line = currentLines.getOrNull(evicted.row) ?: return
++        val segment = SemanticSegment(evicted.startCol, evicted.endCol, evicted.semanticType, evicted.metadata, evicted.promptId)
++        if (SemanticSegmentKey(evicted.row, segment) !in semanticSegmentTexts) {
++            currentLines = currentLines.toMutableList().apply { this[evicted.row] = line.copy(semanticSegments = line.semanticSegments - segment) }
++        }
++    }
++
+     // ================================================================================
+     // Internal snapshot building
+     // ================================================================================
+@@ -1295,12 +1371,7 @@ internal class TerminalEmulatorImpl(
+         }
+ 
+         val line = currentLines[row]
+-        if (segment.semanticType == SemanticType.HYPERLINK) {
+-            if (!isValidCellRange(segment.startCol, segment.endCol, line.cells.size)) return@synchronized
+-            val linkedText = cellText(line.cells, segment.startCol, segment.endCol)
+-            if (linkedText.all { it == '\u0000' || it.isWhitespace() }) return@synchronized
+-        }
+-
++        // TNTmux: validate text after constructing the provisional link.
+         // Create new segment
+         val newSegment = SemanticSegment(
+             startCol = segment.startCol,
+@@ -1309,6 +1380,15 @@ internal class TerminalEmulatorImpl(
+             metadata = segment.metadata,
+             promptId = segment.promptId,
+         )
++        if (segment.semanticType == SemanticType.HYPERLINK) {
++            if (!isValidCellRange(segment.startCol, segment.endCol, line.cells.size)) return@synchronized
++            val linkedText = cellText(line.cells, segment.startCol, segment.endCol)
++            if (linkedText.all { it == '\u0000' || it.isWhitespace() }) {
++                // TNTmux: Never confirmed by its text: drop the provisional link too, so it cannot linger.
++                currentLines[row] = line.copy(semanticSegments = line.semanticSegments - newSegment)
++                return@synchronized
++            }
++        }
+ 
+         if (newSegment in line.semanticSegments) {
+             storeSegmentText(row, newSegment, line)
+@@ -1742,6 +1822,22 @@ private data class DamageRegion(
+     val preserveSegments: Boolean = false,
+ )
+ 
++private const val ESC: Byte = 0x1b
++private const val OSC_INTRODUCER: Byte = 0x5d
++private const val MAX_PENDING_SEGMENTS = 1024
++
++/** TNTmux: Whether the OSC whose number starts at [index] records rows: links (8), prompts (133), annotations (1337). */
++private fun rowOsc(data: ByteArray, index: Int, end: Int): Boolean {
++    var number = 0
++    var at = index
++    while (at < end && at - index < 4 && data[at] in '0'.code.toByte()..'9'.code.toByte()) {
++        number = number * 10 + (data[at] - '0'.code.toByte())
++        at++
++    }
++    // A number cut off by the end of this write cannot be told apart yet: split anyway.
++    return at == end || (data[at] == ';'.code.toByte() && (number == 8 || number == 133 || number == 1337))
++}
++
+ /**
+  * Represents a semantic segment waiting to be applied to a line.
+  * Segments are queued during OSC processing and applied during processPendingUpdates

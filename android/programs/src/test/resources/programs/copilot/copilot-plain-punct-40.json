@@ -1,0 +1,78 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "1.0.125",
+ "tmuxVersion": "3.6",
+ "program": "copilot",
+ "scenario": "punct",
+ "width": 40,
+ "height": 24,
+ "command": "node",
+ "title": "GitHub Copilot",
+ "steps": [
+  {
+   "text": "I"
+  },
+  {
+   "text": " think"
+  },
+  {
+   "text": " the"
+  },
+  {
+   "text": " change"
+  },
+  {
+   "text": " looks"
+  },
+  {
+   "text": " fine"
+  },
+  {
+   "text": " overall—mostly"
+  },
+  {
+   "text": " ok"
+  },
+  {
+   "text": " 今日は　とても良い天気ですね　明日は　雨が降るそうです"
+  },
+  {
+   "text": " now"
+  }
+ ],
+ "expect": {
+  "input": "I think the change looks fine overall—mostly ok 今日は　とても良い天気ですね　明日は　雨が降るそうです now"
+ },
+ "output": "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",
+ "screen": [
+  " [Current]  Sessions   Issues  →",
+  "",
+  "  ╭─╮╭─╮",
+  "  ╰─╯╰─╯  Copilot v1.0.125 uses AI.",
+  "  █ ▘▝ █  Check for mistakes.",
+  "   ▔▔▔▔",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Please use /login to sign in to use",
+  "Copilot",
+  " ~/work",
+  "  Run on: This computer ctrl+e change …",
+  "────────────────────────────────────────",
+  "❯ I think the change looks fine",
+  "  overall—mostly ok",
+  "  今日は　とても良い天気ですね　明日",
+  "  は　雨が降るそうです now",
+  "────────────────────────────────────────",
+  " Interactive · Manual Approval · @ fi…",
+  ""
+ ],
+ "cursor": [
+  26,
+  21
+ ]
+}

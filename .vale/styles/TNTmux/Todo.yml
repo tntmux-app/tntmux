@@ -1,0 +1,6 @@
+extends: existence
+message: "Describe what the code does now, and track the work '%s' marks in an issue."
+level: error
+tokens:
+  - TODO
+  - FIXME

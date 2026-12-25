@@ -1,0 +1,11 @@
+{
+  "askama_derive": {
+    "package": "askama_derive",
+    "version": "0.16.1",
+    "url": "https://static.crates.io/crates/askama_derive/askama_derive-0.16.1.crate",
+    "sha256": "071ee5ebf2138e3ad180e0aacf6940c2cab5e6d8333741d9925c7bee2b153f39",
+    "strip_prefix": "askama_derive-0.16.1",
+    "result_sha256": "2b8ea9f42950a5a21cdc9f9e64de12de8e7ff0251b47d179bee19cef60bb94d7",
+    "series": "askama_derive/series"
+  }
+}

@@ -1,0 +1,22 @@
+id: kotlin-test-citation
+language: kotlin
+severity: error
+message: "Say what the code does, not where its change came from: no TODO, section numbers or anchors made from them, owner citations, decision dates, plan steps or planning codes."
+files: ["android/**/src/test/**", "android/**/src/androidTest/**", "android/**/src/testFixtures/**", "android/core/testing/**"]
+rule:
+  any:
+    - kind: string_literal
+      regex: '\bTODO\b|\bFIXME\b|§\s*\d|\((?:the )?owner,|\b(?:the )?owner(?:''s)? (?:decision|decided|approved|approval|chose|asked|request(?:ed)?)\b|\b(?:decided|decision|approved|agreed|chose|as of|since)\b[^.;\n]{0,30}\b20\d\d-\d\d-\d\d\b|\([^()\n]{0,30},\s*20\d\d-\d\d-\d\d\)|\b[Ii]tems?\s+\d+[a-z]?\b|\b(?:[Gg]oing public|[Pp]lan|PLAN\.md|redesign)(?:''s)?,?\s+steps?\s+\d+|\b[Ss]tep\s+\d+\s+of\s+(?:the\s+)?(?:plan|going public)|\b(?:Sys|App|Core|FFI|Term|Ext|Build|Doc)-\d+\b|\.md#\d+(?:-\d+)*-[a-z]'
+    # A test's name, backquoted or not, and its class's.
+    - kind: simple_identifier
+      regex: '\bTODO\b|\bFIXME\b|§\s*\d|\((?:the )?owner,|\b(?:the )?owner(?:''s)? (?:decision|decided|approved|approval|chose|asked|request(?:ed)?)\b|\b(?:decided|decision|approved|agreed|chose|as of|since)\b[^.;\n]{0,30}\b20\d\d-\d\d-\d\d\b|\([^()\n]{0,30},\s*20\d\d-\d\d-\d\d\)|\b[Ii]tems?\s+\d+[a-z]?\b|\b(?:[Gg]oing public|[Pp]lan|PLAN\.md|redesign)(?:''s)?,?\s+steps?\s+\d+|\b[Ss]tep\s+\d+\s+of\s+(?:the\s+)?(?:plan|going public)|\b(?:Sys|App|Core|FFI|Term|Ext|Build|Doc)-\d+\b|\.md#\d+(?:-\d+)*-[a-z]|(?:^|_|[a-z0-9])[Ii]tem_?\d+(?:_|$|[A-Z])'
+      inside:
+        kind: function_declaration
+      not:
+        inside:
+          stopBy: end
+          kind: function_body
+    - kind: type_identifier
+      regex: '(?:^|_|[a-z0-9])[Ii]tem_?\d+(?:_|$|[A-Z])'
+      inside:
+        kind: class_declaration

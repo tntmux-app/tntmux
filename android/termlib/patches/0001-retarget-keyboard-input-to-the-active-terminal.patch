@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TNTmux patch queue <patches@tntmux.invalid>
+Date: Tue, 24 Nov 2026 00:00:00 +0000
+Subject: Retarget keyboard input to the active terminal
+
+Description: Hooks and a fix. A retained view needs a settable key handler to send
+ input to the active terminal. Bound a raw key event before
+ per-code-point dispatch and let the app encode Ctrl combinations as
+ terminal control bytes. Upstream could expose a handler setter and a
+ character dispatch hook, and enforce the text bound.
+Origin: vendor
+Forwarded: no
+Applied-Upstream: no
+Last-Update: 2026-11-25
+---
+ lib/src/main/java/org/connectbot/terminal/ImeInputView.kt   | 3 ++-
+ .../main/java/org/connectbot/terminal/KeyboardHandler.kt    | 6 +++++-
+ .../main/java/org/connectbot/terminal/TerminalEmulator.kt   | 5 ++++-
+ 3 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt b/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
+index 5b5e9129dc55833b56eeca846ab2f3ece9e2ebdc..3faa3355664203dbeb293ae71b17baf29aab2cdf 100644
+--- a/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
++++ b/lib/src/main/java/org/connectbot/terminal/ImeInputView.kt
+@@ -49,7 +49,8 @@ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+  */
+ internal class ImeInputView(
+     context: Context,
+-    private val keyboardHandler: KeyboardHandler,
++    // TNTmux: retargeted when the view's terminal changes (updateKeyboardHandler, TerminalImeView.kt).
++    internal var keyboardHandler: KeyboardHandler,
+     internal val inputMethodManager: InputMethodManager =
+         context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager,
+     internal val onUpdateSelection: (view: View, selStart: Int, selEnd: Int, candidatesStart: Int, candidatesEnd: Int) -> Unit =
+diff --git a/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt b/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
+index dd1a84e00f68a7215b46cefe3173cd7d56c189d6..6d653c8634cb08487b21b54f5760175ec85618d9 100644
+--- a/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
++++ b/lib/src/main/java/org/connectbot/terminal/KeyboardHandler.kt
+@@ -26,6 +26,8 @@ import androidx.compose.ui.input.key.isCtrlPressed
+ import androidx.compose.ui.input.key.isShiftPressed
+ import androidx.compose.ui.input.key.key
+ import androidx.compose.ui.input.key.type
++// TNTmux: bound a raw key event before dispatch.
++import com.tntmux.terminal.termlib.boundedTerminalText
+ import java.text.Normalizer
+ import android.view.KeyEvent as AndroidKeyEvent
+ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+@@ -121,7 +123,9 @@ internal class KeyboardHandler(
+         ) {
+             val characters = nativeEvent.characters
+             if (!characters.isNullOrEmpty()) {
+-                onTextInput(characters.toByteArray(Charsets.UTF_8))
++                // TNTmux: bounded before per-code-point dispatch (boundedTerminalText, TerminalImeView.kt).
++                val bounded = boundedTerminalText(characters) ?: return true
++                onTextInput(bounded.toByteArray(Charsets.UTF_8))
+                 return true
+             }
+         }
+diff --git a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+index c1c9cc31df1a23ce45b85e00e96ddf27a3b4e7d8..a714b10deeaff13f6cc5afa05af7047d40e8a5b5 100644
+--- a/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
++++ b/lib/src/main/java/org/connectbot/terminal/TerminalEmulator.kt
+@@ -23,6 +23,8 @@ import android.os.Looper
+ import android.os.SystemClock
+ import androidx.annotation.VisibleForTesting
+ import androidx.compose.ui.graphics.Color
++// TNTmux: encode modified characters as terminal input.
++import com.tntmux.terminal.termlib.dispatchControlled
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+@@ -682,7 +684,8 @@ internal class TerminalEmulatorImpl(
+         commands.call {
+             synchronized(damageLock) {
+                 checkNotClosed()
+-                terminalNative.dispatchCharacter(modifiers, codepoint)
++                // TNTmux: encode modified characters as terminal input.
++                dispatchControlled(modifiers, codepoint) { m, c -> terminalNative.dispatchCharacter(m, c) }
+             }
+         }
+     }

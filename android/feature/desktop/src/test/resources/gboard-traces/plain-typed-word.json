@@ -1,0 +1,75 @@
+{
+ "name": "plain-typed-word",
+ "steps": "type:hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": false,
+ "inputType": 524432,
+ "prompt": "$ ",
+ "before": "",
+ "after": "hello",
+ "sent": "hello",
+ "events": [
+  {
+   "t": 0,
+   "call": "commitText",
+   "args": [
+    "h",
+    1
+   ]
+  },
+  {
+   "t": 3,
+   "sent": "h"
+  },
+  {
+   "t": 215,
+   "call": "commitText",
+   "args": [
+    "e",
+    1
+   ]
+  },
+  {
+   "t": 221,
+   "sent": "e"
+  },
+  {
+   "t": 412,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 414,
+   "sent": "l"
+  },
+  {
+   "t": 612,
+   "call": "commitText",
+   "args": [
+    "l",
+    1
+   ]
+  },
+  {
+   "t": 614,
+   "sent": "l"
+  },
+  {
+   "t": 823,
+   "call": "commitText",
+   "args": [
+    "o",
+    1
+   ]
+  },
+  {
+   "t": 825,
+   "sent": "o"
+  }
+ ]
+}

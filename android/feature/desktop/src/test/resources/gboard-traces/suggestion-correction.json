@@ -1,0 +1,126 @@
+{
+ "name": "suggestion-correction",
+ "steps": "swipe:hello suggest:Hello",
+ "gboard": "18.4.1.985164140-release-arm64-v8a",
+ "device": "Pixel 5",
+ "recorded": "2026-10-27",
+ "suggestions": true,
+ "inputType": 1,
+ "prompt": "$ ",
+ "before": "",
+ "after": "Hello ",
+ "sent": "helloHello ",
+ "events": [
+  {
+   "t": 0,
+   "call": "finishComposingText",
+   "args": []
+  },
+  {
+   "t": 1,
+   "call": "report",
+   "args": [
+    0,
+    0,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5805,
+   "call": "commitText",
+   "args": [
+    "hello",
+    1
+   ]
+  },
+  {
+   "t": 5808,
+   "call": "report",
+   "args": [
+    5,
+    5,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 5810,
+   "sent": "hello"
+  },
+  {
+   "t": 5827,
+   "screen": "$ hello",
+   "command": "hello"
+  },
+  {
+   "t": 10160,
+   "call": "beginBatchEdit",
+   "args": []
+  },
+  {
+   "t": 10161,
+   "call": "replaceText",
+   "args": [
+    0,
+    5,
+    "Hello ",
+    1
+   ]
+  },
+  {
+   "t": 10167,
+   "call": "endBatchEdit",
+   "args": []
+  },
+  {
+   "t": 10168,
+   "call": "report",
+   "args": [
+    6,
+    6,
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 10173,
+   "sent": ""
+  },
+  {
+   "t": 10176,
+   "sent": ""
+  },
+  {
+   "t": 10177,
+   "sent": ""
+  },
+  {
+   "t": 10179,
+   "sent": ""
+  },
+  {
+   "t": 10180,
+   "sent": ""
+  },
+  {
+   "t": 10195,
+   "sent": "Hello "
+  },
+  {
+   "t": 10199,
+   "screen": "$ hell",
+   "command": "hell"
+  },
+  {
+   "t": 10225,
+   "screen": "$ he",
+   "command": "he"
+  },
+  {
+   "t": 10255,
+   "screen": "$ Hello ",
+   "command": "Hello "
+  }
+ ]
+}

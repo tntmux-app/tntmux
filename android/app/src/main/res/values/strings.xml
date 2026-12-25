@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_choose_host">Choose host</string>
+    <string name="app_loading_selected_host">Loading selected host</string>
+    <string name="app_name">TNTmux</string>
+    <string name="app_opening_workspace">Opening workspace…</string>
+    <string name="app_tile_removed">This tile is no longer in the workspace.</string>
+    <string name="app_tile_closed">Tile closed</string>
+    <string name="app_workspace_channel">SSH workspace</string>
+    <string name="app_workspace_cleanup_failed">Cleanup failed — retry Exit</string>
+    <string name="app_workspace_disconnecting">Disconnecting…</string>
+    <string name="app_workspace_exit">Disconnect all / Exit</string>
+    <string name="app_workspace_restoring">Restoring SSH workspace…</string>
+    <string name="app_workspace_title">TNTmux workspace</string>
+    <plurals name="app_workspace_sessions">
+        <item quantity="one">%1$d open SSH session</item>
+        <item quantity="other">%1$d open SSH sessions</item>
+    </plurals>
+</resources>

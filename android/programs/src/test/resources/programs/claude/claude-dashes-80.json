@@ -1,0 +1,72 @@
+{
+ "schemaVersion": 1,
+ "programVersion": "2.1.319",
+ "tmuxVersion": "3.6",
+ "program": "claude",
+ "scenario": "dashes",
+ "width": 80,
+ "height": 24,
+ "command": "claude",
+ "title": "✳ Claude Code",
+ "steps": [
+  {
+   "text": "a"
+  },
+  {
+   "text": " state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " three"
+  },
+  {
+   "text": " -"
+  },
+  {
+   "text": " four"
+  },
+  {
+   "text": " ends"
+  },
+  {
+   "text": " here"
+  }
+ ],
+ "expect": {
+  "input": "a state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mill-check-in - three - four ends here"
+ },
+ "output": "GzcbW3IbOBtbPzI1aBtbPzIwMDRoG1s/MjAzMWgbWz8xMDA0aBtbPHUbWz41dRtbPjQ7Mm0bXTA74pyzIENsYXVkZSBDb2RlBxtbPzEwNDloG1syShtbSBtbPHUbWz41dRtbPjQ7Mm0bWz8xMDAwaBtbPzEwMDJoG1s/MTAwM2gbWz8xMDA2aBtbPzI1bBtbPzI1bBtbSA0bWzFCG1szODs1OzE3NG0g4paQG1s0ODs1OzE2beKWm+KWiOKWiOKWiOKWm+KWiBtbMTJHG1szOW0bWzQ5bRtbMW1DbGF1ZGUgQ29kZRtbMjRHG1syMm0bWzM4OzU7MjQ2bXYyLjEuMzE5DRtbMUIbWzM4OzU7MTc0beKWneKWnBtbNDg7NTsxNm3ilojilojilojilojilogbWzQ5beKWiOKWgBtbMTJHG1szODs1OzI0Nm1PcHVzIDUuNSDCtyBBUEkgVXNhZ2UgQmlsbGluZw0bWzFCG1szODs1OzE3NG0g4pad4padICAg4pad4padIBtbMTJHG1szODs1OzI0Nm1+L3dvcmsNG1s2MEMbWzE2QuKXkCBtZWRpdW0gwrcgL2VmZm9ydA0bWzFCG1szODs1OzI0NG3ilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIANG1sxQhtbMzlt4p2vwqAbWzdtIA0bWzFCG1syN20bWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzJDG1sxQhtbMzg7NTsyNDZt4o+4IG1hbnVhbCBtb2RlIG9uIMK3ID8gZm9yIHNob3J0Y3V0cyDCtyDihpAgZm9yIGFnZW50cxtbMzltG1syNDsxSBtbMjI7M0gbWz4wcRtbP3UbXTc1MDE7PwcbW2MbWz8yMDI2JHAbW2MbW0gNG1syQxtbMjFCYRtbN20gDRtbMThDG1syQhtbMjdtG1tLG1syNDsxSBtbMjI7NEgbW0gNG1s2MEMbWzE4QhtbMzg7NTsyNDZt4peQIG1lZGl1bSDCtyAvZWZmb3J0DRtbMUIbWzM4OzU7MjQ0beKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgA0bWzFCG1szOW3ina/CoGEgc3RhdGUtb2YtdGhlLWFydC1hbmQtdXAtdG8tZGF0ZS1mb2xsb3ctdXAtdG8tdGhlLXdlbGwta25vd24tcnVuLW9mLXRoZS1taWwbW0sNG1sxQiAgbC1jaGVjay1pbhtbN20gG1syN20bWzI0OzFIG1syMjsxM0gbW0gNG1sxMkMbWzIxQiAtG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzE1SBtbSA0bWzE0QxtbMjFCIHRocmVlG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzIxSBtbSA0bWzIwQxtbMjFCIC0bWzdtIBtbMjdtG1syNDsxSBtbMjI7MjNIG1tIDRtbMjJDG1syMUIgZm91chtbN20gG1syN20bWzI0OzFIG1syMjsyOEgbW0gNG1syN0MbWzIxQiBlbmRzG1s3bSAbWzI3bRtbMjQ7MUgbWzIyOzMzSBtbSA0bWzMyQxtbMjFCIGhlcmUbWzdtIBtbMjdtG1syNDsxSBtbMjI7MzhI",
+ "screen": [
+  "",
+  " ▐▛███▛█   Claude Code v2.1.319",
+  "▝▜██████▀  Opus 5.5 · API Usage Billing",
+  " ▝▝   ▝▝   ~/work",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "                                                            ◐ medium · /effort",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "❯ a state-of-the-art-and-up-to-date-follow-up-to-the-well-known-run-of-the-mil",
+  "  l-check-in - three - four ends here",
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  ⏸ manual mode on",
+  ""
+ ],
+ "cursor": [
+  37,
+  21
+ ]
+}
