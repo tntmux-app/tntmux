@@ -27,7 +27,7 @@ log = "=0.4.35"
 # russh 0.66.2 (published 2026-12-15) updates to stable ssh-key 0.7.0 /
 # ssh-encoding 0.4.1 and rejects zlib stream ends inside a packet.
 # Apache-2.0. Used by the transport-russh feature.
-russh = { version = "=0.66.2" }
+russh = { version = "=0.67.1" }
 # uniffi 0.33.0 published 2026-11-25 (cooling-off OK);
 # MPL-2.0 under the scoped FFI/bindings exception (docs/practices/dependencies.md, deny.toml).
 uniffi = { version = "=0.33.0" }
