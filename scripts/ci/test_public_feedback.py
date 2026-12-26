@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -323,3 +324,89 @@ class PublicFeedbackTest(unittest.TestCase):
                 self.assertEqual(0, result)
                 self.assertEqual(expected_calls, executed)
                 self.assertEqual(checks_assembly, assembly_check.called)
+
+    def test_run_lane_sets_line_tables_only_debuginfo_only_for_rust_lane(self):
+        cases = (
+            (
+                "rust",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                {},
+                ("line-tables-only", "line-tables-only"),
+            ),
+            (
+                "rust",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                {"CARGO_PROFILE_DEV_DEBUG": "2"},
+                ("2", "line-tables-only"),
+            ),
+            (
+                "policy",
+                ("docs/user-guide.md",),
+                {},
+                (None, None),
+            ),
+        )
+        for lane, paths, initial, expected in cases:
+            with (
+                self.subTest(lane=lane, initial=initial),
+                tempfile.TemporaryDirectory() as scratch,
+            ):
+                run_dir = Path(scratch) / "run"
+                run_dir.mkdir()
+                (run_dir / "run.json").write_text("{}")
+                observed = []
+
+                def fake_run_phase(_directory, _phase, _command):
+                    observed.append(
+                        (
+                            os.environ.get("CARGO_PROFILE_DEV_DEBUG"),
+                            os.environ.get("CARGO_PROFILE_TEST_DEBUG"),
+                        )
+                    )
+                    return 0
+
+                base_env = {
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in public_feedback.RUST_DEBUGINFO_ENV
+                }
+                base_env.update(initial)
+                with (
+                    patch.dict(os.environ, base_env, clear=True),
+                    patch.object(
+                        public_feedback.allocation,
+                        "scope",
+                        return_value=contextlib.nullcontext({"cpus": [0]}),
+                    ),
+                    patch.object(
+                        public_feedback.measure,
+                        "initialize",
+                        return_value=run_dir,
+                    ),
+                    patch.object(public_feedback.build_cache, "configure"),
+                    patch.object(
+                        public_feedback.measure,
+                        "run_phase",
+                        side_effect=fake_run_phase,
+                    ),
+                    patch.object(
+                        public_feedback.feedback, "structural_ratchet"
+                    ),
+                    patch.object(
+                        public_feedback.measure, "summarize", return_value=0
+                    ),
+                ):
+                    result = public_feedback.run_lane(
+                        self.plan(*paths), lane, None
+                    )
+                    self.assertEqual(0, result)
+                    self.assertTrue(observed)
+                    self.assertEqual([expected] * len(observed), observed)
+                    self.assertEqual(
+                        initial.get("CARGO_PROFILE_DEV_DEBUG"),
+                        os.environ.get("CARGO_PROFILE_DEV_DEBUG"),
+                    )
+                    self.assertEqual(
+                        initial.get("CARGO_PROFILE_TEST_DEBUG"),
+                        os.environ.get("CARGO_PROFILE_TEST_DEBUG"),
+                    )

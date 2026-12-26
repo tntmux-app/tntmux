@@ -47,6 +47,7 @@ LANES = {
     "android_compile": {"android-lint", "binding-fixtures"},
     "android_r8": {"r8-unused"},
 }
+RUST_DEBUGINFO_ENV = ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG")
 
 
 def prepare(base, pull_request):
@@ -146,6 +147,14 @@ def run_lane(plan, lane, output):
         # Public CI splits host coverage and Android Lint/assembly into parallel jobs.
         commands["host-coverage"].remove("--lint")
         commands["android-lint"].append("--assemble")
+        previous_debug = {}
+        if lane == "rust":
+            # Keep line tables for panics and coverage while shrinking debuginfo
+            # in CI test binaries.
+            for key in RUST_DEBUGINFO_ENV:
+                previous_debug[key] = os.environ.get(key)
+                if not previous_debug[key]:
+                    os.environ[key] = "line-tables-only"
         result = 0
         try:
             for phase in selected:
@@ -159,6 +168,11 @@ def run_lane(plan, lane, output):
                     directory, dict(plan, selected=selected)
                 )
         finally:
+            for key, value in previous_debug.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
             result = max(result, measure.summarize(directory))
         if not result and output:
             output.mkdir(parents=True, exist_ok=True)

@@ -22,9 +22,18 @@ source "$SRC_ROOT/scripts/ci/phase.sh"
 OUT_DIR="$SRC_ROOT/target/uniffi-kotlin"
 
 cd "$SRC_ROOT"
-ARTIFACTS=$(ci_phase ffi.host-build python3 scripts/ci/cargo_artifact.py tntmux-ffi tntmux_ffi bindings)
-LIB=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["library"])' "$ARTIFACTS")
-BINDGEN=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["binary"])' "$ARTIFACTS")
+if [ -n "${TNTMUX_FFI_LIBRARY:-}" ] || [ -n "${TNTMUX_UNIFFI_BINDGEN:-}" ]; then
+  if [ ! -f "${TNTMUX_FFI_LIBRARY:-}" ] || [ ! -x "${TNTMUX_UNIFFI_BINDGEN:-}" ]; then
+    echo "gen-bindings.sh: set both TNTMUX_FFI_LIBRARY (file) and TNTMUX_UNIFFI_BINDGEN (executable)" >&2
+    exit 1
+  fi
+  LIB=$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$TNTMUX_FFI_LIBRARY")
+  BINDGEN=$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$TNTMUX_UNIFFI_BINDGEN")
+else
+  ARTIFACTS=$(ci_phase ffi.host-build python3 scripts/ci/cargo_artifact.py tntmux-ffi tntmux_ffi bindings)
+  LIB=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["library"])' "$ARTIFACTS")
+  BINDGEN=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["binary"])' "$ARTIFACTS")
+fi
 ci_phase ffi.binding-generation "$BINDGEN" generate --library "$LIB" --language kotlin --no-format \
   --out-dir "$OUT_DIR"
 python3 -c 'import json,sys; json.dump({"library": sys.argv[2]}, open(sys.argv[1], "w"))' \
