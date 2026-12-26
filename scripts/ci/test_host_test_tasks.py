@@ -54,6 +54,17 @@ class HostTestTaskTests(unittest.TestCase):
                 ],
                 list(test_classes(root)),
             )
+            self.assertEqual(
+                [
+                    (":app:testDebugUnitTest", "com.tntmux.ModuleTest"),
+                    (":core:model:test", "com.tntmux.ModuleTest"),
+                    (
+                        ":feature:hosts:testDebugUnitTest",
+                        "com.tntmux.ModuleTest",
+                    ),
+                ],
+                list(test_classes(root, debug=True)),
+            )
 
     def test_fresh_coverage_leaves_out_test_tasks_from_nested_builds(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -120,6 +131,84 @@ class HostTestTaskTests(unittest.TestCase):
                 main()
             self.assertEqual(
                 [":programs:test", "--rerun"], output.getvalue().splitlines()
+            )
+
+    def test_debug_cli_selects_debug_tasks_and_rejects_coverage_options(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for module, plugin, cls in (
+                ("app", "tntmux.android-application", "AppTest"),
+                ("core/model", "tntmux.jvm-library", "ModelTest"),
+            ):
+                project = root / "android" / module
+                sources = project / "src/test/kotlin"
+                sources.mkdir(parents=True)
+                (project / "build.gradle.kts").write_text(
+                    f'plugins {{ id("{plugin}") }}\n'
+                )
+                (sources / f"{cls}.kt").write_text(
+                    f"package com.tntmux\nclass {cls}\n"
+                )
+            (root / "android/settings.gradle.kts").write_text(
+                'include(":app", ":core:model")\n'
+            )
+
+            with (
+                patch(
+                    "host_test_tasks.__file__",
+                    str(root / "scripts/ci/host_test_tasks.py"),
+                ),
+                patch("sys.argv", ["host_test_tasks.py", "--debug"]),
+                patch.dict(os.environ, {}, clear=True),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                main()
+            self.assertEqual(
+                [":app:testDebugUnitTest", ":core:model:test"],
+                output.getvalue().splitlines(),
+            )
+
+            with (
+                patch(
+                    "host_test_tasks.__file__",
+                    str(root / "scripts/ci/host_test_tasks.py"),
+                ),
+                patch(
+                    "sys.argv",
+                    [
+                        "host_test_tasks.py",
+                        "--debug",
+                        "--test-options",
+                        "--",
+                        "*AppTest",
+                    ],
+                ),
+                patch.dict(os.environ, {}, clear=True),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                main()
+            self.assertEqual(
+                [":app:testDebugUnitTest", "--tests", "*AppTest"],
+                output.getvalue().splitlines(),
+            )
+
+            with (
+                patch(
+                    "host_test_tasks.__file__",
+                    str(root / "scripts/ci/host_test_tasks.py"),
+                ),
+                patch(
+                    "sys.argv",
+                    ["host_test_tasks.py", "--debug", "--coverage-options"],
+                ),
+                contextlib.redirect_stderr(io.StringIO()) as err,
+                self.assertRaises(SystemExit) as exited,
+            ):
+                main()
+            self.assertEqual(2, exited.exception.code)
+            self.assertIn(
+                "--debug cannot be combined with --coverage-options",
+                err.getvalue(),
             )
 
     def test_each_filter_follows_its_module(self):

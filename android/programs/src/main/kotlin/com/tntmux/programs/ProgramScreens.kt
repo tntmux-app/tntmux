@@ -164,9 +164,10 @@ class BoxReader(private val wrap: InputWrap) {
     // the length of the text after the cursor, and the rows' width. A program redraws its spinner
     // or timer while its box stays the same, and the desktop reads the line again on each redraw.
     // Every pane whose plugin holds this reader shares it. That's safe: a hit depends only on the
-    // key, never on which pane's screen came before, and only the UI thread reads a plugin's input
-    // (docs/program-plugins.md, "The contract").
-    private var lastRead: Pair<List<Any>, ProgramInput>? = null
+    // key, never on which pane's screen came before, and `@Volatile` publishes each immutable entry
+    // safely across concurrent readers such as parallel host tests (docs/program-plugins.md,
+    // "The contract").
+    @Volatile private var lastRead: Pair<List<Any>, ProgramInput>? = null
 
     /**
      * Returns the input before the cursor: the likeliest of the inputs that [wrap] draws as the

@@ -122,11 +122,12 @@ repeatable for the pane facts, screen, or selection it's given, and keep a
 pane's history and choice in its `PanePrograms`. A plugin can memoize a pure
 read against all of its inputs, as `BoxReader` does, as long as a cache hit
 gives the same result as a fresh read, whichever pane's screen came before.
-Prefer immutable state, and never keep a borrowed screen or selection. Only the
-UI thread reads a plugin's input, but `PanePrograms` can call `recognises` and
-`resembles` from any thread, so keep those two free of mutable state. A caller
-that reads input off the UI thread must revisit that assumption before it uses a
-plugin's mutable memoization there.
+Prefer immutable state, and never keep a borrowed screen or selection. In the
+app, only the UI thread reads a plugin's input, while `PanePrograms` can call
+`recognises` and `resembles` from any thread, so keep those two free of mutable
+state. Host tests can call `input` from parallel worker threads, so publish any
+memoized `input` entry safely across threads (for example, by storing an
+immutable entry in a `@Volatile` field, as `BoxReader` does).
 
 ## Detection, overrides, and the title bar
 
