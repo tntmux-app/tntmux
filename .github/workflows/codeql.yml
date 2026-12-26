@@ -1,0 +1,186 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - 'android/termlib/native/**'
+      - 'android/termlib/host/**'
+      - 'android/termlib/patches/**'
+      - 'android/termlib/CMakeLists.txt'
+      - 'third_party/termlib'
+      - 'third_party/termlib/**'
+      - '**/*.c'
+      - '**/*.h'
+      - '**/*.cc'
+      - '**/*.cpp'
+      - '**/*.hpp'
+      - '**/*.cxx'
+      - '**/*.hh'
+      - '**/*.py'
+      - 'crates/**'
+      - 'patches/**'
+      - 'third_party/crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
+      - '**/*.rs'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - 'android/termlib/native/**'
+      - 'android/termlib/host/**'
+      - 'android/termlib/patches/**'
+      - 'android/termlib/CMakeLists.txt'
+      - 'third_party/termlib'
+      - 'third_party/termlib/**'
+      - '**/*.c'
+      - '**/*.h'
+      - '**/*.cc'
+      - '**/*.cpp'
+      - '**/*.hpp'
+      - '**/*.cxx'
+      - '**/*.hh'
+      - '**/*.py'
+      - 'crates/**'
+      - 'patches/**'
+      - 'third_party/crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
+      - '**/*.rs'
+  schedule:
+    - cron: '37 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  select:
+    name: Select CodeQL languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      actions: ${{ steps.select.outputs.actions }}
+      c_cpp: ${{ steps.select.outputs.c_cpp }}
+      python: ${{ steps.select.outputs.python }}
+      rust: ${{ steps.select.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select languages to analyze
+        id: select
+        env:
+          CODEQL_EVENT_NAME: ${{ github.event_name }}
+          CODEQL_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CODEQL_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/codeql_select.py
+
+  analyze_actions:
+    name: Analyze (actions)
+    needs: select
+    if: needs.select.outputs.actions == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions
+          build-mode: none
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: '/language:actions'
+
+  analyze_c_cpp:
+    name: Analyze (c-cpp)
+    needs: select
+    if: needs.select.outputs.c_cpp == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: c-cpp
+          build-mode: none
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: '/language:c-cpp'
+
+  analyze_python:
+    name: Analyze (python)
+    needs: select
+    if: needs.select.outputs.python == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: python
+          build-mode: none
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: '/language:python'
+
+  analyze_rust:
+    name: Analyze (rust)
+    needs: select
+    if: needs.select.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: rust
+          build-mode: none
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: '/language:rust'

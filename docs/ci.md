@@ -30,6 +30,11 @@ submodule update --init --recursive`.
 on manual dispatch from the default branch) under the
 [dependency policy](practices/dependencies.md#dependency-update-prs).
 
+`codeql.yml` runs CodeQL (`actions`, `c-cpp`, `python`, and `rust`) on pull
+requests and pushes to `main` when matching paths change, using
+`scripts/ci/codeql_select.py` to scan only the affected languages, plus a weekly
+full scan on Tuesday at 05:37 UTC and on manual dispatch.
+
 When a scheduled nightly fails, it opens or comments on its failure issue
 ("Nightly acceptance failing" or "Live Gboard nightly failing"), and the next
 passing night closes it.
