@@ -44,7 +44,9 @@ LANES = {
         "paste-contract-faults",
     },
     "android_host": {"host-coverage"},
-    "android_compile": {"android-lint", "binding-fixtures"},
+    "android_lint": {"android-lint"},
+    "android_apk": {"android-apk"},
+    "binding_fixtures": {"binding-fixtures"},
     "android_r8": {"r8-unused"},
 }
 RUST_DEBUGINFO_ENV = ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG")
@@ -64,6 +66,8 @@ def lanes_for(plan):
     selected = set(plan["selected"]) - {"feedback-budget", "coverage"}
     if "host-coverage" in selected:
         selected.add("android-lint")
+    if "android-lint" in selected:
+        selected.add("android-apk")
     if not (LANES["rust"] - {"fmt"}) & selected and not any(
         Path(path).name in {"rustfmt.toml", ".rustfmt.toml"}
         for path in plan["changed_paths"]
@@ -101,15 +105,7 @@ def plan_outputs(plan):
     }
 
 
-def require_android_assembly(directory):
-    required = {
-        ":app:assembleDebug",
-        ":app:packageDebug",
-        ":ffi:rustJniLibsDebug",
-        ":app:compileCoverageAndroidTestKotlin",
-        ":core:keyvault:compileCoverageAndroidTestKotlin",
-        ":core:secrets:compileCoverageAndroidTestKotlin",
-    }
+def _require_gradle_tasks(directory, required):
     passed = set()
     for path in directory.glob("gradle-*.json"):
         receipt = json.loads(path.read_text())
@@ -126,12 +122,41 @@ def require_android_assembly(directory):
         )
 
 
+def require_android_lint(directory):
+    _require_gradle_tasks(
+        directory,
+        {
+            ":app:compileCoverageAndroidTestKotlin",
+            ":core:keyvault:compileCoverageAndroidTestKotlin",
+            ":core:secrets:compileCoverageAndroidTestKotlin",
+        },
+    )
+
+
+def require_android_assembly(directory):
+    _require_gradle_tasks(
+        directory,
+        {
+            ":app:checkCoverageIsolation",
+            ":app:assembleDebug",
+            ":app:packageDebug",
+            ":ffi:rustJniLibsDebug",
+        },
+    )
+
+
 def run_lane(plan, lane, output):
     phases = lanes_for(plan)[lane]
     if not phases:
         raise ValueError(f"public CI selected no phases for {lane}")
     # Validate policy before running tooling, then keep the plan's phase order.
-    order = ["policy", "kotlin-format", *plan["selected"], "android-lint"]
+    order = [
+        "policy",
+        "kotlin-format",
+        *plan["selected"],
+        "android-lint",
+        "android-apk",
+    ]
     selected = list(dict.fromkeys(phase for phase in order if phase in phases))
     if set(selected) != phases:
         raise ValueError(f"incomplete {lane} phase order")
@@ -144,9 +169,13 @@ def run_lane(plan, lane, output):
         run["allocation"] = allocated
         measure.write_json(directory / "run.json", run)
         commands = feedback.plan_commands(plan, directory)
-        # Public CI splits host coverage and Android Lint/assembly into parallel jobs.
+        # Public CI splits host coverage, Android Lint, and debug APK assembly into parallel jobs.
         commands["host-coverage"].remove("--lint")
-        commands["android-lint"].append("--assemble")
+        commands["android-apk"] = [
+            "bash",
+            "scripts/android/run-lint.sh",
+            "--assemble-only",
+        ]
         previous_debug = {}
         if lane == "rust":
             # Keep line tables for panics and coverage while shrinking debuginfo
@@ -163,6 +192,8 @@ def run_lane(plan, lane, output):
                     break
             if not result:
                 if "android-lint" in selected:
+                    require_android_lint(directory)
+                if "android-apk" in selected:
                     require_android_assembly(directory)
                 feedback.structural_ratchet(
                     directory, dict(plan, selected=selected)

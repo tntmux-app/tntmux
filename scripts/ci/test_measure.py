@@ -118,7 +118,10 @@ def check_acceptance_inventory(
             job,
         )
         case.assertIn('--prebuilt-apks "$RUNNER_TEMP/acceptance-apks"', job)
-    case.assertIn("run-coverage.sh host --lint", jobs["jvm"])
+    case.assertIn("run-coverage.sh host\n", jobs["jvm-host-coverage"])
+    case.assertIn("run-lint.sh --debug-lint\n", jobs["jvm-lint"])
+    case.assertIn("run-keyboard-seeds.sh\n", jobs["jvm-keyboard-seeds"])
+    case.assertIn("check-binding-fixture.py\n", jobs["jvm-policy-canaries"])
     case.assertIn("TNTMUX_FRESH_HOST_TESTS: '1'", text)
 
 

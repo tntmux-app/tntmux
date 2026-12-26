@@ -20,11 +20,11 @@ submodule update --init --recursive`.
 
 ## The lanes
 
-| Lane            | Workflow          | When                                 | Runs                                                  | Time limit                       |
-| --------------- | ----------------- | ------------------------------------ | ----------------------------------------------------- | -------------------------------- |
-| Feedback        | `ci.yml`          | each pull request and push to `main` | selected policy, Rust, and Android jobs               | 3–60 minutes per job             |
-| Full acceptance | `acceptance.yml`  | nightly at 03:17 UTC, and by hand    | every phase of `scripts/ci/phases.json`, in five jobs | per-job timeouts in the workflow |
-| Live Gboard     | `gboard-live.yml` | nightly at 04:47 UTC, and by hand    | the real keyboard on the emulator                     | 90 minutes                       |
+| Lane            | Workflow          | When                                 | Runs                                                   | Time limit                       |
+| --------------- | ----------------- | ------------------------------------ | ------------------------------------------------------ | -------------------------------- |
+| Feedback        | `ci.yml`          | each pull request and push to `main` | selected policy, Rust, and Android jobs                | 3–45 minutes per job             |
+| Full acceptance | `acceptance.yml`  | nightly at 03:17 UTC, and by hand    | every phase of `scripts/ci/phases.json`, in eight jobs | per-job timeouts in the workflow |
+| Live Gboard     | `gboard-live.yml` | nightly at 04:47 UTC, and by hand    | the real keyboard on the emulator                      | 90 minutes                       |
 
 `dependency-updates.yml` also runs Renovate weekly on Monday at 07:17 UTC (and
 on manual dispatch from the default branch) under the
@@ -38,35 +38,40 @@ passing night closes it.
 
 A selector (`scripts/ci/public_feedback.py` over `scripts/ci/feedback.py`) reads
 the changed paths before installing tools. Policy always runs; Rust, Android
-host tests, Android compile/Lint/assembly, and R8's unused-code check run
-alongside it in separate jobs only when selected. The aggregate `ci` check
-requires every selected job to pass and checks coverage from their combined
-reports. The `DCO` job checks contributor sign-offs and every pull request's
-change description.
+host tests, Android Lint and test compilation, debug APK assembly, standalone
+binding fixtures, and R8's unused-code check run alongside it in separate jobs
+only when selected. The aggregate `ci` check requires every selected job to pass
+and checks coverage from their combined reports. The `DCO` job checks
+contributor sign-offs and every pull request's change description.
 
 The selector compares a pull request to its merge base and a push to the
 previous `main` commit (or the whole tree on a root commit with an all-zero
 `TNTMUX_CI_BASE`). Any unmapped path selects every bounded feedback job. A new
 push cancels an earlier run for the same pull request; pushes to `main` finish.
 
-| The change touches                                                                    | What runs                                                                                         |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Only Markdown in a pull request                                                       | Repository policy, prose (Vale), offline links (lychee), Markdown formatting (dprint), and DCO    |
-| CI scripts, Python, shell, or workflows                                               | Policy, formatters (`ruff`, `shfmt`), `shellcheck`, zizmor (for workflows), and selected fixtures |
-| Rust logic                                                                            | `rustfmt`, clippy, plain Rust tests & coverage; Android compilation and Lint against bindings     |
-| Transports, the FFI, harness inputs, Cargo pins, or the catalog's Kotlin and JNA pins | The Rust job adds the Docker harness and JVM FFI proof                                            |
-| Android host sources or build inputs                                                  | Kotlin formatting (`spotlessCheck`), JaCoCo host tests, and Android compile/Lint/assembly         |
-| Instrumented Android tests                                                            | Kotlin formatting and Android compile/Lint/assembly                                               |
-| Android main sources, build inputs, or termlib                                        | R8 unused-code check and `:app:smoke` compilation                                                 |
-| Pinned toolchains or an unmapped path                                                 | All bounded feedback jobs                                                                         |
+| The change touches                                                                    | What runs                                                                                                     |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Only Markdown in a pull request                                                       | Repository policy, prose (Vale), offline links (lychee), Markdown formatting (dprint), and DCO                |
+| CI scripts, Python, shell, or workflows                                               | Policy, formatters (`ruff`, `shfmt`), `shellcheck`, zizmor (for workflows), and selected fixtures             |
+| Rust logic                                                                            | `rustfmt`, clippy, plain Rust tests & coverage; Android compilation and Lint against bindings                 |
+| Transports, the FFI, harness inputs, Cargo pins, or the catalog's Kotlin and JNA pins | The Rust job adds the Docker harness and JVM FFI proof                                                        |
+| Android host sources or build inputs                                                  | Kotlin formatting (`spotlessCheck`), JaCoCo host tests, Android Lint/test compilation, and debug APK assembly |
+| Instrumented Android tests                                                            | Kotlin formatting, Android Lint/test compilation, and debug APK assembly                                      |
+| Android main sources, build inputs, or termlib                                        | R8 unused-code check and `:app:smoke` compilation                                                             |
+| Binding gates, `build-logic`, or Gradle pins                                          | Standalone `binding_fixtures` check (`jdk` and `sdk-minimal`)                                                 |
+| Pinned toolchains or an unmapped path                                                 | All bounded feedback jobs                                                                                     |
 
-- **Android host and compile jobs:** host tests run under the `coverage` build
-  type (`:coverageHost`). The compile job builds host and instrumented tests,
-  runs Android Lint, Autonomous Apps `buildHealth`, `:checkAllBindingConsumers`,
-  and `build-logic` unit tests, assembles the debug APK with its Rust JNI
-  libraries, and verifies ABI libraries and JaCoCo isolation (`policy.py
-  --apk`). When binding gates, `build-logic`, or Gradle pins change, CI also
-  runs the standalone `binding-fixtures` check.
+- **Android host, lint, APK, and binding jobs:** host tests (`android_host`) run
+  under the `coverage` build type (`:coverageHost`). Lint and test compilation
+  (`android_lint`) compiles host and instrumented tests and runs Android Lint
+  (`:lintHost`), Autonomous Apps `buildHealth`, `:checkAllBindingConsumers`, and
+  `build-logic` unit tests without cross-building native libraries. Debug APK
+  assembly (`android_apk`) checks coverage isolation
+  (`:app:checkCoverageIsolation`), builds the debug APK with its Rust JNI
+  libraries (`:app:assembleDebug`), and verifies ABI libraries and JaCoCo
+  isolation (`policy.py --apk`). When binding gates, `build-logic`, or Gradle
+  pins change, `binding_fixtures` runs `scripts/dev/check-binding-fixture.py`
+  with `jdk` and `sdk-minimal`.
 - **Rust coverage (`scripts/ci/run-rust-coverage.sh`):** `rust-coverage` runs
   workspace and local-tmux tests (no Docker) against the `rust` floors.
   `rust-harness` adds the Docker harness and JVM FFI proof against the
@@ -126,24 +131,31 @@ Each check's failure message names the fix.
 
 ### Full acceptance (`acceptance.yml`)
 
-Five jobs run every phase in `scripts/ci/phases.json` exactly once; the final
-`full-acceptance` check requires all five:
+Eight jobs run every phase in `scripts/ci/phases.json` exactly once; the final
+`full-acceptance` check requires all eight:
 
 - **`rust`:** workspace `fmt`, `clippy`, `build`, `test`, `local-tmux`, Docker
   harness suites (`harness-smoke`, `transport-openssh`, `transport-russh`,
   `russh-soak`, `ffi`, JVM bindings proof), `russh` feature checks, and fresh
   `cargo deny`.
-- **`jvm`:** policy & CI fixtures, `shellcheck`, zizmor, source-patch
-  provenance, Kotlin formatting (`kotlin-format`), standalone binding &
-  dependency-analysis canaries, `jvm-robolectric`, 20,000 fresh keyboard seeds,
-  and fresh host tests with JaCoCo, Lint, `buildHealth`, and binding checks.
-- **`assembly`:** builds the debug app and three instrumentation APKs under
-  locks and verification metadata, checking debug Lint, coverage isolation, and
-  the packaged APK.
+- **`jvm-policy-canaries`:** policy and CI fixtures, `shellcheck`, zizmor,
+  source-patch provenance, Kotlin formatting (`kotlin-format`), standalone
+  binding and dependency-analysis canaries, and `jvm-robolectric` (installs
+  `jdk`, `shellcheck`, `rust`, and `sdk-minimal`).
+- **`jvm-host-coverage`:** fresh host tests under JaCoCo
+  (`TNTMUX_FRESH_HOST_TESTS=1`).
+- **`jvm-lint`:** Android Lint (`:lintHost` and `:app:lintDebug`),
+  `buildHealth`, host and instrumented test compilation, and binding checks.
+- **`jvm-keyboard-seeds`:** 20,000 fresh keyboard-model adversarial seeds.
+- **`assembly`:** builds the debug app, three instrumentation APKs, and minified
+  smoke APKs under locks and verification metadata while checking coverage
+  isolation and packaged APKs.
 - **`device`:** runs the app instrumentation suite on a fresh API 36 emulator
-  against the Docker harness (depends on `assembly`).
+  against the Docker harness (depends on `assembly`; installs `jdk`,
+  `sdk-minimal`, and `emulator-36`).
 - **`keystore`:** runs the key vault and secrets instrumentation suites on a
-  fresh API 37 emulator (depends on `assembly`).
+  fresh API 37 emulator (depends on `assembly`; installs `jdk`, `sdk-minimal`,
+  and `emulator-37`).
 
 Use `gh run rerun <run-id> --failed` to retry failed jobs on the same SHA using
 the original assembly artifacts (or rerun the assembly job if artifacts
@@ -151,7 +163,7 @@ expired). In hosted CI, `acceptance.yml` populates the Cargo tools/registry,
 Kotlin, Gradle dependency, Docker harness image, and pruned default-debuginfo
 host (`cargo-host-v1`) and Android (`cargo-android-v1`) Cargo dependency caches
 (`scripts/ci/prune_cargo_cache.py`); pushes to `main` in `ci.yml` populate
-per-lane Gradle build caches (`host`, `compile`, `r8`), pruned Rust CI
+per-lane Gradle build caches (`host`, `lint`, `apk`, `r8`), pruned Rust CI
 (`cargo-rust-ci-v1`), coverage (`cargo-cov-v1`), and Android Cargo dependency
 caches, and the Docker harness image. Pull requests restore those caches without
 writing to them, and `acceptance.yml` disables Gradle's build cache so nightly
@@ -159,9 +171,10 @@ runs stay fresh.
 
 ### Live Gboard (`gboard-live.yml`)
 
-One job builds the trace APK, boots the pinned API 36 emulator with its exact
-Gboard build, runs `gboard-trace.py live` ([keyboard tests](keyboard.md#tests)),
-and uploads each trace.
+One job installs `jdk`, `rust`, `cargo-ndk`, `sdk`, and `emulator-36`, builds
+the trace APK, boots the pinned API 36 emulator with its exact Gboard build,
+runs `gboard-trace.py live` ([keyboard tests](keyboard.md#tests)), and uploads
+each trace.
 
 ## Running them yourself
 
@@ -174,8 +187,9 @@ env=$(scripts/toolchain/install.py --env all) && eval "$env"
 
 Install a subset by naming sets: `jdk`, `shellcheck`, `zizmor`, `vale`,
 `reviewdog`, `ast-grep`, `lychee`, `ruff`, `shfmt`, `dprint`, `tmux`,
-`gitleaks`, `rust`, `crates`, `cargo-about`, `cargo-ndk`, `cargo-deny`, `sdk`,
-`platform`, and `emulator`. Host prerequisites: `curl`, `unzip`, `tar`, `xz`,
+`gitleaks`, `rust`, `crates`, `cargo-about`, `cargo-ndk`, `cargo-deny`,
+`build-tools`, `platform`, `sdk-minimal`, `sdk-native`, `sdk`, `emulator-36`,
+`emulator-37`, and `emulator`. Host prerequisites: `curl`, `unzip`, `tar`, `xz`,
 `python3`, a C toolchain (`build-essential`), Git 2.44+ (Ubuntu 24.04 ships
 2.43; `termlib-queue.py` tests use `git merge-file --diff-algorithm`),
 `openssh-client` (host-key parity tests), Docker (harness), `util-linux`'s

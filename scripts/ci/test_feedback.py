@@ -41,13 +41,15 @@ def check_workflow_lanes(case, workflows):
             "policy",
             "rust",
             "android_host",
-            "android_compile",
+            "android_lint",
+            "android_apk",
+            "binding_fixtures",
             "android_r8",
             "ci",
         ):
             case.assertIn(f"\n  {job}:\n", fast)
         case.assertIn(
-            "needs: [select, policy, rust, android_host, android_compile, android_r8]",
+            "needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]",
             fast,
         )
         case.assertIn("public_feedback.py gate", fast)
@@ -1559,10 +1561,16 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn("--compile-only) lint=() ;;", lint)
         self.assertIn("native=(-x :ffi:rustJniLibsDebug)", lint)
         self.assertIn(
-            "--assemble) tasks+=(:app:assembleDebug) native=() ;;",
+            "--assemble) tasks+=(:app:checkCoverageIsolation :app:assembleDebug) native=() ;;",
             " ".join(lint.split()),
         )
-        self.assertIn('"${lint[@]}" ${native[@]+"${native[@]}"}', lint)
+        self.assertIn(
+            "tasks=(:app:checkCoverageIsolation :app:assembleDebug)", lint
+        )
+        self.assertIn("--debug-lint) lint+=(:app:lintDebug) ;;", lint)
+        self.assertIn(
+            '${lint[@]+"${lint[@]}"} ${native[@]+"${native[@]}"}', lint
+        )
         # Without lint, the dependency analysis doesn't compile the host tests: every module's are compiled here.
         self.assertIn(
             'host_tests=$(python3 "$ROOT/scripts/ci/host_test_tasks.py")', lint
@@ -1807,6 +1815,29 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(
             ["bash", "scripts/android/run-lint.sh"], push["android-lint"]
         )
+
+    def test_run_lint_rejects_conflicting_mode_flags(self):
+        script = str(feedback.ROOT / "scripts/android/run-lint.sh")
+        conflicts = (
+            ("--assemble-only", "--compile-only"),
+            ("--assemble-only", "--debug-lint"),
+            ("--compile-only", "--debug-lint"),
+            ("--assemble", "--assemble-only"),
+            ("--assemble", "--debug-lint"),
+            ("--compile-only", "--assemble"),
+        )
+        for first, second in conflicts:
+            for args in ((first, second), (second, first)):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        ["bash", script, *args],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    self.assertEqual(2, result.returncode)
+                    self.assertIn("cannot combine", result.stderr)
+                    self.assertIn("usage: run-lint.sh", result.stderr)
 
 
 class PushReuseTests(unittest.TestCase):

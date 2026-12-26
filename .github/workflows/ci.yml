@@ -23,7 +23,9 @@ jobs:
     outputs:
       rust: ${{ steps.select.outputs.rust }}
       android_host: ${{ steps.select.outputs.android_host }}
-      android_compile: ${{ steps.select.outputs.android_compile }}
+      android_lint: ${{ steps.select.outputs.android_lint }}
+      android_apk: ${{ steps.select.outputs.android_apk }}
+      binding_fixtures: ${{ steps.select.outputs.binding_fixtures }}
       android_r8: ${{ steps.select.outputs.android_r8 }}
       policy_shellcheck: ${{ steps.select.outputs.policy_shellcheck }}
       policy_jdk: ${{ steps.select.outputs.policy_jdk }}
@@ -299,12 +301,89 @@ jobs:
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
           key: gradle-build-cache-v1-host-${{ github.sha }}
 
-  android_compile:
-    name: Android APK, test compilation and Lint
+  android_lint:
+    name: Android Lint and test compilation
     needs: [select]
-    if: needs.select.outputs.android_compile == 'true'
+    if: needs.select.outputs.android_lint == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 35
+    env:
+      GRADLE_OPTS: '"-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: true
+      - name: Free disk for the pinned Android SDK
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          fi
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Gradle's build cache
+        id: gradle-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-v1-lint-${{ github.sha }}
+          restore-keys: |
+            gradle-build-cache-v1-lint-
+            gradle-build-cache-v1-
+      - name: Install the pinned build tools
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust sdk
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+      - name: Run selected checks
+        run: exec python3 scripts/ci/public_feedback.py run --lane android_lint
+      - name: Save Gradle's build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-v1-lint-${{ github.sha }}
+
+  android_apk:
+    name: Android debug APK
+    needs: [select]
+    if: needs.select.outputs.android_apk == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     env:
       GRADLE_OPTS: '"-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
     steps:
@@ -366,9 +445,9 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-v1-compile-${{ github.sha }}
+          key: gradle-build-cache-v1-apk-${{ github.sha }}
           restore-keys: |
-            gradle-build-cache-v1-compile-
+            gradle-build-cache-v1-apk-
             gradle-build-cache-v1-
       - name: Install the pinned build tools
         env:
@@ -377,14 +456,14 @@ jobs:
           scripts/toolchain/install.py --github-env jdk rust sdk cargo-ndk
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
       - name: Run selected checks
-        run: exec python3 scripts/ci/public_feedback.py run --lane android_compile
+        run: exec python3 scripts/ci/public_feedback.py run --lane android_apk
       - name: Save Gradle's build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-v1-compile-${{ github.sha }}
+          key: gradle-build-cache-v1-apk-${{ github.sha }}
       - name: Prune Cargo Android dependency cache
         id: prune-cargo-android
         if: steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -402,6 +481,39 @@ jobs:
             target/x86_64-linux-android/release
             target/release
           key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
+
+  binding_fixtures:
+    name: Android binding fixtures
+    needs: [select]
+    if: needs.select.outputs.binding_fixtures == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Install the pinned build tools
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk sdk-minimal
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+      - name: Run selected checks
+        run: exec python3 scripts/ci/public_feedback.py run --lane binding_fixtures
 
   android_r8:
     name: Android code nothing uses (R8)
@@ -481,7 +593,7 @@ jobs:
           key: gradle-build-cache-v1-r8-${{ github.sha }}
 
   ci:
-    needs: [select, policy, rust, android_host, android_compile, android_r8]
+    needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

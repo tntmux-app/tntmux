@@ -281,37 +281,25 @@ secrets_apk="$ROOT/android/core/secrets/build/outputs/apk/androidTest/debug/secr
 # The black-box smoke's pair: the app's minified build, and the test APK that drives it through the screen.
 MINIFIED_APK="$ROOT/android/app/build/outputs/apk/minified/app-minified.apk"
 SMOKE_APK="$ROOT/android/app/smoke/build/outputs/apk/minified/smoke-minified.apk"
-if [ "$#" -ne 0 ]; then
-  [ "$#" -eq 2 ] && [ -n "$2" ] || {
+while [ "$#" -gt 0 ]; do
+  [ "$#" -ge 2 ] && [ -n "$2" ] || {
     echo "$PROG: expected an option and a path" >&2
     exit 1
   }
   case "$1" in
     --prebuilt-apks)
-      PREBUILT_APKS=$2
-      TNTMUX_ANDROID_SERIAL=emulator
-      if [ -n "$LOCAL_CASE" ] || [ "$WORKSPACE_ONLY:$DEVICE_ONLY:$GBOARD_LIVE:$COVERAGE_ENABLED" != 0:0:0:0 ] \
-        || [ "${TNTMUX_ANDROID_TERMINAL_ONLY:-0}:${TNTMUX_ANDROID_BACKGROUND_ONLY:-0}:${TNTMUX_ANDROID_CLIPBOARD_ONLY:-0}:${TNTMUX_ANDROID_LIVE_HOST_CHECKLIST:-0}" != 0:0:0:0 ]; then
-        echo "$PROG: prebuilt APKs run the full device suite or the Keystore suites" >&2
+      [ -z "$PREBUILT_APKS" ] || {
+        echo "$PROG: --prebuilt-apks specified more than once" >&2
         exit 1
-      fi
-      APP_APK="$PREBUILT_APKS/${APP_APK##*/}"
-      TEST_APK="$PREBUILT_APKS/${TEST_APK##*/}"
-      keyvault_apk="$PREBUILT_APKS/${keyvault_apk##*/}"
-      secrets_apk="$PREBUILT_APKS/${secrets_apk##*/}"
-      MINIFIED_APK="$PREBUILT_APKS/${MINIFIED_APK##*/}"
-      SMOKE_APK="$PREBUILT_APKS/${SMOKE_APK##*/}"
-      pair=("$APP_APK" "$TEST_APK" "$MINIFIED_APK" "$SMOKE_APK")
-      if [ "$KEYSTORE_ONLY" = 1 ]; then pair=("$keyvault_apk" "$secrets_apk"); fi
-      for apk in "${pair[@]}"; do
-        [ -s "$apk" ] || {
-          echo "$PROG: missing $apk. Rerun the assembly job and its dependents." >&2
-          exit 1
-        }
-      done
-      sha256sum "${pair[@]}" >&2
+      }
+      PREBUILT_APKS=$2
+      shift 2
       ;;
     --startup-fixture)
+      [ -z "$STARTUP_FIXTURE_LOCK" ] || {
+        echo "$PROG: --startup-fixture specified more than once" >&2
+        exit 1
+      }
       case "$2" in
         /*) STARTUP_FIXTURE_LOCK=$2 ;;
         *)
@@ -319,12 +307,36 @@ if [ "$#" -ne 0 ]; then
           exit 1
           ;;
       esac
+      shift 2
       ;;
     *)
       echo "$PROG: expected --prebuilt-apks <directory> or --startup-fixture <lock>" >&2
       exit 1
       ;;
   esac
+done
+if [ -n "$PREBUILT_APKS" ]; then
+  TNTMUX_ANDROID_SERIAL=emulator
+  if [ -n "$LOCAL_CASE" ] || [ "$WORKSPACE_ONLY:$DEVICE_ONLY:$GBOARD_LIVE:$COVERAGE_ENABLED" != 0:0:0:0 ] \
+    || [ "${TNTMUX_ANDROID_TERMINAL_ONLY:-0}:${TNTMUX_ANDROID_BACKGROUND_ONLY:-0}:${TNTMUX_ANDROID_CLIPBOARD_ONLY:-0}:${TNTMUX_ANDROID_LIVE_HOST_CHECKLIST:-0}" != 0:0:0:0 ]; then
+    echo "$PROG: prebuilt APKs run the full device suite or the Keystore suites" >&2
+    exit 1
+  fi
+  APP_APK="$PREBUILT_APKS/${APP_APK##*/}"
+  TEST_APK="$PREBUILT_APKS/${TEST_APK##*/}"
+  keyvault_apk="$PREBUILT_APKS/${keyvault_apk##*/}"
+  secrets_apk="$PREBUILT_APKS/${secrets_apk##*/}"
+  MINIFIED_APK="$PREBUILT_APKS/${MINIFIED_APK##*/}"
+  SMOKE_APK="$PREBUILT_APKS/${SMOKE_APK##*/}"
+  pair=("$APP_APK" "$TEST_APK" "$MINIFIED_APK" "$SMOKE_APK")
+  if [ "$KEYSTORE_ONLY" = 1 ]; then pair=("$keyvault_apk" "$secrets_apk"); fi
+  for apk in "${pair[@]}"; do
+    [ -s "$apk" ] || {
+      echo "$PROG: missing $apk. Rerun the assembly job and its dependents." >&2
+      exit 1
+    }
+  done
+  sha256sum "${pair[@]}" >&2
 fi
 # The Android SDK the Android Gradle plugin builds with: android/local.properties' sdk.dir, else ANDROID_HOME.
 sdk_dir=$(sed -n 's/^sdk\.dir=//p' "$ROOT/android/local.properties" 2>/dev/null || true)
@@ -632,8 +644,10 @@ PY
     exit 1
   fi
 }
-check_build_tool cmake "$CMAKE_VERSION"
-check_build_tool ndk "$NDK_VERSION"
+if [ -z "$PREBUILT_APKS" ]; then
+  check_build_tool cmake "$CMAKE_VERSION"
+  check_build_tool ndk "$NDK_VERSION"
+fi
 grep -qF "<localPackage path=\"$IMAGE_PACKAGE\"" "$PACKAGE_XML" || {
   echo "$PROG: installed image metadata does not match $IMAGE_PACKAGE" >&2
   exit 1

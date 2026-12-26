@@ -782,6 +782,66 @@ class SignReleaseTests(unittest.TestCase):
         self.assertNotIn("--no-configuration-cache", arguments)
         self.assertNotIn("--no-build-cache", arguments)
 
+    def test_acceptance_build_omits_debug_lint_and_copies_all_apks(self):
+        build = "scripts/android/build-apk.py"
+        (self.tree / build).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / build, self.tree / build)
+        (self.tree / "scripts/ci").mkdir(parents=True, exist_ok=True)
+        (self.tree / "scripts/ci/policy.py").touch()
+        (self.tree / "scripts/ci/gradle_run.py").write_text(
+            "import subprocess, sys\n"
+            "args = sys.argv[1:]\n"
+            "if args[:1] == ['--']:\n"
+            "    args = args[1:]\n"
+            "raise SystemExit(subprocess.run(args).returncode)\n",
+            encoding="utf-8",
+        )
+        outputs = (
+            "app/build/outputs/apk/debug/app-debug.apk",
+            "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+            "core/keyvault/build/outputs/apk/androidTest/debug/keyvault-debug-androidTest.apk",
+            "core/secrets/build/outputs/apk/androidTest/debug/secrets-debug-androidTest.apk",
+            "app/build/outputs/apk/minified/app-minified.apk",
+            "app/smoke/build/outputs/apk/minified/smoke-minified.apk",
+        )
+        wrapper = self.tree / "android/gradlew"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'printf "%s\\n" "$@" > ../gradle-arguments\n'
+            + "".join(
+                f"mkdir -p $(dirname {path}) && printf 'apk' > {path}\n"
+                for path in outputs
+            ),
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        out_dir = self.dir / "acceptance-apks"
+        environment = dict(os.environ, TNTMUX_CI_RUN_DIR="")
+        result = subprocess.run(
+            [str(self.tree / build), "--acceptance", str(out_dir)],
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        arguments = (self.tree / "gradle-arguments").read_text().splitlines()
+        self.assertNotIn(":app:lintDebug", arguments)
+        for task in (
+            ":app:checkCoverageIsolation",
+            ":app:assembleDebug",
+            ":app:assembleDebugAndroidTest",
+            ":core:keyvault:assembleDebugAndroidTest",
+            ":core:secrets:assembleDebugAndroidTest",
+            ":app:assembleMinified",
+            ":app:smoke:assembleMinified",
+        ):
+            self.assertIn(task, arguments)
+        self.assertEqual(
+            sorted(Path(path).name for path in outputs),
+            sorted(p.name for p in out_dir.iterdir()),
+        )
+
     def test_its_trailer_is_the_one_draft_release_writes(self):
         draft = (ROOT / "scripts/android/draft-release.py").read_text()
         self.assertIn(f'MARKER = "{MARKER}"', draft)
