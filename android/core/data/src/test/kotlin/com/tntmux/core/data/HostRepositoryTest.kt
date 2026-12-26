@@ -164,4 +164,53 @@ class HostRepositoryTest {
             HostCatalogSerializer.readFrom(ByteArrayInputStream(output.toByteArray())),
         )
     }
+
+    @Test
+    fun repositoryReplaceAllAtomicallyValidatesSortsAndPreservesCatalogOnFailure() = runTest {
+        val other = stateHost.copy(id = "other", address = "other-host", displayName = "Zulu")
+        val favored = other.copy(favorite = true)
+        val store = InMemoryDataStore(HostCatalog(hosts = listOf(stateHost)))
+        val repository = DataStoreHostRepository(store)
+
+        repository.replaceAll(listOf(stateHost, favored))
+        assertEquals(listOf(favored, stateHost), repository.snapshot().hosts)
+
+        // Duplicate target rejects atomically without altering existing catalog.
+        stateExpectSuspend<IllegalArgumentException> {
+            repository.replaceAll(listOf(stateHost, stateHost.copy(id = "dup-id")))
+        }
+        assertEquals(listOf(favored, stateHost), repository.snapshot().hosts)
+
+        // Invalid host rejects atomically.
+        stateExpectSuspend<IllegalArgumentException> {
+            repository.replaceAll(listOf(stateHost.copy(displayName = " bad ")))
+        }
+        assertEquals(listOf(favored, stateHost), repository.snapshot().hosts)
+
+        // Replacing with an empty list clears the catalog.
+        repository.replaceAll(emptyList())
+        assertEquals(emptyList<com.tntmux.core.model.SavedHost>(), repository.snapshot().hosts)
+
+        // Invalid schema store refuses replaceAll.
+        val invalidStore = InMemoryDataStore(HostCatalog(schema = 99))
+        stateExpectSuspend<IllegalArgumentException> {
+            DataStoreHostRepository(invalidStore).replaceAll(listOf(stateHost))
+        }
+        assertEquals(HostCatalog(schema = 99), invalidStore.value)
+
+        // Default interface implementation throws UnsupportedOperationException.
+        val unsupported =
+            object : HostRepository {
+                override val catalog = flow<HostCatalog> {}
+
+                override suspend fun snapshot(): HostCatalog = HostCatalog()
+
+                override suspend fun upsert(host: com.tntmux.core.model.SavedHost) = Unit
+
+                override suspend fun delete(id: String) = Unit
+
+                override suspend fun setFavorite(id: String, favorite: Boolean) = Unit
+            }
+        stateExpectSuspend<UnsupportedOperationException> { unsupported.replaceAll(emptyList()) }
+    }
 }

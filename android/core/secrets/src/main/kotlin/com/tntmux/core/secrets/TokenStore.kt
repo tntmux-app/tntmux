@@ -170,6 +170,9 @@ interface PasswordRepository {
     )
 
     suspend fun clearPassword(hostId: String)
+
+    /** Removes saved passwords whose host id is not in [hostIds], keeping the Tailscale token. */
+    suspend fun retainPasswords(hostIds: Set<String>) = Unit
 }
 
 class DataStoreTokenRepository
@@ -223,6 +226,15 @@ internal constructor(
 
     override suspend fun clearPassword(hostId: String) {
         fromPasswordStore { store.updateData { it.copy(passwords = it.passwords - hostId) } }
+    }
+
+    override suspend fun retainPasswords(hostIds: Set<String>) {
+        fromPasswordStore {
+            store.updateData { current ->
+                val kept = current.passwords.filterKeys { it in hostIds }
+                if (kept.size == current.passwords.size) current else current.copy(passwords = kept)
+            }
+        }
     }
 
     private inline fun <T> fromPasswordStore(operation: () -> T): T =

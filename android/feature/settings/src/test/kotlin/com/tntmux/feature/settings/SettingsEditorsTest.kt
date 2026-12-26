@@ -81,7 +81,8 @@ class SettingsEditorsTest : WorkspaceComposeHostTest() {
                                 {},
                                 {},
                                 {},
-                            ) {}
+                                {},
+                            )
                     }
                 }
             }
@@ -322,7 +323,8 @@ class SettingsEditorsTest : WorkspaceComposeHostTest() {
                                 { editing.value = true },
                                 {},
                                 {},
-                            ) {}
+                                {},
+                            )
                     }
                 }
             }

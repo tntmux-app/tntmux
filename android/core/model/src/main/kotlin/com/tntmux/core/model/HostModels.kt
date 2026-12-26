@@ -9,6 +9,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
 
 const val HOST_CATALOG_SCHEMA = 1
+const val MAX_HOSTS = 4096
+const val MAX_HOST_CATALOG_BYTES = 1024 * 1024
+/** Reserved by the key vault for this device's own SSH key; never a host's imported key id. */
+const val RESERVED_DEVICE_KEY_ID = "device"
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

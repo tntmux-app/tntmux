@@ -10,6 +10,8 @@ import com.tntmux.core.model.HOST_CATALOG_SCHEMA
 import com.tntmux.core.model.HostCatalog
 import com.tntmux.core.model.HostKey
 import com.tntmux.core.model.HostValidator
+import com.tntmux.core.model.MAX_HOSTS
+import com.tntmux.core.model.MAX_HOST_CATALOG_BYTES
 import com.tntmux.core.model.SavedHost
 import com.tntmux.core.model.barHex
 import com.tntmux.core.model.key
@@ -29,8 +31,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private const val MAX_CATALOG_BYTES = 1024 * 1024
-private const val MAX_HOSTS = 4096
+private const val MAX_CATALOG_BYTES = MAX_HOST_CATALOG_BYTES
 
 object HostCatalogCodec {
     private val json = Json {
@@ -66,7 +67,7 @@ object HostCatalogCodec {
                 },
         )
 
-    private fun validateCatalog(catalog: HostCatalog): HostCatalog {
+    internal fun validateCatalog(catalog: HostCatalog): HostCatalog {
         require(catalog.schema == HOST_CATALOG_SCHEMA) {
             "Unsupported host catalog schema ${catalog.schema}"
         }
@@ -129,6 +130,11 @@ interface HostRepository {
             requireNotNull(snapshot().hosts.firstOrNull { it.id == id }) { "Host no longer exists" }
         upsert(host.copy(barColor = color))
     }
+
+    /** Atomically replaces the saved host catalog with validated and sorted [hosts]. */
+    suspend fun replaceAll(hosts: List<SavedHost>) {
+        throw UnsupportedOperationException("Host catalog replacement is not supported")
+    }
 }
 
 class DataStoreHostRepository(
@@ -187,6 +193,13 @@ class DataStoreHostRepository(
                         if (host.id == id) host.copy(barColor = hex) else host
                     },
             )
+        }
+    }
+
+    override suspend fun replaceAll(hosts: List<SavedHost>) {
+        store.updateData { current ->
+            require(current.schema == HOST_CATALOG_SCHEMA) { "Unsupported host catalog schema" }
+            HostCatalogCodec.validateCatalog(HostCatalog(hosts = hosts))
         }
     }
 

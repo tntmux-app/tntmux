@@ -116,8 +116,9 @@ object HostValidator {
         }
 
         // A saved host may have no key yet: it loads, and the editor asks for one ([keyProblem]).
+        // The reserved `"device"` id names this device's own key, never an imported host key.
         val keyId = draft.keyId.takeIf { draft.authFlavor == AuthFlavor.SSH_KEY }
-        if (keyId != null && !validId(keyId)) {
+        if (keyId != null && (!validId(keyId) || keyId == RESERVED_DEVICE_KEY_ID)) {
             errors[HostField.SSH_KEY] = "Stored SSH key id is invalid"
         }
 

@@ -119,9 +119,16 @@ abstract class AppRobolectricHostTest : DesktopComposeHostTest() {
             crashes: AppCrashCoordinator? = null,
             onOpenedCollection: (() -> Unit)? = null,
         ) {
-            // One picker per fixture render, outside composition, like the app-owned one.
+            // One picker and transfer controller per fixture render, outside composition, like the
+            // app-owned ones.
             val picker =
                 TilePicker(RuntimeEnvironment.getApplication().resources, owner, targets, tasks)
+            val configTransfer =
+                AppConfigTransferController(
+                    owner,
+                    RuntimeEnvironment.getApplication().contentResolver,
+                    tasks,
+                )
             val sessionViewModelFactory: (SavedHost) -> ViewModelProvider.Factory = { selected ->
                 SessionListViewModelFactory(
                     selected,
@@ -154,6 +161,7 @@ abstract class AppRobolectricHostTest : DesktopComposeHostTest() {
                             energy = energy,
                             serviceForeground = serviceForeground,
                             crashes = crashes,
+                            configTransfer = configTransfer,
                         )
                     } else {
                         TntmuxNavigation(
@@ -173,6 +181,7 @@ abstract class AppRobolectricHostTest : DesktopComposeHostTest() {
                             energy = energy,
                             serviceForeground = serviceForeground,
                             crashes = crashes,
+                            configTransfer = configTransfer,
                         )
                     }
                 }

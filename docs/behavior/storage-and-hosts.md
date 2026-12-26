@@ -135,6 +135,41 @@ an API token. The Tailscale app handles optional OS-level routing. When
 notifications are allowed, the workspace service's ongoing notification shows
 its status and an Exit action, **Disconnect all / Exit**.
 
+## Configuration export and import
+
+In **Settings › Backup & restore**, you can export and import a single JSON file
+(`tntmux-config`, schema 1) holding all three non-secret stores:
+
+- saved hosts (including display names, connection targets, authentication
+  flavors, favorites, bar colors, and opaque SSH key references);
+- the open workspace collection (tiles in z-order with bounds, grids, labels,
+  title bar colors, viewport, focus, fullscreen state, and session colors);
+- preferences (tile sizing, window sizing, extra keys and macros, hardware
+  keyboard shortcuts, frame-rate limits, and accessibility toggles).
+
+Passwords, SSH private keys, Android Keystore keys, the Tailscale API token,
+host-key pins, energy logs, crash reports, and notification preferences never
+leave the device in a backup. Re-enter passwords and import SSH keys on a new
+device.
+
+Before applying a backup, the import preview lets you choose **Merge with
+existing** or **Replace existing**:
+
+- **Merge with existing** keeps local hosts, open tiles, and your local
+  automatic crash-reporting opt-in. Imported hosts matching an existing target
+  reuse the local host, newly added tiles shift right past existing tiles to
+  avoid overlap (or adopt the imported viewport when the desktop is empty), and
+  non-conflicting session colors, keyboard shortcuts, and macros are added.
+- **Replace existing** retires active tile connections before replacing hosts,
+  preferences, and the workspace layout, turns automatic crash reporting off,
+  prunes saved passwords for removed host IDs, and reconnects imported tiles.
+
+Both modes normalize `autoResume` on so imported tiles do not stay paused, and
+reject the reserved `device` SSH key ID. Imported password hosts keep an
+existing host ID only on a same-host, same-authentication **Replace**; otherwise
+they receive a fresh host ID (as do non-password hosts whose ID collides with a
+different local host) so saved or orphaned passwords never bind to another host.
+
 ## Devices and distribution
 
 The app's `minSdk` is 26, and its `applicationId` is `com.tntmux`. The layout

@@ -46,6 +46,7 @@ import com.tntmux.core.model.SavedHost
 import com.tntmux.core.model.SavedPreferences
 import com.tntmux.core.model.TileRect
 import com.tntmux.core.model.key
+import com.tntmux.core.model.sortedHosts
 import com.tntmux.core.ui.DialogHost
 import com.tntmux.core.ui.LocalDialogHost
 import com.tntmux.core.ui.R
@@ -182,6 +183,10 @@ abstract class WorkspaceComposeHostTest : ComposeHostTest() {
                                 if (it.id == id) it.copy(barColor = color) else it
                             },
                     )
+            }
+
+            override suspend fun replaceAll(hosts: List<SavedHost>) {
+                catalog.value = HostCatalog(hosts = sortedHosts(hosts))
             }
         }
 

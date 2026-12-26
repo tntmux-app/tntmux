@@ -144,6 +144,11 @@ class HostAuthenticationValidationTest {
             HostValidator.validate(draft.copy(keyId = "key one")).errors,
             "a malformed id",
         )
+        assertEquals(
+            mapOf(HostField.SSH_KEY to "Stored SSH key id is invalid"),
+            HostValidator.validate(draft.copy(keyId = RESERVED_DEVICE_KEY_ID)).errors,
+            "the reserved device key id",
+        )
         // Other authentication types keep no key.
         for (flavor in AuthFlavor.entries - AuthFlavor.SSH_KEY) {
             val other =
