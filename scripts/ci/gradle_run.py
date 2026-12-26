@@ -63,8 +63,8 @@ def expected_aggregate_tasks(root, requested):
         if ":lintHost" in requested and module == ":core:testing":
             expected.update(
                 {
-                    ":core:testing:computeActualUsageAnalysis",
-                    ":core:testing:computeActualUsageAnalysisTestFixtures",
+                    ":core:testing:computeActualUsageCoverage",
+                    ":core:testing:computeActualUsageCoverageTestFixtures",
                 }
             )
         if not COVERAGE_CONVENTIONS.intersection(plugins):

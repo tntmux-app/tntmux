@@ -7,8 +7,8 @@ plugins {
 android {
     namespace = "com.tntmux.core.testing"
     testFixtures.enable = true
-    // Analyze the test support library without changing the variants its consumers select.
-    buildTypes.create("analysis") {
+    // Match coverage consumers and run dependency analysis without instrumenting fixtures.
+    buildTypes.create("coverage") {
         initWith(buildTypes.getByName("debug"))
         matchingFallbacks.add("debug")
     }

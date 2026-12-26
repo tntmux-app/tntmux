@@ -123,7 +123,7 @@ missing the coverage agent before Gradle runs.
 
 - **Dependency analysis:** the Autonomous Apps `buildHealth` plugin checks
   unused, mis-scoped, and undeclared dependencies across Android coverage
-  variants, JVM modules, and `:core:testing`'s `analysis` build type. Run the
+  variants, JVM modules, and `:core:testing`'s `coverage` build type. Run the
   standalone canary with `python3
   scripts/dev/check-dependency-analysis-fixture.py`.
 - **JaCoCo:** this EPL-2.0 test and analysis tool is pinned in
