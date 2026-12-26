@@ -87,7 +87,7 @@ jobs:
 
   rust:
     name: Rust
-    needs: [select, policy]
+    needs: [select]
     if: needs.select.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -98,7 +98,10 @@ jobs:
           fetch-depth: 0
           submodules: true
       - name: Free disk for Docker harness and coverage builds
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          fi
       - name: Restore cargo's tools and registry, and the pinned kotlinc
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -112,6 +115,21 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+      # Plain rust-coverage runs without Docker; rust-harness selects both rust_coverage and rust_jdk.
+      - name: Restore Docker harness image
+        id: harness-cache
+        if: needs.select.outputs.rust_coverage == 'true' && needs.select.outputs.rust_jdk == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          key: harness-${{ hashFiles('scripts/harness/**') }}
+      - name: Load cached harness image
+        if: needs.select.outputs.rust_coverage == 'true' && needs.select.outputs.rust_jdk == 'true' && steps.harness-cache.outputs.cache-hit == 'true'
+        run: |
+          if ! zstd -dc ~/.cache/tntmux/build-v1/harness-image.tar.zst | docker load; then
+            echo "Cached harness image failed to load; falling back to build-image.sh" >&2
+            rm -f ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          fi
       - name: Install the selected pinned tools
         env:
           NEEDS_RUST: ${{ needs.select.outputs.rust_compiler }}
@@ -127,6 +145,22 @@ jobs:
           scripts/toolchain/install.py --github-env "${tools[@]}"
       - name: Run selected checks
         run: exec python3 scripts/ci/public_feedback.py run --lane rust --coverage "$RUNNER_TEMP/coverage"
+      - name: Export Docker harness image for cache
+        id: export-harness
+        if: needs.select.outputs.rust_coverage == 'true' && needs.select.outputs.rust_jdk == 'true' && steps.harness-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tag=$(scripts/harness/build-image.sh --print-tag)
+          if docker image inspect "$tag" >/dev/null 2>&1; then
+            mkdir -p ~/.cache/tntmux/build-v1
+            docker save "$tag" | zstd -f -T0 -3 -o ~/.cache/tntmux/build-v1/harness-image.tar.zst
+            echo "saved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Docker harness image
+        if: steps.export-harness.outputs.saved == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          key: harness-${{ hashFiles('scripts/harness/**') }}
       - name: Keep the coverage reports
         if: needs.select.outputs.rust_coverage == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,10 +172,12 @@ jobs:
 
   android_host:
     name: Android host tests
-    needs: [select, policy]
+    needs: [select]
     if: needs.select.outputs.android_host == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      GRADLE_OPTS: '"-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,7 +185,10 @@ jobs:
           fetch-depth: 0
           submodules: true
       - name: Free disk for the pinned Android SDK
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          fi
       - name: Restore cargo's tools and registry, and the pinned kotlinc
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -176,6 +215,16 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Gradle's build cache
+        id: gradle-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          restore-keys: |
+            gradle-build-cache-${{ github.job }}-
+            gradle-build-cache-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -191,13 +240,22 @@ jobs:
           path: ${{ runner.temp }}/coverage/
           if-no-files-found: error
           retention-days: 7
+      - name: Save Gradle's build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
 
   android_compile:
     name: Android APK, test compilation and Lint
-    needs: [select, policy]
+    needs: [select]
     if: needs.select.outputs.android_compile == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      GRADLE_OPTS: '"-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -205,7 +263,10 @@ jobs:
           fetch-depth: 0
           submodules: true
       - name: Free disk for the pinned Android SDK
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          fi
       - name: Restore cargo's tools and registry, and the pinned kotlinc
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -232,6 +293,16 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Gradle's build cache
+        id: gradle-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          restore-keys: |
+            gradle-build-cache-${{ github.job }}-
+            gradle-build-cache-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -240,13 +311,22 @@ jobs:
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
       - name: Run selected checks
         run: exec python3 scripts/ci/public_feedback.py run --lane android_compile
+      - name: Save Gradle's build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
 
   android_r8:
     name: Android code nothing uses (R8)
-    needs: [select, policy]
+    needs: [select]
     if: needs.select.outputs.android_r8 == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      GRADLE_OPTS: '"-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -254,7 +334,10 @@ jobs:
           fetch-depth: 0
           submodules: true
       - name: Free disk for the pinned Android SDK
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          fi
       - name: Restore cargo's tools and registry, and the pinned kotlinc
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -281,6 +364,16 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Gradle's build cache
+        id: gradle-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          restore-keys: |
+            gradle-build-cache-${{ github.job }}-
+            gradle-build-cache-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -289,6 +382,13 @@ jobs:
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
       - name: Run selected checks
         run: exec python3 scripts/ci/public_feedback.py run --lane android_r8
+      - name: Save Gradle's build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
+          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
 
   ci:
     needs: [select, policy, rust, android_host, android_compile, android_r8]

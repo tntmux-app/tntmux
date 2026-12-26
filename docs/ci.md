@@ -37,11 +37,12 @@ passing night closes it.
 ### Feedback (`ci.yml`)
 
 A selector (`scripts/ci/public_feedback.py` over `scripts/ci/feedback.py`) reads
-the changed paths before installing tools. Policy runs first; Rust, Android host
-tests, Android compile/Lint/assembly, and R8's unused-code check run in separate
-jobs only when selected. The aggregate `ci` check requires every selected job to
-pass and checks coverage from their combined reports. The `DCO` job checks
-contributor sign-offs and every pull request's change description.
+the changed paths before installing tools. Policy always runs; Rust, Android
+host tests, Android compile/Lint/assembly, and R8's unused-code check run
+alongside it in separate jobs only when selected. The aggregate `ci` check
+requires every selected job to pass and checks coverage from their combined
+reports. The `DCO` job checks contributor sign-offs and every pull request's
+change description.
 
 The selector compares a pull request to its merge base and a push to the
 previous `main` commit (or the whole tree on a root commit with an all-zero
@@ -146,8 +147,11 @@ Five jobs run every phase in `scripts/ci/phases.json` exactly once; the final
 
 Use `gh run rerun <run-id> --failed` to retry failed jobs on the same SHA using
 the original assembly artifacts (or rerun the assembly job if artifacts
-expired). In hosted CI, `rust` saves Cargo/Kotlin caches and `jvm` saves Gradle
-caches; feedback jobs restore them.
+expired). In hosted CI, `rust` saves Cargo, Kotlin, and Docker harness image
+caches and `jvm` saves Gradle dependency caches; pushes to `main` in `ci.yml`
+also save Gradle's build cache and the Docker harness image. Pull requests
+restore those caches without writing to them, and `acceptance.yml` disables
+Gradle's build cache so nightly runs stay fresh.
 
 ### Live Gboard (`gboard-live.yml`)
 

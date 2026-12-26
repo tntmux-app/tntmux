@@ -210,6 +210,33 @@ class PublicFeedbackTest(unittest.TestCase):
                     public_feedback.failures(plan, results),
                 )
 
+    def test_heavy_jobs_run_alongside_policy_and_gate_still_requires_policy(
+        self,
+    ):
+        jobs = test_measure.workflow_jobs(
+            (feedback.ROOT / ".github/workflows/ci.yml").read_text()
+        )
+        for name in ("rust", "android_host", "android_compile", "android_r8"):
+            with self.subTest(job=name):
+                self.assertIn("needs: [select]\n", jobs[name])
+                self.assertNotIn("policy", jobs[name].splitlines()[1])
+        self.assertIn(
+            "needs: [select, policy, rust, android_host, android_compile, android_r8]\n",
+            jobs["ci"],
+        )
+        plan = self.plan(
+            "android/app/build.gradle.kts",
+            "crates/tntmux-core/src/transport/russh/handshake.rs",
+        )
+        results = {
+            name: {"result": "failure" if name == "policy" else "success"}
+            for name in (*public_feedback.LANES, "select")
+        }
+        self.assertEqual(
+            ["policy: expected success, got failure"],
+            public_feedback.failures(plan, results),
+        )
+
     def test_gate_combines_all_required_source_reports_in_one_call(self):
         plan = self.plan(
             "android/app/build.gradle.kts",

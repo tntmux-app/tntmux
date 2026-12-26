@@ -22,7 +22,7 @@ concurrency:
 
 env:
   TNTMUX_FRESH_HOST_TESTS: '1'
-  GRADLE_OPTS: -Dorg.gradle.caching=false
+  GRADLE_OPTS: '-Dorg.gradle.caching=false "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
   # Each harness container carries this run's label, and the sweep removes only this run's.
   TNTMUX_HARNESS_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -43,8 +43,10 @@ jobs:
       # The image's own SDKs and toolchains fill most of its disk, and ours replace them.
       - name: Free the disk the image's own toolchains hold
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
-            "$HOME/.cargo" "$HOME/.rustup"
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
           df -h /
 
       # This job installs every cargo tool and fetches every crate and the pinned kotlinc (the JVM FFI proof),
@@ -101,8 +103,30 @@ jobs:
         run: exec python3 scripts/ci/measure.py run local-tmux -- cargo test -p tntmux-core --test control_live --test control_model_live --test ops_live --locked -- --include-ignored
 
       # The sshd-in-Docker harness: a pinned base image and the tmux matrix, built from source.
+      - name: Cache Docker harness image
+        id: harness-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          key: harness-${{ hashFiles('scripts/harness/**') }}
+
+      - name: Load cached harness image
+        if: steps.harness-cache.outputs.cache-hit == 'true'
+        run: |
+          if ! zstd -dc ~/.cache/tntmux/build-v1/harness-image.tar.zst | docker load; then
+            echo "Cached harness image failed to load; falling back to build-image.sh" >&2
+            rm -f ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          fi
+
       - name: Build harness image (pinned base + tmux matrix)
         run: exec python3 scripts/ci/measure.py run harness-build -- scripts/harness/build-image.sh
+
+      - name: Export harness image for cache
+        if: steps.harness-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/tntmux/build-v1
+          tag=$(scripts/harness/build-image.sh --print-tag)
+          docker save "$tag" | zstd -f -T0 -3 -o ~/.cache/tntmux/build-v1/harness-image.tar.zst
 
       # One image ID for the whole job.
       - name: Pin this run's harness image
@@ -181,8 +205,10 @@ jobs:
 
       - name: Free the disk the image's own toolchains hold
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
-            "$HOME/.cargo" "$HOME/.rustup"
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
           df -h /
 
       - name: Restore cargo's tools and registry, and the pinned kotlinc
@@ -322,8 +348,10 @@ jobs:
 
       - name: Free the disk the image's own toolchains hold
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
-            "$HOME/.cargo" "$HOME/.rustup"
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
           df -h /
 
       - name: Restore cargo's tools and registry, and the pinned kotlinc
@@ -421,8 +449,10 @@ jobs:
 
       - name: Free the disk the image's own toolchains hold
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
-            "$HOME/.cargo" "$HOME/.rustup"
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
           df -h /
 
       - name: Pinned toolchains
@@ -442,11 +472,33 @@ jobs:
           sudo udevadm trigger --name-match=kvm --settle
           test -r /dev/kvm && test -w /dev/kvm
 
+      - name: Cache Docker harness image
+        id: harness-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          key: harness-${{ hashFiles('scripts/harness/**') }}
+
+      - name: Load cached harness image
+        if: steps.harness-cache.outputs.cache-hit == 'true'
+        run: |
+          if ! zstd -dc ~/.cache/tntmux/build-v1/harness-image.tar.zst | docker load; then
+            echo "Cached harness image failed to load; falling back to build-image.sh" >&2
+            rm -f ~/.cache/tntmux/build-v1/harness-image.tar.zst
+          fi
+
       - name: Build and pin this job's harness image (pinned base + tmux matrix)
         run: |
           scripts/harness/build-image.sh
           image=$(scripts/harness/build-image.sh --print-id)
           echo "TNTMUX_HARNESS_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Export harness image for cache
+        if: steps.harness-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/tntmux/build-v1
+          tag=$(scripts/harness/build-image.sh --print-tag)
+          docker save "$tag" | zstd -f -T0 -3 -o ~/.cache/tntmux/build-v1/harness-image.tar.zst
 
       - name: Android hosts, sessions, terminal and clipboard (API 36)
         timeout-minutes: 90
@@ -494,8 +546,10 @@ jobs:
 
       - name: Free the disk the image's own toolchains hold
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
-            "$HOME/.cargo" "$HOME/.rustup"
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
           df -h /
 
       - name: Pinned toolchains
