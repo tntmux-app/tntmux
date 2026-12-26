@@ -21,6 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  CARGO_INCREMENTAL: '0'
   TNTMUX_FRESH_HOST_TESTS: '1'
   GRADLE_OPTS: '-Dorg.gradle.caching=false "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Dkotlin.daemon.options=autoshutdownIdleSeconds=1800"'
   # Each harness container carries this run's label, and the sweep removes only this run's.
@@ -65,6 +66,14 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+
+      - name: Restore Cargo host dependencies
+        id: cargo-host-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
 
       # The archives go once they're unpacked.
       - name: Pinned toolchains
@@ -173,6 +182,22 @@ jobs:
       - name: Licenses, advisories, bans, sources
         run: exec python3 scripts/ci/measure.py run deny -- bash -c 'cargo update --dry-run --quiet; refreshed=$?; cargo deny --locked check && exit "$refreshed"'
 
+      - name: Prune Cargo host dependency cache
+        id: prune-cargo-host
+        if: github.ref == 'refs/heads/main' && steps.cargo-host-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ -d target/debug/deps ]; then
+            python3 scripts/ci/prune_cargo_cache.py target/debug
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save Cargo host dependencies
+        if: steps.prune-cargo-host.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+
       # A backstop for a killed test or a cut-short cleanup trap.
       - name: Remove this run's harness containers
         if: always()
@@ -224,6 +249,12 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
       - name: Cache Gradle's dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -367,6 +398,22 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Cargo Android dependencies
+        id: cargo-android-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/aarch64-linux-android/release
+            target/x86_64-linux-android/release
+            target/release
+          key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
+          restore-keys: cargo-android-v1-
       - name: Restore Gradle's dependencies
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -406,6 +453,25 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      - name: Prune Cargo Android dependency cache
+        id: prune-cargo-android
+        if: github.ref == 'refs/heads/main' && steps.cargo-android-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ -d target/aarch64-linux-android/release/deps ] && [ -d target/x86_64-linux-android/release/deps ]; then
+            python3 scripts/ci/prune_cargo_cache.py target/aarch64-linux-android/release target/x86_64-linux-android/release target/release
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save Cargo Android dependencies
+        if: steps.prune-cargo-android.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/aarch64-linux-android/release
+            target/x86_64-linux-android/release
+            target/release
+          key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
 
       - name: Remove this run's harness containers
         if: always()

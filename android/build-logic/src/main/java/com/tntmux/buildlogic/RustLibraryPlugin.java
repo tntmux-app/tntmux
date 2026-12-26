@@ -1,5 +1,6 @@
 package com.tntmux.buildlogic;
 
+import com.android.build.api.dsl.LibraryExtension;
 import com.android.build.api.variant.LibraryAndroidComponentsExtension;
 import com.android.build.api.variant.LibraryVariant;
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.util.Properties;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.Directory;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.provider.ProviderFactory;
@@ -49,44 +51,81 @@ public final class RustLibraryPlugin implements Plugin<Project> {
         String cargoNdk = setting(settings, "cargoNdk");
 
         Directory workspace = module.dir("../..");
+        LibraryExtension android = project.getExtensions().getByType(LibraryExtension.class);
         LibraryAndroidComponentsExtension components =
                 project.getExtensions().getByType(LibraryAndroidComponentsExtension.class);
         Provider<String> ndk = components.getSdkComponents().getNdkDirectory()
                 .map(directory -> directory.getAsFile().getAbsolutePath());
+        Provider<String> hostPlatform = providers.systemProperty("os.name")
+                .zip(providers.systemProperty("os.arch"), (name, arch) -> name + " " + arch);
+        Provider<Boolean> distribution = providers.gradleProperty("tntmuxDistributionVersion")
+                .map(any -> true).orElse(false);
         Provider<String> injected = providers.gradleProperty(INJECTED_ABI);
         components.onVariants(components.selector().all(), variant -> {
             String suffix = capitalized(variant.getName());
+            String ndkVersion = android.getNdkVersion();
+            if (ndkVersion == null || ndkVersion.isBlank()) {
+                throw new GradleException(project.getPath() + " must pin android.ndkVersion for Rust builds");
+            }
             TaskProvider<RustBindings> bindings = project.getTasks().register("rustBindings" + suffix,
                     RustBindings.class, task -> {
                         task.setDescription("Generates the Kotlin bindings of " + crate + "'s library.");
                         task.getWorkspace().set(workspace);
-                        task.getSources().from(workspace.dir("crates"), workspace.dir("third_party/crates"),
-                                workspace.file("Cargo.toml"),
-                                workspace.file("Cargo.lock"), workspace.file("rust-toolchain.toml"),
-                                workspace.dir(".cargo"));
+                        addWorkspaceSources(task.getSources(), workspace);
                         task.getCrate().set(crate);
                         task.getLibrary().set(library);
-                        task.getOutputs().cacheIf("Cargo builds in the checkout's own target",
-                                any -> ((RustBindings) any).buildsInOwnTarget());
+                        configureBindingsCaching(task);
                     });
             variant.getSources().getKotlin().addGeneratedSourceDirectory(bindings, RustBindings::getOutputDirectory);
 
+            Directory defaultJniLibs = module.dir("src/main/jniLibs");
             TaskProvider<RustAndroidLibrary> native_ = project.getTasks().register("rustJniLibs" + suffix,
                     RustAndroidLibrary.class, task -> {
                         task.setDescription("Cross-builds " + crate + "'s library for Android with cargo-ndk.");
-                        // Cargo decides what's stale.
-                        task.getOutputs().upToDateWhen(any -> false);
                         task.getWorkspace().set(workspace);
+                        addWorkspaceSources(task.getSources(), workspace);
                         task.getAbis().set(variantAbis(variant, abis, injected));
                         task.getBuild().set(build);
                         task.getLibrary().set(library);
                         task.getCargoNdk().set(cargoNdk);
+                        task.getNdkVersion().set(ndkVersion);
+                        task.getHostPlatform().set(hostPlatform);
+                        task.getStaleJniLibs().from(project.fileTree(defaultJniLibs));
                         task.getNdk().set(ndk);
-                        task.getDefaultJniLibs().set(module.dir("src/main/jniLibs"));
+                        task.getDefaultJniLibs().set(defaultJniLibs);
+                        configureNativeCaching(task, distribution);
                     });
             variant.getSources().getJniLibs().addGeneratedSourceDirectory(native_,
                     RustAndroidLibrary::getOutputDirectory);
         });
+    }
+
+    /** Wires the workspace files that Rust tasks depend on for content-addressed caching. */
+    static void addWorkspaceSources(ConfigurableFileCollection sources, Directory workspace) {
+        sources.from(
+                workspace.dir("crates"),
+                workspace.dir("third_party/crates"),
+                workspace.file("Cargo.toml"),
+                workspace.file("Cargo.lock"),
+                workspace.file("rust-toolchain.toml"),
+                workspace.dir(".cargo"));
+    }
+
+    /** Configures up-to-date and build-cache predicates for {@link RustBindings}. */
+    static void configureBindingsCaching(RustBindings task) {
+        task.getOutputs().upToDateWhen(any -> ((RustBindings) any).canBeUpToDate());
+        task.getOutputs().cacheIf(
+                "Cargo builds in the checkout's own target with a clean environment",
+                any -> ((RustBindings) any).isCacheableRun());
+    }
+
+    /** Configures up-to-date and build-cache predicates for {@link RustAndroidLibrary}. */
+    static void configureNativeCaching(RustAndroidLibrary task, Provider<Boolean> distribution) {
+        task.getDistributionBuild().set(distribution);
+        task.getOutputs().upToDateWhen(any -> ((RustAndroidLibrary) any).canBeUpToDate());
+        task.getOutputs().cacheIf(
+                "Cargo builds in the checkout's own target for a non-distribution build with a clean environment",
+                any -> ((RustAndroidLibrary) any).isCacheableRun());
     }
 
     /** Every supported ABI, or for a debuggable variant from Android Studio the first of the device's it supports. */

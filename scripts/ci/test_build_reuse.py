@@ -162,6 +162,46 @@ class BuildReuseTests(unittest.TestCase):
                         os.environ["CARGO_TARGET_DIR"],
                     )
 
+    def test_github_hosted_actions_leaves_cargo_target_dir_unset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = {
+                "XDG_CACHE_HOME": temp,
+                "GITHUB_ACTIONS": "true",
+                "RUNNER_ENVIRONMENT": "github-hosted",
+            }
+            with patch.dict(os.environ, base, clear=True):
+                receipt = build_cache.configure(Path(temp))
+                self.assertNotIn("CARGO_TARGET_DIR", os.environ)
+                self.assertNotIn("CARGO_TARGET_DIR", receipt["storage"])
+                self.assertEqual(
+                    str(Path(temp) / "tntmux/build-v1/ci/gradle"),
+                    os.environ["GRADLE_USER_HOME"],
+                )
+                self.assertEqual(
+                    str(Path(temp) / "tntmux/build-v1/ci/gradle"),
+                    receipt["storage"]["GRADLE_USER_HOME"],
+                )
+                os.environ["CARGO_TARGET_DIR"] = "explicit-hosted-cargo"
+                override = build_cache.configure()
+                self.assertEqual(
+                    "explicit-hosted-cargo", os.environ["CARGO_TARGET_DIR"]
+                )
+                self.assertNotIn("CARGO_TARGET_DIR", override["storage"])
+            with patch.dict(
+                os.environ,
+                dict(base, RUNNER_ENVIRONMENT="self-hosted"),
+                clear=True,
+            ):
+                self_hosted = build_cache.configure()
+                self.assertEqual(
+                    str(Path(temp) / "tntmux/build-v1/ci/cargo"),
+                    os.environ["CARGO_TARGET_DIR"],
+                )
+                self.assertEqual(
+                    str(Path(temp) / "tntmux/build-v1/ci/cargo"),
+                    self_hosted["storage"]["CARGO_TARGET_DIR"],
+                )
+
     def test_cleanup_keeps_gradle_and_termlib_caches_for_runner_checkouts(self):
         cleanup = runpy.run_path(
             str(build_cache.ROOT / "scripts/dev/cleanup.py")

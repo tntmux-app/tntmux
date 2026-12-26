@@ -749,7 +749,38 @@ class SignReleaseTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         arguments = (self.tree / "gradle-arguments").read_text().splitlines()
         self.assertIn("-PtntmuxDistributionVersion=1001:0.2.0", arguments)
+        self.assertIn("--configuration-cache", arguments)
+        self.assertIn("--no-build-cache", arguments)
+        self.assertNotIn("--no-configuration-cache", arguments)
         self.assertIn("0.2.0 (versionCode 1001)", result.stderr)
+
+    def test_debug_apk_uses_configuration_cache_and_build_cache(self):
+        build = "scripts/android/build-apk.py"
+        (self.tree / build).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / build, self.tree / build)
+        (self.tree / "scripts/ci").mkdir(parents=True, exist_ok=True)
+        (self.tree / "scripts/ci/policy.py").touch()
+        wrapper = self.tree / "android/gradlew"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'printf "%s\\n" "$@" > ../gradle-arguments\n'
+            "mkdir -p app/build/outputs/apk/debug\n"
+            "touch app/build/outputs/apk/debug/app-debug.apk\n"
+        )
+        wrapper.chmod(0o755)
+        environment = dict(os.environ, TNTMUX_CI_RUN_DIR="")
+        result = subprocess.run(
+            [str(self.tree / build)],
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        arguments = (self.tree / "gradle-arguments").read_text().splitlines()
+        self.assertIn("--configuration-cache", arguments)
+        self.assertNotIn("--no-configuration-cache", arguments)
+        self.assertNotIn("--no-build-cache", arguments)
 
     def test_its_trailer_is_the_one_draft_release_writes(self):
         draft = (ROOT / "scripts/android/draft-release.py").read_text()

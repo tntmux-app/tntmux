@@ -238,6 +238,75 @@ class PublicFeedbackTest(unittest.TestCase):
             public_feedback.failures(plan, results),
         )
 
+    def test_workflows_keep_per_lane_gradle_and_main_only_cargo_caches(self):
+        workflows = feedback.ROOT / ".github/workflows"
+        for name in ("ci.yml", "acceptance.yml", "gboard-live.yml"):
+            with self.subTest(workflow=name):
+                self.assertIn(
+                    "CARGO_INCREMENTAL: '0'\n",
+                    (workflows / name).read_text(),
+                )
+        host_key = (
+            "cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', "
+            "'.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}"
+        )
+        rust_ci_key = host_key.replace("cargo-host-v1-", "cargo-rust-ci-v1-")
+        cov_key = host_key.replace("cargo-host-v1-", "cargo-cov-v1-")
+        ci_jobs = test_measure.workflow_jobs((workflows / "ci.yml").read_text())
+        for job, lane in (
+            ("android_host", "host"),
+            ("android_compile", "compile"),
+            ("android_r8", "r8"),
+        ):
+            with self.subTest(job=job):
+                self.assertIn(
+                    f"key: gradle-build-cache-v1-{lane}-${{{{ github.sha }}}}",
+                    ci_jobs[job],
+                )
+                self.assertIn(f"gradle-build-cache-v1-{lane}-\n", ci_jobs[job])
+                self.assertIn(f"key: {host_key}\n", ci_jobs[job])
+                self.assertNotIn("actions/cache@", ci_jobs[job])
+        # ci.yml rust runs with line-tables-only debuginfo, so it uses its own cache key.
+        self.assertIn(f"key: {rust_ci_key}\n", ci_jobs["rust"])
+        self.assertNotIn("cargo-host-v1-", ci_jobs["rust"])
+        self.assertIn(f"key: {cov_key}\n", ci_jobs["rust"])
+        self.assertIn("prune_cargo_cache.py target/debug", ci_jobs["rust"])
+        self.assertIn(
+            "prune_cargo_cache.py .ci/rust-coverage/target/debug",
+            ci_jobs["rust"],
+        )
+        self.assertIn(
+            "prune_cargo_cache.py target/aarch64-linux-android/release "
+            "target/x86_64-linux-android/release target/release",
+            ci_jobs["android_compile"],
+        )
+        self.assertNotIn("actions/cache@", ci_jobs["rust"])
+        acc_jobs = test_measure.workflow_jobs(
+            (workflows / "acceptance.yml").read_text()
+        )
+        self.assertIn(f"key: {host_key}\n", acc_jobs["rust"])
+        self.assertIn("prune_cargo_cache.py target/debug", acc_jobs["rust"])
+        self.assertIn(
+            "if: github.ref == 'refs/heads/main' && steps.cargo-host-cache.outputs.cache-hit != 'true'",
+            acc_jobs["rust"],
+        )
+        self.assertIn(f"key: {host_key}\n", acc_jobs["jvm"])
+        self.assertIn(f"key: {host_key}\n", acc_jobs["assembly"])
+        self.assertIn(
+            "prune_cargo_cache.py target/aarch64-linux-android/release "
+            "target/x86_64-linux-android/release target/release",
+            acc_jobs["assembly"],
+        )
+        self.assertIn(
+            "if: github.ref == 'refs/heads/main' && steps.cargo-android-cache.outputs.cache-hit != 'true'",
+            acc_jobs["assembly"],
+        )
+        gboard = (workflows / "gboard-live.yml").read_text()
+        self.assertIn(f"key: {host_key}\n", gboard)
+        self.assertIn("cargo-android-v1-", gboard)
+        self.assertNotIn("actions/cache/save@", gboard)
+        self.assertNotIn("actions/cache@", gboard)
+
     def test_gate_combines_all_required_source_reports_in_one_call(self):
         plan = self.plan(
             "android/app/build.gradle.kts",
