@@ -12,7 +12,7 @@ import secrets
 from module_packages import modules, plugin_ids
 
 
-def test_projects(root):
+def test_projects(root, debug=False):
     """Find main-build test tasks from the Kotlin source inputs their conventions use."""
     for path in modules(root):
         project = root / "android" / path[1:].replace(":", "/")
@@ -34,7 +34,9 @@ def test_projects(root):
                 "com.android.library",
             }
         ):
-            task = path + ":testCoverageUnitTest"
+            task = path + (
+                ":testDebugUnitTest" if debug else ":testCoverageUnitTest"
+            )
         elif plugins.intersection(
             {"tntmux.jvm-library", "org.jetbrains.kotlin.jvm"}
         ):
@@ -44,8 +46,8 @@ def test_projects(root):
         yield task, sources
 
 
-def test_classes(root):
-    for task, sources in test_projects(root):
+def test_classes(root, debug=False):
+    for task, sources in test_projects(root, debug=debug):
         for file in sources:
             source = file.read_text(encoding="utf-8")
             package = re.search(r"^package\s+([\w.]+)", source, re.M)
@@ -135,8 +137,15 @@ def main():
         action="store_true",
         help="rerun only the selected test tasks",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="select debug test tasks without JaCoCo instrumentation",
+    )
     parser.add_argument("filters", nargs="*")
     args = parser.parse_args()
+    if args.debug and args.coverage_options:
+        parser.error("--debug cannot be combined with --coverage-options")
     try:
         with_options = args.test_options or args.coverage_options
         options = gradle_test_options(os.environ) if with_options else []
@@ -148,11 +157,13 @@ def main():
             if args.filters:
                 options.extend(
                     tasks_for(
-                        list(test_classes(root)), args.filters, fresh=fresh
+                        list(test_classes(root, debug=args.debug)),
+                        args.filters,
+                        fresh=fresh,
                     )
                 )
             else:
-                for task, _ in test_projects(root):
+                for task, _ in test_projects(root, debug=args.debug):
                     options.append(task)
                     if fresh:
                         options.append("--rerun")

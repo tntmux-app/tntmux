@@ -1,5 +1,6 @@
 package com.tntmux.terminal.input
 
+import com.tntmux.programs.BoxReader
 import com.tntmux.programs.MAX_BOX_ROWS
 import com.tntmux.terminal.input.KeyboardStep.Commit
 import com.tntmux.terminal.input.KeyboardStep.Compose
@@ -7,10 +8,19 @@ import com.tntmux.terminal.input.KeyboardStep.Delete
 import com.tntmux.terminal.input.KeyboardStep.Key
 import com.tntmux.terminal.input.KeyboardStep.Select
 import java.util.Random
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.asKotlinRandom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -754,6 +764,257 @@ class KeyboardModelTiersTest {
         }
     }
 
+    private class AdversarialFailure(
+        val steps: List<KeyboardStep>,
+        val violation: KeyboardViolation,
+    )
+
+    private sealed interface SeedFailure<out R> {
+        val seed: Long
+
+        class Result<R>(override val seed: Long, val value: R) : SeedFailure<R>
+
+        class Thrown(override val seed: Long, val error: Throwable) : SeedFailure<Nothing>
+    }
+
+    private fun isJacocoInstrumented(): Boolean =
+        listOf(BoxReader::class.java, TerminalKeyboardModel::class.java).any { type ->
+            type.declaredFields.any { it.name == "\$jacocoData" } ||
+                type.declaredMethods.any { it.name == "\$jacocoInit" }
+        }
+
+    /**
+     * Runs [evaluate] for every seed in `[first, first + count)` across up to [workers] threads.
+     * Matches sequential execution's precedence on failures: picks the lowest failing seed,
+     * returning its result or rethrowing its thrown error (or returning null when all seeds pass).
+     * Stops claiming new seeds as soon as any seed fails, and runs directly on the calling thread
+     * when `count == 1` or `workers <= 1`.
+     */
+    private fun <R> runSeeds(
+        first: Long,
+        count: Int,
+        workers: Int,
+        evaluate: (Long) -> R?,
+    ): Pair<Long, R>? {
+        require(count >= 0) { "count must be non-negative: $count" }
+        if (count == 0) return null
+        require(first <= Long.MAX_VALUE - (count - 1)) { "Invalid range of keyboard seeds" }
+        val threadCount = minOf(count, workers.coerceAtLeast(1))
+        if (threadCount == 1) {
+            for (offset in 0 until count) {
+                val seed = first + offset
+                val result = evaluate(seed)
+                if (result != null) return seed to result
+            }
+            return null
+        }
+
+        val nextOffset = AtomicLong(0L)
+        val firstFailure = AtomicReference<SeedFailure<R>?>(null)
+
+        fun recordFailure(candidate: SeedFailure<R>) {
+            while (true) {
+                val current = firstFailure.get()
+                if (current != null && current.seed <= candidate.seed) return
+                if (firstFailure.compareAndSet(current, candidate)) return
+            }
+        }
+
+        val workerIndex = AtomicInteger(1)
+        val pool =
+            Executors.newFixedThreadPool(threadCount) { task ->
+                Thread(task, "keyboard-seeds-${workerIndex.getAndIncrement()}").apply {
+                    isDaemon = true
+                }
+            }
+
+        var primaryError: Throwable? = null
+        try {
+            val futures =
+                List(threadCount) {
+                    pool.submit {
+                        while (
+                            firstFailure.get() == null && !Thread.currentThread().isInterrupted
+                        ) {
+                            val offset = nextOffset.getAndIncrement()
+                            if (offset >= count) break
+                            val seed = first + offset
+                            try {
+                                val result = evaluate(seed)
+                                if (result != null) {
+                                    recordFailure(SeedFailure.Result(seed, result))
+                                    break
+                                }
+                            } catch (error: Throwable) {
+                                if (error is InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                }
+                                recordFailure(SeedFailure.Thrown(seed, error))
+                                break
+                            }
+                        }
+                    }
+                }
+            for (future in futures) {
+                try {
+                    future.get(30, TimeUnit.MINUTES)
+                } catch (e: ExecutionException) {
+                    throw e.cause ?: e
+                }
+            }
+        } catch (error: Throwable) {
+            primaryError = error
+            throw error
+        } finally {
+            if (primaryError == null) {
+                pool.shutdown()
+            } else {
+                pool.shutdownNow()
+            }
+            val terminated =
+                try {
+                    pool.awaitTermination(30, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                    pool.shutdownNow()
+                    Thread.currentThread().interrupt()
+                    false
+                }
+            if (!terminated) {
+                pool.shutdownNow()
+                if (primaryError == null) {
+                    throw IllegalStateException(
+                        "Keyboard seed workers did not stop within 30 seconds",
+                    )
+                }
+            }
+        }
+
+        return when (val failure = firstFailure.get()) {
+            null -> null
+            is SeedFailure.Result -> failure.seed to failure.value
+            is SeedFailure.Thrown -> throw failure.error
+        }
+    }
+
+    @Test
+    fun parallelSeedRunnerChecksEverySeedOnceAndRunsSingleSeedOnCallerThread() {
+        assertNull(runSeeds<Unit>(first = 1L, count = 0, workers = 4) { fail("should not run") })
+
+        val caller = Thread.currentThread()
+        var singleThread: Thread? = null
+        assertNull(
+            runSeeds(first = 42L, count = 1, workers = 4) { seed ->
+                assertEquals(42L, seed)
+                singleThread = Thread.currentThread()
+                null
+            },
+        )
+        assertSame(caller, singleThread)
+
+        val seen = ConcurrentHashMap<Long, AtomicInteger>()
+        assertNull(
+            runSeeds(first = 100L, count = 64, workers = 4) { seed ->
+                seen.computeIfAbsent(seed) { AtomicInteger(0) }.incrementAndGet()
+                null
+            },
+        )
+        assertEquals((100L until 164L).toSet(), seen.keys)
+        assertTrue(seen.values.all { it.get() == 1 })
+    }
+
+    private fun awaitWorkerIdle(ready: CountDownLatch, worker: AtomicReference<Thread>) {
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        val thread = worker.get()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (thread.state != Thread.State.WAITING && thread.state != Thread.State.TERMINATED) {
+            assertTrue("worker did not finish within 10 seconds", System.nanoTime() < deadline)
+            Thread.yield()
+        }
+    }
+
+    @Test
+    fun parallelSeedRunnerReportsLowestFailingSeedAndStopsClaimingNewSeeds() {
+        val seed10Started = CountDownLatch(1)
+        val seed11Ready = CountDownLatch(1)
+        val seed12Started = CountDownLatch(1)
+        val worker11 = AtomicReference<Thread>()
+        val claimed = AtomicInteger(0)
+
+        val failure =
+            runSeeds(first = 10L, count = 10_000, workers = 3) { seed ->
+                claimed.incrementAndGet()
+                when (seed) {
+                    10L -> {
+                        seed10Started.countDown()
+                        assertTrue(seed12Started.await(10, TimeUnit.SECONDS))
+                        awaitWorkerIdle(seed11Ready, worker11)
+                        "failed-10"
+                    }
+                    11L -> {
+                        worker11.set(Thread.currentThread())
+                        assertTrue(seed10Started.await(10, TimeUnit.SECONDS))
+                        assertTrue(seed12Started.await(10, TimeUnit.SECONDS))
+                        seed11Ready.countDown()
+                        "failed-11"
+                    }
+                    12L -> {
+                        seed12Started.countDown()
+                        awaitWorkerIdle(seed11Ready, worker11)
+                        null
+                    }
+                    else -> null
+                }
+            }
+
+        assertEquals(10L to "failed-10", failure)
+        assertEquals(3, claimed.get())
+    }
+
+    @Test
+    fun parallelSeedRunnerRethrowsLowestThrownErrorWithoutSwallowing() {
+        val seed20Started = CountDownLatch(1)
+        val seed21Ready = CountDownLatch(1)
+        val seed22Started = CountDownLatch(1)
+        val worker21 = AtomicReference<Thread>()
+        val claimed = AtomicInteger(0)
+        val error20 = AssertionError("seed 20 failed")
+        val error21 = AssertionError("seed 21 failed")
+
+        val caught =
+            try {
+                runSeeds<Unit>(first = 20L, count = 10_000, workers = 3) { seed ->
+                    claimed.incrementAndGet()
+                    when (seed) {
+                        20L -> {
+                            seed20Started.countDown()
+                            assertTrue(seed22Started.await(10, TimeUnit.SECONDS))
+                            awaitWorkerIdle(seed21Ready, worker21)
+                            throw error20
+                        }
+                        21L -> {
+                            worker21.set(Thread.currentThread())
+                            assertTrue(seed20Started.await(10, TimeUnit.SECONDS))
+                            assertTrue(seed22Started.await(10, TimeUnit.SECONDS))
+                            seed21Ready.countDown()
+                            throw error21
+                        }
+                        22L -> {
+                            seed22Started.countDown()
+                            awaitWorkerIdle(seed21Ready, worker21)
+                            null
+                        }
+                        else -> null
+                    }
+                }
+                null
+            } catch (error: AssertionError) {
+                error
+            }
+
+        assertSame(error20, caught)
+        assertEquals(3, claimed.get())
+    }
+
     @Test
     fun adversarialSequencesKeepTheInvariants() {
         // The launcher chooses the nightly's first seed before Gradle runs. Replay a failing seed
@@ -763,11 +1024,31 @@ class KeyboardModelTiersTest {
         val count = System.getProperty("tntmux.keyboardSeedCount")?.toInt() ?: 400
         require(count > 0 && first <= Long.MAX_VALUE - count) { "Invalid range of keyboard seeds" }
         println("keyboard seeds: $first to ${first + count - 1}")
-        for (seed in first until first + count) {
-            val steps = KeyboardSequences.generate(seed, length = 60)
-            val failure = KeyboardSequences.failure(seed, steps) ?: continue
-            val shortest = KeyboardSequences.shrink(seed, steps, failure.invariant)
-            fail("seed $seed: ${failure.message}\nshortened to ${shortest.size} steps: $shortest")
+        // JaCoCo updates shared static boolean[] probe arrays on every basic block, so running
+        // multiple threads in one instrumented JVM causes severe cache-line false sharing and slows
+        // the seed loop down. Parallelize when uninstrumented (for example, `testDebugUnitTest`).
+        val workers =
+            if (isJacocoInstrumented()) 1
+            else Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val failure =
+            runSeeds(first, count, workers) { seed ->
+                try {
+                    val steps = KeyboardSequences.generate(seed, length = 60)
+                    val violation = KeyboardSequences.failure(seed, steps) ?: return@runSeeds null
+                    AdversarialFailure(steps, violation)
+                } catch (error: Throwable) {
+                    error.addSuppressed(IllegalStateException("while running keyboard seed $seed"))
+                    throw error
+                }
+            }
+        if (failure != null) {
+            val (seed, details) = failure
+            val shortest =
+                KeyboardSequences.shrink(seed, details.steps, details.violation.invariant)
+            fail(
+                "seed $seed: ${details.violation.message}\n" +
+                    "shortened to ${shortest.size} steps: $shortest",
+            )
         }
     }
 }

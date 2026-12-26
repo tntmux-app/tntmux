@@ -6,6 +6,8 @@ import com.tntmux.core.testing.cellsOf
 import com.tntmux.core.testing.wide
 import com.tntmux.terminal.api.ProgramInput
 import com.tntmux.terminal.api.ProgramInput.Generic
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -1615,5 +1617,62 @@ class ProgramScreensTest {
             "a program without a copy of its own",
             Bash.copy(TextSelection(TextScreen(listOf("x"), 10, 0, 0), listOf(whole))),
         )
+    }
+
+    @Test
+    fun boxReaderMemoizationIsSafeAcrossConcurrentThreads() {
+        val cases =
+            listOf(
+                {
+                    Codex.input(
+                        TextScreen(listOf("› the quick brown", "  fox jumps"), 20, 1, 11, ::wide),
+                    )
+                } to line("the quick brown fox jumps"),
+                {
+                    Codex.input(
+                        TextScreen(listOf("› abcdefghijklmnopq", "  rstu now"), 20, 1, 10, ::wide),
+                    )
+                } to line("abcdefghijklmnopqrstu now"),
+                {
+                    ClaudeCode.input(
+                        TextScreen(
+                            listOf("❯\u00a0see https://exam", "  ple.com/x now"),
+                            20,
+                            1,
+                            15,
+                            ::wide,
+                        ),
+                    )
+                } to line("see https://example.com/x now"),
+                {
+                    ClaudeCode.input(
+                        TextScreen(
+                            listOf("❯\u00a0the quick fox is", "  here"),
+                            20,
+                            1,
+                            6,
+                            ::wide,
+                        ),
+                    )
+                } to line("the quick fox is here"),
+            )
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            val futures =
+                List(4) { worker ->
+                    pool.submit {
+                        repeat(200) { iteration ->
+                            val (read, expected) = cases[(worker + iteration) % cases.size]
+                            assertEquals(expected, read())
+                        }
+                    }
+                }
+            for (future in futures) {
+                future.get(30, TimeUnit.SECONDS)
+            }
+        } finally {
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(30, TimeUnit.SECONDS))
+        }
     }
 }

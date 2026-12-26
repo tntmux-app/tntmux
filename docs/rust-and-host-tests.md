@@ -127,12 +127,12 @@ check, is in [running CI yourself](ci.md#running-them-yourself).
 
 To run every host test, use `android/gradlew -p android :testHostDebug`, or
 `scripts/android/run-coverage.sh host` for the same tests under JaCoCo.
-`scripts/android/run-host-test.sh FILTER` runs one filter on a single-use
-Gradle, as the nightly does. Set `TNTMUX_FRESH_HOST_TESTS=1` with a focused test
-script or `run-coverage.sh` to rerun the selected test tasks. Gradle still
-reuses their compile inputs. Custom keyboard seeds and program recordings are
-inputs to the modules that read them. Each module's tests run in one JVM, and a
-test task stops after 12 minutes.
+`scripts/android/run-host-test.sh [--debug] FILTER` runs one filter on a
+single-use Gradle, as the nightly does (`--debug` skips JaCoCo). Set
+`TNTMUX_FRESH_HOST_TESTS=1` with a focused test script or `run-coverage.sh` to
+rerun the selected test tasks. Gradle still reuses their compile inputs. Custom
+keyboard seeds and program recordings are inputs to the modules that read them.
+Each module's tests run in one JVM, and a test task stops after 12 minutes.
 
 ### Host test pitfalls
 

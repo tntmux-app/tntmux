@@ -15,8 +15,9 @@ tasks.withType<Test>().configureEach {
     val count = keyboardSeedCount.orNull
     seed?.let { systemProperty("tntmux.keyboardSeed", it) }
     count?.let { systemProperty("tntmux.keyboardSeedCount", it) }
-    // The nightly 20,000-seed adversarial pass runs under JaCoCo and can exceed the 12-minute
-    // default task timeout on hosted 4-vCPU runners; acceptance.yml gives the step 30 minutes.
+    // Seeded runs can cover 20,000 seeds (or run single-threaded under JaCoCo via
+    // scripts/dev/test.py), so raise the 12-minute default task timeout to 25 minutes inside
+    // acceptance.yml's 30-minute step timeout.
     if (!seed.isNullOrBlank() || !count.isNullOrBlank()) timeout.set(Duration.ofMinutes(25))
 }
 
