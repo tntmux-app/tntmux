@@ -1,4 +1,4 @@
-//! Mouse input fixtures for the `application_scroll` contract tests.
+//! Mouse input fixtures for the `harness_openssh::application_scroll` contract tests.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MouseKind {

@@ -17,8 +17,6 @@
 //! down on drop.
 #![cfg(feature = "transport-russh")]
 
-mod transport_suite;
-
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -39,7 +37,7 @@ use tntmux_core::transport::{
     ExecStream, Host, KeyHolding, Password, RusshTransport, Transport, TransportError,
 };
 use tntmux_harness::{PW_USER, Sshd, TMUX_VERSIONS, USER};
-use tntmux_testkit::DEVICE_KEY_COMMENT;
+use tntmux_testkit::{DEVICE_KEY_COMMENT, transport_suite};
 
 fn transport_for(verifier: impl HostKeyVerifier + 'static) -> RusshTransport {
     RusshTransport::new(Arc::new(verifier))
@@ -249,7 +247,7 @@ async fn read_until(stream: &mut ExecStream, needle: &str, what: &str) -> String
 }
 
 /// The full behavior suite against one container (tmux 3.6), the
-/// parity bar: identical assertions to `transport_harness.rs`,
+/// parity bar: identical assertions to `harness_openssh/transport_harness.rs`,
 /// driven through russh.
 #[tokio::test]
 #[ignore = "harness: needs Docker and TNTMUX_DOCKER_HARNESS=1; run with --include-ignored"]

@@ -198,9 +198,9 @@ class RustCoverage(unittest.TestCase):
                     {
                         "reason": "compiler-artifact",
                         "manifest_path": "/repo/crates/tntmux-core/Cargo.toml",
-                        "target": {"name": "control_live", "kind": ["test"]},
+                        "target": {"name": "local_tmux", "kind": ["test"]},
                         "profile": {"test": True},
-                        "executable": "/t/deps/control_live-1",
+                        "executable": "/t/deps/local_tmux-1",
                     }
                 ),
                 json.dumps(
@@ -242,8 +242,8 @@ class RustCoverage(unittest.TestCase):
         )
         self.assertEqual(
             {
-                ("tntmux-core", "control_live"): (
-                    "/t/deps/control_live-1",
+                ("tntmux-core", "local_tmux"): (
+                    "/t/deps/local_tmux-1",
                     Path("/repo/crates/tntmux-core"),
                 )
             },
@@ -262,9 +262,9 @@ class RustCoverage(unittest.TestCase):
                     {
                         "reason": "compiler-artifact",
                         "manifest_path": "/repo/crates/tntmux-core/Cargo.toml",
-                        "target": {"name": "control_live", "kind": ["test"]},
+                        "target": {"name": "local_tmux", "kind": ["test"]},
                         "profile": {"test": True},
-                        "executable": "/t/deps/control_live-2",
+                        "executable": "/t/deps/local_tmux-2",
                     }
                 ),
             ]

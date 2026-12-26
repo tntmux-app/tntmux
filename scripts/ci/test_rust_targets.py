@@ -1,7 +1,9 @@
 """The ignored Rust tests are listed by what they need, and CI runs every one of them somewhere."""
 
+from pathlib import Path
 import re
 import shlex
+import tempfile
 import tomllib
 import unittest
 
@@ -46,7 +48,9 @@ def required_features(package, name):
         if target["name"] == name
         for feature in target.get("required-features", [])
     }
-    gate = FEATURE.search((crate / "tests" / (name + ".rs")).read_text())
+    gate = FEATURE.search(
+        (ROOT / rust_targets.target_source(ROOT, package, name)).read_text()
+    )
     if gate:
         features.add(gate.group(1))
     return features
@@ -203,6 +207,84 @@ class RustTargetTests(unittest.TestCase):
             cargo_features(plain) | {"tntmux-ffi/bindgen"},
             cargo_features(with_jvm),
         )
+
+    def test_scan_maps_directory_targets_and_rejects_helper_dirs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tests = root / "crates/tntmux-core/tests"
+            (tests / "harness_openssh").mkdir(parents=True)
+            (tests / "harness_openssh/main.rs").write_text("mod sub;\n")
+            (tests / "harness_openssh/sub.rs").write_text(
+                '#[test]\n#[ignore = "harness: x"]\nfn t() {}\n'
+            )
+            (tests / "helper_only").mkdir(parents=True)
+            (tests / "helper_only/mod.rs").write_text(
+                '#[test]\n#[ignore = "harness: y"]\nfn bad() {}\n'
+            )
+            self.assertEqual(
+                {
+                    ("tntmux-core", "harness_openssh"): {"harness"},
+                    ("tntmux-core", None): {"harness"},
+                },
+                rust_targets.scan(root),
+            )
+
+    def test_harness_test_modules_resolves_directory_target_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tests = root / "crates/tntmux-core/tests"
+            (tests / "harness_openssh").mkdir(parents=True)
+            (tests / "enter_gap_support").mkdir(parents=True)
+            (tests / "harness_openssh/main.rs").write_text(
+                '#[path = "../enter_gap_support/mod.rs"]\n'
+                "mod enter_gap_support;\n"
+                "mod sub;\n"
+            )
+            (tests / "harness_openssh/sub.rs").write_text(
+                "use crate::enter_gap_support;\n"
+            )
+            (tests / "enter_gap_support/mod.rs").write_text("pub fn ok() {}\n")
+            modules = list(rust_targets.harness_test_modules(root))
+            self.assertNotIn(None, modules)
+            self.assertIn("crates/tntmux-core/tests/harness_openssh/", modules)
+            self.assertIn(
+                "crates/tntmux-core/tests/harness_openssh/sub.rs", modules
+            )
+            self.assertIn(
+                "crates/tntmux-core/tests/enter_gap_support/mod.rs", modules
+            )
+            self.assertIn(
+                "crates/tntmux-core/tests/enter_gap_support/", modules
+            )
+
+    def test_harness_test_modules_flags_alternate_lookup_in_directory_submodule(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tests = root / "crates/tntmux-core/tests"
+            (tests / "harness_openssh").mkdir(parents=True)
+            (tests / "harness_openssh/main.rs").write_text("mod sub;\n")
+            (tests / "harness_openssh/sub.rs").write_text(
+                '#[path = "../../outside.rs"] mod bad;\n'
+            )
+            modules = list(rust_targets.harness_test_modules(root))
+            self.assertIn(None, modules)
+
+    def test_harness_test_modules_rejects_repo_root_path_targets(self):
+        for target in ("../../../..", "../../../../mod.rs"):
+            with (
+                self.subTest(target=target),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                tests = root / "crates/tntmux-core/tests"
+                (tests / "harness_openssh").mkdir(parents=True)
+                (tests / "harness_openssh/main.rs").write_text(
+                    f'#[path = "{target}"]\nmod root_escape;\n'
+                )
+                modules = list(rust_targets.harness_test_modules(root))
+                self.assertEqual([None], modules)
 
 
 if __name__ == "__main__":

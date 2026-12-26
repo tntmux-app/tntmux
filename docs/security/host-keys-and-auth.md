@@ -252,9 +252,10 @@ plain ASCII host, with no user info.
 ## Tests
 
 - **Desktop verifiers:** the adversarial unit tests in the core's `hostkey`
-  module, and `crates/tntmux-core/tests/hostkey_openssh.rs`, which checks
-  fingerprints against `ssh-keygen -lf`, hashed entries against `ssh-keygen -H`,
-  and, on a live test host, Tailscale's distributed keys against `ssh-keyscan`.
+  module, and `crates/tntmux-core/tests/live_openssh/hostkey_openssh.rs`, which
+  checks fingerprints against `ssh-keygen -lf`, hashed entries against
+  `ssh-keygen -H`, and, on a live test host, Tailscale's distributed keys
+  against `ssh-keyscan`.
 - **Android pin store:** device tests show that a first contact pins exactly one
   entry and a cancel writes nothing. A mismatch shows the hard-fail screen with
   no way to connect, and a key-type downgrade shows the warning variant. A reset
@@ -268,6 +269,6 @@ plain ASCII host, with no user info.
 
 ```sh
 cargo test --locked -p tntmux-core --features desktop-tools --lib hostkey
-cargo test --locked -p tntmux-core --features desktop-tools --test hostkey_openssh
+cargo test --locked -p tntmux-core --features desktop-tools --test live_openssh hostkey_openssh::
 cargo test --locked -p tntmux-core --features transport-russh --lib transport::russh::
 ```

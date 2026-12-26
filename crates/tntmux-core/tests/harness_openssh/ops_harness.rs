@@ -2,15 +2,13 @@
 //! FFI uses, on the oldest and newest tmux the Docker harness builds. Hostile names prove that neither
 //! the shell nor tmux format expansion rewrites user text.
 
-mod ops_support;
-
 use std::sync::Arc;
 
-use ops_support::HOSTILE;
 use tntmux_core::client::CoreClient;
 use tntmux_core::ops;
 use tntmux_core::transport::{Host, OpenSshTransport};
 use tntmux_harness::Sshd;
+use tntmux_testkit::ops::HOSTILE;
 
 /// The FFI path: `CoreClient::exec_tmux` over real SSH on minimum/current tmux.
 #[tokio::test]

@@ -20,7 +20,7 @@
 //!
 //! Its live tests are `#[ignore]`d: they run with `--include-ignored` and
 //! `TNTMUX_TEST_HOST`, and fail without it. Live-host serialization matches
-//! `transport_remote.rs` (in-process mutex + cross-binary flock).
+//! `live_openssh/transport_remote.rs` (in-process mutex + cross-binary flock).
 //! Remote tmux state lives on dedicated `-L tntmux-transport-*` sockets, torn
 //! down with `kill-server` on that socket only.
 use std::path::{Path, PathBuf};
@@ -47,7 +47,7 @@ fn test_host() -> String {
         .expect("set TNTMUX_TEST_HOST: this live test runs only against a configured host")
 }
 
-/// Same serialization discipline as `transport_remote.rs`.
+/// Same serialization discipline as `live_openssh/transport_remote.rs`.
 static REMOTE_HOST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 struct RemoteGuard {

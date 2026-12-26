@@ -114,8 +114,11 @@ HARNESS_FILES = {
     "Cargo.lock",
     "rust-toolchain.toml",
     "crates/tntmux-core/Cargo.toml",
+    "crates/tntmux-testkit/src/enter_gap.rs",
+    "crates/tntmux-testkit/src/ops.rs",
+    "crates/tntmux-testkit/src/transport_suite.rs",
     *(
-        f"crates/{package}/tests/{name}.rs"
+        rust_targets.target_source(ROOT, package, name).as_posix()
         for package, names in rust_targets.HARNESS.items()
         for name in names
     ),

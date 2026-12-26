@@ -100,7 +100,7 @@ jobs:
       # The tests that drive the pinned tmux installed above: ignored by a plain
       # `cargo test`, as the harness's are.
       - name: Local tmux tests
-        run: exec python3 scripts/ci/measure.py run local-tmux -- cargo test -p tntmux-core --test control_live --test control_model_live --test ops_live --locked -- --include-ignored
+        run: exec python3 scripts/ci/measure.py run local-tmux -- cargo test -p tntmux-core --test local_tmux --locked -- --include-ignored
 
       # The sshd-in-Docker harness: a pinned base image and the tmux matrix, built from source.
       - name: Cache Docker harness image
@@ -138,7 +138,7 @@ jobs:
         run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS harness-smoke -- cargo test -p tntmux-harness --locked -- --include-ignored --nocapture
 
       - name: Transport conformance vs harness
-        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS transport-openssh -- cargo test -p tntmux-core --features desktop-tools --test transport_harness --test output_visibility --test enter_gap_harness --test application_scroll --test capture_restore --test window_sizing --test ops_harness --locked -- --include-ignored --nocapture
+        run: TNTMUX_DOCKER_HARNESS=1 exec python3 scripts/ci/measure.py run --require-env TNTMUX_DOCKER_HARNESS transport-openssh -- cargo test -p tntmux-core --features desktop-tools --test harness_openssh --locked -- --include-ignored --nocapture
 
       # The russh transport: clippy and its unit tests with the feature on, then the same parity suite the
       # OpenSSH transport passes, plus host-key and auth negatives, against the harness.

@@ -3,16 +3,14 @@
 //! owns a private socket and `TMUX_TMPDIR`; hostile names prove that
 //! neither the shell nor tmux format expansion rewrites user text.
 
-mod ops_support;
-
 use std::path::PathBuf;
 use std::process::Command;
 
-use ops_support::HOSTILE;
 use tntmux_core::client::CoreError;
 use tntmux_core::control::frame::SessionId;
 use tntmux_core::ops::{self, SessionIdentity};
 use tntmux_core::transport::{ExecOutput, remote_command};
+use tntmux_testkit::ops::HOSTILE;
 
 struct Sandbox {
     dir: PathBuf,

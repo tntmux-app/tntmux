@@ -6,12 +6,11 @@
 //! (`scripts/harness/build-image.sh`). No live host, no shared state:
 //! containers are per-test and torn down on drop.
 
-mod transport_suite;
-
 use std::sync::Arc;
 
 use tntmux_core::transport::{Connection, Host, OpenSshTransport, Transport};
 use tntmux_harness::Sshd;
+use tntmux_testkit::transport_suite;
 
 fn transport_for(sshd: &Sshd, tag: &str) -> OpenSshTransport {
     let dir = std::env::temp_dir().join(format!(

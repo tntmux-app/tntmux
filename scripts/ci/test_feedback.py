@@ -3,6 +3,7 @@ import copy
 import contextlib
 import io
 import os
+import posixpath
 import re
 from pathlib import Path
 import subprocess
@@ -528,7 +529,7 @@ class FeedbackTests(unittest.TestCase):
                 },
             ),
             (
-                ["crates/tntmux-core/tests/control_live.rs"],
+                ["crates/tntmux-core/tests/local_tmux/control_live.rs"],
                 {"rust-coverage", "coverage"},
                 {"rust-harness"},
             ),
@@ -559,7 +560,7 @@ class FeedbackTests(unittest.TestCase):
             (
                 [
                     "crates/tntmux-core/src/client/actor.rs",
-                    "crates/tntmux-core/tests/output_visibility.rs",
+                    "crates/tntmux-core/tests/harness_openssh/output_visibility.rs",
                 ],
                 {"rust-harness", "coverage"},
                 {"rust-coverage"},
@@ -600,12 +601,24 @@ class FeedbackTests(unittest.TestCase):
                 {"rust-coverage"},
             ),
             (
-                ["crates/tntmux-core/tests/transport_harness.rs"],
+                [
+                    "crates/tntmux-core/tests/harness_openssh/transport_harness.rs"
+                ],
                 {"rust-harness"},
                 {"rust-coverage"},
             ),
             (
-                ["crates/tntmux-core/tests/transport_suite/mod.rs"],
+                ["crates/tntmux-testkit/src/enter_gap.rs"],
+                {"rust-harness"},
+                {"rust-coverage"},
+            ),
+            (
+                ["crates/tntmux-testkit/src/ops.rs"],
+                {"rust-harness"},
+                {"rust-coverage"},
+            ),
+            (
+                ["crates/tntmux-testkit/src/transport_suite.rs"],
                 {"rust-harness"},
                 {"rust-coverage"},
             ),
@@ -1264,29 +1277,40 @@ class FeedbackTests(unittest.TestCase):
             self.assertTrue((root / entry).exists(), entry)
         for package, names in feedback.rust_targets.HARNESS.items():
             for name in names:
-                source = (
-                    root / "crates" / package / "tests" / f"{name}.rs"
-                ).read_text()
-                for module in re.findall(
-                    r"^\s*(?:pub\s+)?mod\s+(\w+)\s*;", source, re.M
+                source_path = feedback.rust_targets.target_source(
+                    root, package, name
+                )
+                source = (root / source_path).read_text()
+                for item in feedback.rust_targets.MODULE_ITEM.finditer(
+                    feedback.rust_targets.without_comments(source)
                 ):
-                    folder, file = (
-                        f"crates/{package}/tests/{module}/mod.rs",
-                        f"crates/{package}/tests/{module}.rs",
-                    )
-                    with self.subTest(target=name, module=module):
-                        self.assertTrue(
-                            feedback.harness_change(
-                                [folder if (root / folder).exists() else file]
-                            )
+                    if not (module := item["module"]):
+                        continue
+                    if explicit := feedback.rust_targets.MODULE_PATH.search(
+                        item["attributes"]
+                    ):
+                        target = posixpath.normpath(
+                            (
+                                source_path.parent
+                                / (explicit[1] or explicit[3])
+                            ).as_posix()
                         )
+                    else:
+                        folder = (
+                            source_path.parent / module / "mod.rs"
+                        ).as_posix()
+                        file = (source_path.parent / f"{module}.rs").as_posix()
+                        target = folder if (root / folder).exists() else file
+                    with self.subTest(target=name, module=module):
+                        self.assertTrue((root / target).exists(), target)
+                        self.assertTrue(feedback.harness_change([target]))
 
     def test_harness_selection_follows_a_new_support_module_declaration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             tests = Path("crates/tntmux-core/tests")
             (root / tests).mkdir(parents=True)
-            (root / tests / "enter_gap_harness.rs").write_text(
+            (root / tests / "transport_russh.rs").write_text(
                 "pub(crate) mod shared_reader;\n"
             )
             with patch.object(feedback, "ROOT", root):
@@ -1302,12 +1326,62 @@ class FeedbackTests(unittest.TestCase):
                     feedback.harness_change([str(tests / "unrelated.rs")])
                 )
 
+    def test_harness_selection_follows_directory_target_submodules_and_helpers(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tests = Path("crates/tntmux-core/tests")
+            (root / tests / "harness_openssh").mkdir(parents=True)
+            (root / tests / "enter_gap_support").mkdir(parents=True)
+            (root / tests / "harness_openssh" / "main.rs").write_text(
+                '#[path = "../enter_gap_support/mod.rs"]\n'
+                "mod enter_gap_support;\n"
+                "mod output_visibility;\n"
+            )
+            (
+                root / tests / "harness_openssh" / "output_visibility.rs"
+            ).write_text("fn helper() {}\n")
+            (root / tests / "enter_gap_support" / "mod.rs").write_text(
+                "pub fn assert_enter_gaps() {}\n"
+            )
+            with patch.object(feedback, "ROOT", root):
+                self.assertTrue(
+                    feedback.harness_change(
+                        [
+                            str(
+                                tests
+                                / "harness_openssh"
+                                / "output_visibility.rs"
+                            )
+                        ]
+                    )
+                )
+                self.assertTrue(
+                    feedback.harness_change(
+                        [str(tests / "harness_openssh" / "new_submodule.rs")]
+                    )
+                )
+                self.assertTrue(
+                    feedback.harness_change(
+                        [str(tests / "enter_gap_support" / "mod.rs")]
+                    )
+                )
+                self.assertTrue(
+                    feedback.harness_change(
+                        [str(tests / "enter_gap_support" / "extra.rs")]
+                    )
+                )
+                self.assertFalse(
+                    feedback.harness_change([str(tests / "unrelated.rs")])
+                )
+
     def test_harness_support_modules_follow_attributes_and_explicit_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             tests = Path("crates/tntmux-core/tests")
             (root / tests).mkdir(parents=True)
-            (root / tests / "enter_gap_harness.rs").write_text(
+            (root / tests / "transport_russh.rs").write_text(
                 "#[cfg(unix)] mod unix_reader; mod r#raw_reader;\n"
                 '#[cfg(unix)]\n#[path = "shared/gap.rs"]\n/// Reader used by the gap proof.\n'
                 "/* Outer /* inner */ comment. */ pub(crate) mod gap;\n"
@@ -1359,7 +1433,7 @@ class FeedbackTests(unittest.TestCase):
             tests = Path("crates/tntmux-core/tests")
             shared = tests / "shared"
             (root / shared).mkdir(parents=True)
-            (root / tests / "enter_gap_harness.rs").write_text(
+            (root / tests / "transport_russh.rs").write_text(
                 '#[path = "shared/gap.rs"] mod gap;\n'
             )
             (root / shared / "gap.rs").write_text("mod child;\n")
@@ -1390,7 +1464,7 @@ class FeedbackTests(unittest.TestCase):
                 root = Path(directory)
                 tests = root / "crates/tntmux-core/tests"
                 (tests / "support").mkdir(parents=True)
-                (tests / "enter_gap_harness.rs").write_text(source)
+                (tests / "transport_russh.rs").write_text(source)
                 (tests / "support/mod.rs").write_text(helper)
                 with patch.object(feedback, "ROOT", root):
                     self.assertTrue(

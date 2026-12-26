@@ -205,13 +205,14 @@ to a DNS/tailnet host reachable via `ssh` (not an alias or `user@host`) and pass
 `--include-ignored`:
 
 ```sh
-TNTMUX_TEST_HOST=my-host cargo test -p tntmux-core --features desktop-tools --test transport_remote --locked -- --include-ignored
+TNTMUX_TEST_HOST=my-host cargo test -p tntmux-core --features desktop-tools --test live_openssh --locked -- --include-ignored
 ```
 
-- **`transport_remote`:** runs OpenSSH against an isolated temporary tmux socket
-  and cleans it up.
-- **`hostkey_openssh`:** verifies `tailscale status --json` and `ssh-keyscan`
-  host keys through the desktop tailnet verifier (requires `tailscale`).
+- **`live_openssh`:** runs the OpenSSH remote transport, control-mode
+  conformance, Tailscale discovery, host-key (`ssh-keyscan` and `tailscale
+  status --json`), and session-ops suites against isolated temporary tmux
+  sockets and cleans them up. Filter to one module (for example,
+  `transport_remote::` or `hostkey_openssh::`) to run a subset.
 - **`transport_russh_live`** (`--features transport-russh,desktop-tools`): tests
   Tailscale SSH on port 22 (run with `env -u SSH_AUTH_SOCK`) and OpenSSH agent
   auth on port 2222 via `<host>-openssh`.

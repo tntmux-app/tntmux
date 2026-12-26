@@ -10,7 +10,7 @@
 //! default socket), and teardown runs even when the scenario panics.
 //!
 //! The invariants asserted here are the SAME ones the local live suite
-//! (`control_model_live.rs`) pins down: local and live results must be
+//! (`local_tmux/control_model_live.rs`) pins down: local and live results must be
 //! identical.
 
 use std::collections::VecDeque;
