@@ -81,6 +81,7 @@ class ContributorChecksTest(unittest.TestCase):
         paths = [
             "scripts/check-repo-policy.py",
             "scripts/ci/check-workflows.sh",
+            "scripts/ci/codeql_select.py",
             "scripts/ci/lint.py",
             ".vale.ini",
             ".vale/styles/TNTmux/Todo.yml",

@@ -43,6 +43,7 @@
 /scripts/ci/rust_coverage.py    @tntmux-app/maintainers
 /scripts/ci/coverage_gate.py    @tntmux-app/maintainers
 /scripts/ci/check-workflows.sh   @tntmux-app/maintainers
+/scripts/ci/codeql_select.py     @tntmux-app/maintainers
 /scripts/ci/lint.py             @tntmux-app/maintainers
 /.vale.ini                        @tntmux-app/maintainers
 /.vale/                          @tntmux-app/maintainers
