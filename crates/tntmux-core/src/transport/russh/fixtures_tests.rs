@@ -120,11 +120,10 @@ pub(super) async fn serve_once<H: russh::server::Handler + Send + 'static>(
         "",
     )
     .unwrap();
-    let config = Arc::new(russh::server::Config {
-        keys: vec![key],
-        auth_rejection_time: Duration::ZERO,
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.keys = vec![key];
+    config.auth_rejection_time = Duration::ZERO;
+    let config = Arc::new(config);
     let server = tntmux_testkit::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
         if let Ok(session) = russh::server::run_stream(config, socket, handler).await {

@@ -216,7 +216,7 @@ impl Transport for RusshTransport {
         let worker = tokio::spawn(async move {
             let failed = heartbeat(
                 || async {
-                    // russh 0.65.1 ignores cancellation of its ping reply
+                    // russh 0.67.1 ignores cancellation of its ping reply
                     // oneshot. A successful return alone is not liveness.
                     heartbeat_handle.send_ping().await.is_ok() && !heartbeat_handle.is_closed()
                 },
@@ -274,7 +274,7 @@ const PREFERRED_COMPRESSION: &[russh::compression::Name] = &[
 ///
 /// `ssh-rsa` (RSA with SHA-1) is filtered from the offer list: OpenSSH
 /// turned it off client-side in 8.8, and it is the only weak default in
-/// russh 0.65.1's `Preferred::DEFAULT` (`Algorithm::Rsa { hash: None }`,
+/// russh 0.67.1's `Preferred::DEFAULT` (`Algorithm::Rsa { hash: None }`,
 /// negotiation.rs). Honest RSA servers negotiate rsa-sha2-256/512, so
 /// RSA host-key pins keep working: pinning is blob equality, and the
 /// presented key is unchanged by the signature algorithm.
@@ -291,28 +291,30 @@ const PREFERRED_COMPRESSION: &[russh::compression::Name] = &[
 /// leads; servers without compression (such as Tailscale SSH) negotiate
 /// `none`. russh's default offers `none` first, which every server
 /// accepts, so compression was never used.
+///
+/// `max_channels` keeps russh's default (`1024`), which covers TNTmux's
+/// multiplexed exec and control channels while bounding server-initiated opens.
 fn client_config() -> russh::client::Config {
-    russh::client::Config {
-        nodelay: true,
-        // Replaced by the transport's single demand-gated connection heartbeat.
-        keepalive_interval: None,
-        limits: russh::Limits::new(1 << 30, 1 << 30, Duration::MAX),
-        preferred: russh::Preferred {
-            // CA-based host identity is outside TNTmux's locked trust model.
-            // Keep this explicit rather than inheriting an upstream default.
-            host_key_certificates: std::borrow::Cow::Borrowed(&[]),
-            key: russh::Preferred::DEFAULT
-                .key
-                .iter()
-                .filter(|a| !matches!(a, russh::keys::Algorithm::Rsa { hash: None }))
-                .cloned()
-                .collect::<Vec<_>>()
-                .into(),
-            compression: std::borrow::Cow::Borrowed(PREFERRED_COMPRESSION),
-            ..russh::Preferred::DEFAULT
-        },
-        ..Default::default()
-    }
+    let mut config = russh::client::Config::default();
+    config.nodelay = true;
+    // Replaced by the transport's single demand-gated connection heartbeat.
+    config.keepalive_interval = None;
+    config.limits = russh::Limits::new(1 << 30, 1 << 30, Duration::MAX);
+    config.preferred = russh::Preferred {
+        // CA-based host identity is outside TNTmux's locked trust model.
+        // Keep this explicit rather than inheriting an upstream default.
+        host_key_certificates: std::borrow::Cow::Borrowed(&[]),
+        key: russh::Preferred::DEFAULT
+            .key
+            .iter()
+            .filter(|a| !matches!(a, russh::keys::Algorithm::Rsa { hash: None }))
+            .cloned()
+            .collect::<Vec<_>>()
+            .into(),
+        compression: std::borrow::Cow::Borrowed(PREFERRED_COMPRESSION),
+        ..russh::Preferred::DEFAULT
+    };
+    config
 }
 
 /// Whether a key exchange negotiated compression in either direction.
