@@ -11,6 +11,11 @@ import com.tntmux.core.connections.toCore
 import com.tntmux.core.data.CollectionRepository
 import com.tntmux.core.data.HostRepository
 import com.tntmux.core.data.PreferencesRepository
+import com.tntmux.core.model.ConfigBackup
+import com.tntmux.core.model.ConfigBackupCodec
+import com.tntmux.core.model.ConfigImportMode
+import com.tntmux.core.model.ConfigImportOutcome
+import com.tntmux.core.model.ConfigImportPlan
 import com.tntmux.core.model.DesktopViewport
 import com.tntmux.core.model.HostCatalog
 import com.tntmux.core.model.MAX_SESSION_COLORS
@@ -24,6 +29,7 @@ import com.tntmux.core.model.TileRect
 import com.tntmux.core.model.barColorChoice
 import com.tntmux.core.model.connectionFingerprint
 import com.tntmux.core.model.matchesHost
+import com.tntmux.core.model.planConfigImport
 import com.tntmux.core.model.raised
 import com.tntmux.core.model.rememberedName
 import com.tntmux.core.model.withTileBounds
@@ -34,7 +40,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -45,6 +53,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 data class CollectionState(
@@ -80,6 +89,8 @@ class CollectionCoordinator(
     private val clients: TmuxClientService,
     /** The sessions the benchmark's seed lists ([benchSeed]). */
     internal val sessions: SessionService,
+    /** Invoked best-effort after a Replace commit with the surviving host IDs. */
+    private val onReplaceHostsRetained: suspend (Set<String>) -> Unit = {},
 ) : WorkspaceCommands {
     private val mutex = Mutex()
     private val collectionState = MutableStateFlow(CollectionState())
@@ -133,6 +144,7 @@ class CollectionCoordinator(
     private var entered = false
     private var foreground = false
     private var connectRequested = false
+    private var importing = false
     private var generation = 0L
     private var exitJob: Job? = null
     private var pendingConnect: Job? = null
@@ -297,6 +309,7 @@ class CollectionCoordinator(
                     check(admission == generation && !state.value.exiting) {
                         "Finish Exit before changing the workspace"
                     }
+                    if (importing) return@withLock false
                     block()
                     admission == generation
                 }
@@ -320,7 +333,7 @@ class CollectionCoordinator(
     private suspend fun connectAll() {
         val admission = generation
         if (state.value.exiting) return
-        if (!canConnect()) {
+        if (importing || !canConnect()) {
             connectRequested = entered
             return
         }
@@ -907,4 +920,166 @@ class CollectionCoordinator(
             }
         problem
     }
+
+    private suspend fun <T> onCoordinatorScope(block: suspend () -> T): T = outliving {
+        try {
+            Result.success(block())
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            Result.failure(error)
+        }
+    }
+        .await()
+        .getOrThrow()
+
+    override suspend fun exportConfig(): ByteArray = onCoordinatorScope {
+        val admission = generation
+        val (catalog, saved, prefs) =
+            mutex.withLock {
+                if (importing) throw ConfigTransferUnavailableException()
+                requireWorkspaceReady(admission)
+                Triple(
+                    hosts.snapshot(),
+                    state.value.saved!!,
+                    settingsState.value.preferences.copy(autoSendCrashReports = false),
+                )
+            }
+        withContext(Dispatchers.Default) { ConfigBackupCodec.encode(catalog, saved, prefs) }
+    }
+
+    override suspend fun importConfig(
+        backup: ConfigBackup,
+        mode: ConfigImportMode,
+    ): ConfigImportOutcome = onCoordinatorScope {
+        val admission = generation
+        val drain = mutex.withLock {
+            if (importing) throw ConfigTransferUnavailableException()
+            requireWorkspaceReady(admission)
+            if (mode == ConfigImportMode.REPLACE) {
+                // Pre-validate all three planned documents before retiring live tiles.
+                planConfigImport(
+                    currentHosts = hosts.snapshot(),
+                    currentWorkspace = state.value.saved!!,
+                    currentPreferences = settingsState.value.preferences,
+                    backup = backup,
+                    mode = mode,
+                    newId = newId,
+                )
+                importing = true
+                if (runtime.isNotEmpty()) {
+                    runtime.clear()
+                    runtimeChanged()
+                }
+                workspace.disconnectAll()
+            } else {
+                importing = true
+                null
+            }
+        }
+        try {
+            // Await connection drain outside the mutex so a concurrent Exit cannot deadlock on
+            // ExitBarrier.
+            drain?.join()
+            mutex.withLock {
+                requireWorkspaceReady(admission)
+                if (mode == ConfigImportMode.REPLACE) {
+                    check(workspace.state.value.phase == WorkspacePhase.IDLE) {
+                        workspace.state.value.error
+                            ?: "Connections could not be closed safely. Retry."
+                    }
+                }
+                val outcome =
+                    try {
+                        val previousHosts = hosts.snapshot()
+                        val previousWorkspace = state.value.saved!!
+                        val previousPreferences = settingsState.value.preferences
+                        val plan =
+                            planConfigImport(
+                                currentHosts = previousHosts,
+                                currentWorkspace = previousWorkspace,
+                                currentPreferences = previousPreferences,
+                                backup = backup,
+                                mode = mode,
+                                newId = newId,
+                            )
+                        val (savedPreferences, savedCollection) =
+                            commitConfigImport(previousHosts, previousPreferences, plan)
+                        if (mode == ConfigImportMode.REPLACE) {
+                            val retainedIds = plan.hosts.mapTo(HashSet()) { it.id }
+                            withContext(NonCancellable) {
+                                try {
+                                    onReplaceHostsRetained(retainedIds)
+                                } catch (error: Exception) {
+                                    if (error is CancellationException) throw error
+                                }
+                            }
+                        }
+                        settingsState.value =
+                            settingsState.value.copy(preferences = savedPreferences)
+                        if (mode == ConfigImportMode.REPLACE) mutableReveal.value = null
+                        mutableState.value =
+                            state.value.copy(
+                                saved = savedCollection,
+                                error = null,
+                                attention =
+                                    if (mode == ConfigImportMode.REPLACE) emptyMap()
+                                    else state.value.attention,
+                                fullscreenScales = emptyMap(),
+                            )
+                        if (mode == ConfigImportMode.MERGE) {
+                            (previousWorkspace.fullscreenPresentationSet() -
+                                    savedCollection.fullscreenPresentationSet())
+                                .forEach { controller(it)?.presentGrid(null) }
+                        }
+                        plan.outcome
+                    } catch (error: Exception) {
+                        if (mode == ConfigImportMode.REPLACE) {
+                            importing = false
+                            try {
+                                connectAll()
+                            } catch (reconnectError: Exception) {
+                                if (reconnectError is CancellationException) throw reconnectError
+                            }
+                        }
+                        throw error
+                    }
+                importing = false
+                connectAll()
+                outcome
+            }
+        } finally {
+            importing = false
+        }
+    }
+
+    private fun requireWorkspaceReady(admission: Long) {
+        if (admission != generation || state.value.exiting || state.value.saved == null) {
+            throw ConfigTransferUnavailableException()
+        }
+    }
+
+    private suspend fun commitConfigImport(
+        previousHosts: HostCatalog,
+        previousPreferences: SavedPreferences,
+        plan: ConfigImportPlan,
+    ): Pair<SavedPreferences, SavedCollection> =
+        withContext(NonCancellable) {
+            hosts.replaceAll(plan.hosts)
+            val savedPreferences =
+                try {
+                    preferences.update { plan.preferences }
+                } catch (error: Exception) {
+                    runCatching { hosts.replaceAll(previousHosts.hosts) }
+                    throw error
+                }
+            val savedCollection =
+                try {
+                    repository.update { plan.workspace }
+                } catch (error: Exception) {
+                    runCatching { preferences.update { previousPreferences } }
+                    runCatching { hosts.replaceAll(previousHosts.hosts) }
+                    throw error
+                }
+            savedPreferences to savedCollection
+        }
 }

@@ -73,6 +73,7 @@ import com.tntmux.feature.settings.AboutDocumentKind
 import com.tntmux.feature.settings.AboutDocumentScreen
 import com.tntmux.feature.settings.AboutScreen
 import com.tntmux.feature.settings.BugReportScreen
+import com.tntmux.feature.settings.ConfigTransferUiState
 import com.tntmux.feature.settings.CrashSendStatus
 import com.tntmux.feature.settings.ExtraKeysEditor
 import com.tntmux.feature.settings.KeyShortcutsEditor
@@ -290,6 +291,8 @@ fun TntmuxNavigation(
     serviceForeground: () -> Boolean = { false },
     /** Optional on-device crash coordinator for listing and viewing local crash reports. */
     crashes: AppCrashCoordinator? = null,
+    /** App-scoped configuration export/import controller surviving rotation and Back. */
+    configTransfer: AppConfigTransferController? = null,
 ) {
     val hostsState by hostsViewModel.state.collectAsState()
     val sshKeysState by sshKeysViewModel.state.collectAsState()
@@ -484,6 +487,7 @@ fun TntmuxNavigation(
                         NavEntry(key) {
                             SettingsRouteDestination(
                                 settings = collection.settings,
+                                configTransfer = configTransfer,
                                 onBack = goBack,
                                 onDone = returnToDesktop,
                                 onSupport = { pushDistinctRoute(backStack, SupportRoute) },
@@ -571,6 +575,7 @@ fun TntmuxNavigation(
 @Composable
 private fun SettingsRouteDestination(
     settings: SettingsRepository,
+    configTransfer: AppConfigTransferController?,
     onBack: () -> Unit,
     onDone: () -> Unit,
     onSupport: () -> Unit,
@@ -579,6 +584,7 @@ private fun SettingsRouteDestination(
 ) {
     var editingExtraKeys by rememberSaveable { mutableStateOf(false) }
     var editingShortcuts by rememberSaveable { mutableStateOf(false) }
+    val transferPair = configTransfer?.let { rememberAppConfigTransfer(it) }
     RouteScaffold(
         title = stringResource(UiR.string.settings),
         onBack = onBack,
@@ -591,6 +597,8 @@ private fun SettingsRouteDestination(
             onSupport = onSupport,
             onAbout = onAbout,
             onSshKeys = onSshKeys,
+            configTransfer = transferPair?.first ?: ConfigTransferUiState(),
+            configTransferActions = transferPair?.second,
         )
     }
     if (editingExtraKeys || editingShortcuts) {

@@ -168,6 +168,14 @@ internal class AppGraph(
     val tileReconnector: TileReconnector by lazy {
         TileReconnector(collection, sessionService, targetService, mainScope)
     }
+    /** One configuration transfer controller per app: outlives rotation and Back navigation. */
+    val configTransfer: AppConfigTransferController by lazy {
+        AppConfigTransferController(
+            collection,
+            context.applicationContext.contentResolver,
+            mainScope,
+        )
+    }
     /** The collection's Exit write, which the workspace waits for before it reports idle. */
     private val exitBarrier = ExitBarrier()
     /**
@@ -224,6 +232,9 @@ internal class AppGraph(
                 exitBarrier,
                 clients = clientService,
                 sessions = sessionService,
+                onReplaceHostsRetained = { retainedIds ->
+                    passwordRepository.retainPasswords(retainedIds)
+                },
             )
             .also { coordinator ->
                 combine(

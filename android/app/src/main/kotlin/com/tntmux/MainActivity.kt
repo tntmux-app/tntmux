@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity() {
                         energy = services.energy,
                         serviceForeground = { services.workspace.hasForegroundOwner },
                         crashes = services.crashes,
+                        configTransfer = services.configTransfer,
                     )
                 }
             }

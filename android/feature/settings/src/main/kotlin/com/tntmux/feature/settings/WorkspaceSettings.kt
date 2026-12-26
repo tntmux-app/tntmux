@@ -61,6 +61,8 @@ fun WorkspaceSettingsScreen(
     onSupport: () -> Unit,
     onAbout: () -> Unit,
     onSshKeys: () -> Unit,
+    configTransfer: ConfigTransferUiState = ConfigTransferUiState(),
+    configTransferActions: ConfigTransferActions? = null,
 ) {
     val state by settings.state.collectAsState()
     val preferencePending = remember { mutableStateOf(false) }
@@ -193,6 +195,13 @@ fun WorkspaceSettingsScreen(
                 onClick = onSshKeys,
             )
         }
+        if (configTransferActions != null) {
+            ConfigTransferSection(
+                state = configTransfer,
+                editable = state.editable,
+                actions = configTransferActions,
+            )
+        }
         FrameRateSettings(
             state.preferences,
             editable,
@@ -221,6 +230,17 @@ fun WorkspaceSettingsScreen(
                 onClick = onAbout,
             )
         }
+    }
+    val pendingImport = configTransfer.pendingImport
+    if (configTransferActions != null && pendingImport != null) {
+        ConfigImportPreviewDialog(
+            summary = pendingImport,
+            mode = configTransfer.importMode,
+            busy = configTransfer.busy,
+            onSelectMode = configTransferActions.onSelectImportMode,
+            onConfirm = configTransferActions.onConfirmImport,
+            onDismiss = configTransferActions.onDismissImport,
+        )
     }
 }
 
@@ -443,7 +463,7 @@ internal fun SettingSwitch(
 }
 
 @Composable
-private fun SettingActionRow(
+internal fun SettingActionRow(
     title: String,
     summary: String,
     action: String,

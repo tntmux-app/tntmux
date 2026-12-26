@@ -47,8 +47,10 @@ data class CollectionDocument(
     val preferencesToMigrate: SavedPreferences? = null,
 ) {
     companion object {
-        fun decode(bytes: ByteArray): CollectionDocument {
-            var document = parseWorkspaceDocument(bytes)
+        fun decode(bytes: ByteArray): CollectionDocument = decode(parseWorkspaceDocument(bytes))
+
+        internal fun decode(root: JsonObject): CollectionDocument {
+            var document = root
             // The first format also allowed the schema field to be absent.
             var version =
                 document["schema"]?.let { element ->

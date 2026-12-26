@@ -408,6 +408,67 @@ class SavedCredentialsTest {
             }
         }
     }
+
+    @Test
+    fun retainPasswordsPrunesUnretainedHostsKeepsTokenAndReportsCorruptStore(): Unit = runBlocking {
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val secretFile = temporaryFolder.newFolder("retain-passwords").resolve("secrets.json")
+            val repository =
+                DataStoreTokenRepository(
+                    DataStoreFactory.create(
+                        serializer = SecretSettingsSerializer,
+                        scope = dataStoreScope,
+                        produceFile = { secretFile },
+                    ),
+                    RecordingCipher(),
+                )
+            repository.saveToken("tskey-api-secret")
+            repository.savePassword("host-a", "alpha-secret")
+            repository.savePassword("host-b", "beta-secret")
+
+            // Retaining all existing IDs is a no-op.
+            repository.retainPasswords(setOf("host-a", "host-b"))
+            assertEquals("alpha-secret", repository.readPassword("host-a"), "host-a kept")
+            assertEquals("beta-secret", repository.readPassword("host-b"), "host-b kept")
+
+            // Pruning drops unretained hosts while preserving retained passwords and token.
+            repository.retainPasswords(setOf("host-a"))
+            assertEquals("alpha-secret", repository.readPassword("host-a"), "retained password")
+            assertEquals(null, repository.readPassword("host-b"), "pruned password")
+            assertEquals("tskey-api-secret", repository.readToken(), "token preserved")
+
+            // Corrupt store surfaces PasswordStoreCorrupt.
+            val corruptStore =
+                object : DataStore<SecretSettings> {
+                    override val data =
+                        flow<SecretSettings> {
+                            throw androidx.datastore.core.CorruptionException("corrupt")
+                        }
+
+                    override suspend fun updateData(
+                        transform: suspend (SecretSettings) -> SecretSettings,
+                    ): SecretSettings = throw androidx.datastore.core.CorruptionException("corrupt")
+                }
+            expectSuspendThrows<PasswordStoreCorrupt> {
+                DataStoreTokenRepository(corruptStore, RecordingCipher())
+                    .retainPasswords(emptySet())
+            }
+
+            // Default interface implementation is a no-op.
+            val stub =
+                object : PasswordRepository {
+                    override suspend fun readPassword(hostId: String): String? = null
+
+                    override suspend fun savePassword(hostId: String, password: String) = Unit
+
+                    override suspend fun clearPassword(hostId: String) = Unit
+                }
+            stub.retainPasswords(emptySet())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
 }
 
 private class RecordingCipher : TokenCipher {

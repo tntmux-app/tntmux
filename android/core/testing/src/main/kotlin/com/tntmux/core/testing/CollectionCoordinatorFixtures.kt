@@ -13,6 +13,7 @@ import com.tntmux.core.model.PreferencesCodec
 import com.tntmux.core.model.SavedCollection
 import com.tntmux.core.model.SavedHost
 import com.tntmux.core.model.SavedPreferences
+import com.tntmux.core.model.sortedHosts
 import com.tntmux.core.workspace.CollectionCoordinator
 import com.tntmux.core.workspace.ExitBarrier
 import com.tntmux.core.workspace.TerminalConnection
@@ -84,6 +85,8 @@ class CollectionFixture(
     val catalog = MutableStateFlow(HostCatalog(hosts = listOf(host())))
     var hostGate: CompletableDeferred<Unit>? = null
     var hostFailure: Exception? = null
+    var hostReplaceFailure: Exception? = null
+    var hostReplaceWrites = 0
     val hosts =
         object : HostRepository {
             override val catalog = this@CollectionFixture.catalog
@@ -103,6 +106,12 @@ class CollectionFixture(
             }
 
             override suspend fun setFavorite(id: String, favorite: Boolean) = Unit
+
+            override suspend fun replaceAll(hosts: List<SavedHost>) {
+                ++hostReplaceWrites
+                hostReplaceFailure?.let { throw it }
+                catalog.value = HostCatalog(hosts = sortedHosts(hosts))
+            }
         }
     val raw = FakeTerminalService()
     var hostChecks = 0
@@ -182,6 +191,8 @@ class CollectionFixture(
     }
     var sessionList: (SavedHost) -> List<SessionSummary> = { emptyList() }
     private val sessions = SessionService { host -> sessionList(host) }
+    var retainedHostIds: MutableList<Set<String>>? = null
+    var retainHostsFailure: Exception? = null
     val owner =
         if (useDefaultIds)
             CollectionCoordinator(
@@ -193,6 +204,10 @@ class CollectionFixture(
                 exitBarrier,
                 clients = clients,
                 sessions = sessions,
+                onReplaceHostsRetained = { ids ->
+                    retainedHostIds?.add(ids)
+                    retainHostsFailure?.let { throw it }
+                },
             )
         else
             CollectionCoordinator(

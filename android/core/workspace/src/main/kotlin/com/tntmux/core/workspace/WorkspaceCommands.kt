@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
  * [CollectionState.error]. A `Deferred<Boolean>` completes with whether the command finished before
  * any Exit began.
  */
-interface WorkspaceCommands {
+interface WorkspaceCommands : WorkspaceConfigTransfer {
     /** The saved collection, whether it's loading, its error, and Exit. */
     val state: StateFlow<CollectionState>
 

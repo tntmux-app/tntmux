@@ -9,11 +9,31 @@
     <string name="settings_app_version">Version %1$s</string>
     <string name="settings_auto_send_crash_reports">Automatically send crash reports</string>
     <string name="settings_auto_send_crash_reports_explanation">Off by default. Sends sanitized crash reports to Sentry on the next launch without prompting. Never includes setup details, hosts, or terminal text.</string>
+    <string name="settings_backup_and_restore">Backup &amp; restore</string>
     <string name="settings_battery">Battery</string>
     <string name="settings_battery_explanation">Saves battery while tiles stream output. Scrolling, panning and typing stay smooth.</string>
     <string name="settings_bug_report_loading">Preparing bug report…</string>
     <string name="settings_bug_report_privacy_note">Diagnostic reports stay on this device until you copy or share them.</string>
     <string name="settings_bug_report_title">Export bug report</string>
+    <string name="settings_config_custom_extra_keys">custom extra keys</string>
+    <string name="settings_config_error_export">Configuration could not be exported. Retry.</string>
+    <string name="settings_config_error_import">Configuration could not be imported. Retry.</string>
+    <string name="settings_config_error_invalid_hosts">This backup\'s host list is invalid.</string>
+    <string name="settings_config_error_invalid_preferences">This backup\'s preferences are invalid.</string>
+    <string name="settings_config_error_invalid_utf8">This file is not valid UTF-8 text.</string>
+    <string name="settings_config_error_invalid_workspace">This backup\'s workspace layout is invalid.</string>
+    <string name="settings_config_error_malformed_json">This file is not valid JSON.</string>
+    <string name="settings_config_error_not_ready">Configuration transfer is unavailable until the workspace loads.</string>
+    <string name="settings_config_error_read">Could not read the selected file.</string>
+    <string name="settings_config_error_too_large">This file is too large to be a TNTmux configuration backup.</string>
+    <string name="settings_config_error_unsupported_format">This file is not a TNTmux configuration backup.</string>
+    <string name="settings_config_error_unsupported_schema">This backup uses a newer or unsupported schema version.</string>
+    <string name="settings_config_error_write">Could not write the backup file.</string>
+    <string name="settings_config_exported">Configuration exported. Passwords, SSH keys, Tailscale token, and host-key pins are not included.</string>
+    <string name="settings_config_list_join">%1$s, %2$s</string>
+    <string name="settings_config_merged">Configuration merged: added %1$s and %2$s.</string>
+    <string name="settings_config_merged_with_kept">Configuration merged: added %1$s and %2$s (%3$s and %4$s kept).</string>
+    <string name="settings_config_replaced">Configuration replaced: %1$s and %2$s.</string>
     <string name="settings_copy_diagnostics">Copy diagnostics</string>
     <string name="settings_crash_prompt_body">A local crash report was saved on this device (%1$s). Nothing is sent automatically. Review and share it with a bug report, or dismiss it.</string>
     <string name="settings_crash_prompt_title">TNTmux closed unexpectedly</string>
@@ -33,13 +53,29 @@
     <string name="settings_discard_macro">Discard macro</string>
     <string name="settings_edit_action">Edit…</string>
     <string name="settings_edit_macro">Edit macro</string>
+    <string name="settings_export_action">Export…</string>
     <string name="settings_export_bug_report">Export bug report…</string>
+    <string name="settings_export_config">Export configuration</string>
+    <string name="settings_export_config_summary">Save non-secret hosts, workspace layout, and preferences to a JSON file.</string>
     <string name="settings_extra_keys_save_failed">Extra keys could not be saved. Retry.</string>
     <string name="settings_extra_keys_instructions">Shown above the keyboard. Select a key to move or remove it; tap below to add.</string>
     <string name="settings_extra_keys_preview">Extra keys preview</string>
     <string name="settings_fps">%1$s fps</string>
     <string name="settings_frame_rate_classes_explanation">Outline and label each tile\'s rate: green at the full rate, amber when slowed.</string>
     <string name="settings_hidden_keyboard_explanation">With a tile focused, the extra keys stay at the bottom, with ⌨ to open the keyboard.</string>
+    <string name="settings_import_action">Import…</string>
+    <string name="settings_import_config">Import configuration</string>
+    <string name="settings_import_config_summary">Restore or merge hosts, workspace layout, and preferences from a backup file.</string>
+    <string name="settings_import_confirm">Import</string>
+    <string name="settings_import_mode_merge">Merge with existing</string>
+    <string name="settings_import_mode_merge_explanation">Keeps existing hosts, open tiles, and your crash-reporting preference. Adds new hosts, tiles, shortcuts, and macros.</string>
+    <string name="settings_import_mode_replace">Replace existing</string>
+    <string name="settings_import_mode_replace_explanation">Replaces hosts, workspace layout, and preferences, disconnects open tiles, and turns automatic crash reporting off.</string>
+    <string name="settings_import_preview_extra">Also includes: %1$s.</string>
+    <string name="settings_import_preview_summary">Backup contains %1$s and %2$s.</string>
+    <string name="settings_import_preview_title">Import configuration</string>
+    <string name="settings_import_secrets_notice">Passwords, SSH keys, Tailscale token, and host-key pins are excluded from backups and must be re-entered on a new device.</string>
+    <string name="settings_importing">Importing…</string>
     <string name="settings_include_setup_details">Include setup details (hosts, sessions, IME)</string>
     <string name="settings_include_setup_details_confirm">Include</string>
     <string name="settings_include_setup_details_dialog_body">This appends host aliases and ports, tmux session and window names, active program names, and your default keyboard package to this report only. These details are never saved or backed up. Passwords, SSH keys, Tailscale tokens, terminal text, clipboard contents, and keystrokes are never included.</string>
@@ -140,6 +176,30 @@
     <plurals name="settings_columns">
         <item quantity="one">%1$d column</item>
         <item quantity="other">%1$d columns</item>
+    </plurals>
+    <plurals name="settings_config_hosts">
+        <item quantity="one">%1$d host</item>
+        <item quantity="other">%1$d hosts</item>
+    </plurals>
+    <plurals name="settings_config_macros">
+        <item quantity="one">%1$d macro</item>
+        <item quantity="other">%1$d macros</item>
+    </plurals>
+    <plurals name="settings_config_session_colors">
+        <item quantity="one">%1$d session color</item>
+        <item quantity="other">%1$d session colors</item>
+    </plurals>
+    <plurals name="settings_config_tiles">
+        <item quantity="one">%1$d open tile</item>
+        <item quantity="other">%1$d open tiles</item>
+    </plurals>
+    <plurals name="settings_import_password_hosts_notice">
+        <item quantity="one">%1$d host uses a password. Re-enter its password on a new device.</item>
+        <item quantity="other">%1$d hosts use passwords. Re-enter their passwords on a new device.</item>
+    </plurals>
+    <plurals name="settings_import_ssh_key_hosts_notice">
+        <item quantity="one">%1$d host uses an SSH key. Import its key on a new device.</item>
+        <item quantity="other">%1$d hosts use SSH keys. Import their keys on a new device.</item>
     </plurals>
     <plurals name="settings_keys_in_rows">
         <item quantity="one">%1$d key in %2$s above the keyboard</item>
