@@ -1975,7 +1975,9 @@ class WorkspaceServiceTest {
                 ComponentName(app, WorkspaceService::class.java),
                 PackageManager.GET_META_DATA,
             )
-        // The manifest names TntmuxApplication, which this class's @Config replaces.
+        // The manifest names TntmuxApplication relative to the module namespace (`com.tntmux`),
+        // not `app.packageName` (which carries `.dev` in local builds); this class's @Config
+        // replaces it at runtime.
         val application =
             javax.xml.parsers.DocumentBuilderFactory.newInstance()
                 .apply { isNamespaceAware = true }
@@ -1983,10 +1985,11 @@ class WorkspaceServiceTest {
                 .parse(java.io.File("src/main/AndroidManifest.xml"))
                 .getElementsByTagName("application")
                 .item(0) as org.w3c.dom.Element
+        val manifestName =
+            application.getAttributeNS("http://schemas.android.com/apk/res/android", "name")
         assertEquals(
             TntmuxApplication::class.java.name,
-            app.packageName +
-                application.getAttributeNS("http://schemas.android.com/apk/res/android", "name"),
+            if (manifestName.startsWith(".")) "com.tntmux$manifestName" else manifestName,
         )
         assertFalse(info.exported)
         assertEquals(0, info.flags and ServiceInfo.FLAG_STOP_WITH_TASK)

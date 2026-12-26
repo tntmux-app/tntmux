@@ -86,7 +86,7 @@ class MinifiedAppSmokeTest {
     }
 
     private fun launch() {
-        shell("am start -W -n com.tntmux/.MainActivity")
+        shell("am start -W -n $APP/com.tntmux.MainActivity")
     }
 
     private fun shell(command: String): String =
@@ -217,7 +217,7 @@ class MinifiedAppSmokeTest {
     }
 
     private companion object {
-        const val APP = "com.tntmux"
+        const val APP = "com.tntmux.dev"
         const val POLL_MILLIS = 500L
 
         /** The tile once the command has renamed its window, as a screen reader reads it. */

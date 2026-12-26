@@ -262,6 +262,14 @@ class AppAboutTest : AppRobolectricHostTest() {
     }
 
     @Test
+    fun devBuildUsesDevApplicationIdAndLabels() {
+        val ctx = activity.get()
+        assertEquals("com.tntmux.dev", ctx.packageName)
+        assertEquals("TNTmux Dev", ctx.getString(R.string.app_name))
+        assertEquals("TNTmux Dev workspace", ctx.getString(R.string.app_workspace_title))
+    }
+
+    @Test
     fun shareDiagnosticReportUsesFileProviderAttachmentAboveThreshold() = runBlocking {
         val ctx = activity.get()
         val firstReport = "TNTmux 0.0.1\n" + "x".repeat(256)
@@ -273,7 +281,7 @@ class AppAboutTest : AppRobolectricHostTest() {
         assertEquals(Intent.ACTION_SEND, firstSend.action)
         @Suppress("DEPRECATION")
         val firstUri = firstSend.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
-        assertEquals("com.tntmux.fileprovider", firstUri.authority)
+        assertEquals("${ctx.packageName}.fileprovider", firstUri.authority)
         val firstSegments = firstUri.pathSegments
         assertEquals(3, firstSegments.size)
         assertEquals("diagnostics", firstSegments[0])

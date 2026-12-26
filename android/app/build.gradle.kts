@@ -91,6 +91,16 @@ android {
     }
 
     buildTypes {
+        // Local development builds share the `.dev` suffix so they install alongside
+        // the production `com.tntmux` release.
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+        }
+        // CoveragePlugin calls `coverage.initWith(debug)` before this block runs,
+        // so `coverage` sets the suffix explicitly.
+        getByName("coverage") {
+            applicationIdSuffix = ".dev"
+        }
         // Shrunk and optimized by R8, with the rules in proguard-rules.pro.
         getByName("release") {
             isMinifyEnabled = true
@@ -108,10 +118,11 @@ android {
             // `scripts/android/run-r8-unused.sh`.
             if (providers.gradleProperty("tntmuxR8Unused").isPresent) proguardFile("r8-unused.pro")
         }
-        // Release, signed with this machine's debug key: the build the black-box smoke
-        // (:app:smoke) installs and drives.
+        // Release, signed with this machine's debug key and using `.dev`: the build that
+        // `scripts/android/build-apk.py --release` produces and `:app:smoke` drives.
         create("minified") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
             ndk {
                 debugSymbolLevel = "NONE"
             }

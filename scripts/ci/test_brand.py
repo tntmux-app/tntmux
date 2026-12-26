@@ -34,7 +34,7 @@ class BrandFilesTest(unittest.TestCase):
 
     def test_android_vectors_have_no_clip_paths(self):
         for path, text in GENERATE.android_files().items():
-            with self.subTest(path=path.name):
+            with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertNotIn("<clip-path", text)
 
     def test_outer_corners_share_one_circle_around_the_centre(self):

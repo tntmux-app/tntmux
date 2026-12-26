@@ -273,6 +273,11 @@ source "$ROOT/scripts/android/emulator-lifecycle.sh"
 STARTUP_FIXTURE_LOCK=""
 # Acceptance downloads the assembly job's APKs into an otherwise clean checkout.
 # Validate the pair for this emulator before taking its lock or booting it.
+APP_PKG=com.tntmux.dev
+APP_PKG_RE='com\.tntmux\.dev'
+TEST_PKG="${APP_PKG}.test"
+ACTIVITY_COMPONENT="${APP_PKG}/com.tntmux.MainActivity"
+SERVICE_COMPONENT="${APP_PKG}/com.tntmux.WorkspaceService"
 PREBUILT_APKS=
 APP_APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 TEST_APK="$ROOT/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
@@ -527,7 +532,7 @@ cleanup() {
     local scale
     # (Every timeout-bounded adb shell reads /dev/null: timeout runs it in a background process group, where
     # reading a terminal would stop both for good.)
-    timeout -s KILL 10 "$ADB_BINARY" -s "$SERIAL" shell am force-stop com.tntmux </dev/null >/dev/null 2>&1 9>&- || true
+    timeout -s KILL 10 "$ADB_BINARY" -s "$SERIAL" shell am force-stop "$APP_PKG" </dev/null >/dev/null 2>&1 9>&- || true
     if [ -n "$DEVICE_RELAY_PID" ]; then
       # The relay stops its own device listener as it ends.
       kill "$DEVICE_RELAY_PID" 2>/dev/null || true
@@ -864,15 +869,15 @@ fi
   exit 1
 }
 
-install_apk com.tntmux "$APP_APK"
-install_apk com.tntmux.test "$TEST_APK"
-"$ADB" -s "$SERIAL" shell pm clear com.tntmux >/dev/null
+install_apk "$APP_PKG" "$APP_APK"
+install_apk "$TEST_PKG" "$TEST_APK"
+"$ADB" -s "$SERIAL" shell pm clear "$APP_PKG" >/dev/null
 if [ -n "$LOCAL_CASE" ]; then
   for ((local_iteration = 1; local_iteration <= LOCAL_REPEAT; local_iteration++)); do
     ci_phase "android.local.$LOCAL_CASE.$local_iteration" bash "$ROOT/scripts/android/check-one-instrumentation.sh" \
       "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       -e class "com.tntmux.TerminalInstrumentationTest#$LOCAL_CASE" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&- || {
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&- || {
       # A crashed process tells am instrument nothing more: its crash is in logcat.
       local_failure=$(mktemp "$ROOT/.ci/android-local-failure.XXXXXX.log")
       timeout -s KILL 15 "$ADB_BINARY" -s "$SERIAL" logcat -d -b crash -b main -t 300 </dev/null >"$local_failure" 2>&1 9>&- || true
@@ -1019,10 +1024,10 @@ ssh-keyscan -T 5 -p "$HARNESS_PORT" 127.0.0.1 2>/dev/null \
 }
 "$ADB" -s "$SERIAL" push "$HARNESS_WORK/id_ed25519" /data/local/tmp/tntmux-test-hosts-id >/dev/null
 "$ADB" -s "$SERIAL" push "$HARNESS_WORK/known_hosts" /data/local/tmp/tntmux-test-hosts-known-hosts >/dev/null
-"$ADB" -s "$SERIAL" shell run-as com.tntmux mkdir -p files/hosts-harness
-"$ADB" -s "$SERIAL" shell run-as com.tntmux cp /data/local/tmp/tntmux-test-hosts-id files/hosts-harness/id_ed25519
-"$ADB" -s "$SERIAL" shell run-as com.tntmux cp /data/local/tmp/tntmux-test-hosts-known-hosts files/hosts-harness/known_hosts
-"$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 files/hosts-harness/id_ed25519
+"$ADB" -s "$SERIAL" shell run-as "$APP_PKG" mkdir -p files/hosts-harness
+"$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp /data/local/tmp/tntmux-test-hosts-id files/hosts-harness/id_ed25519
+"$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp /data/local/tmp/tntmux-test-hosts-known-hosts files/hosts-harness/known_hosts
+"$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 files/hosts-harness/id_ed25519
 
 if [ "$GBOARD_LIVE" != 0 ]; then
   # Gboard as the keyboard, shown beside the emulator's hardware keyboard, and no "isn't responding" dialog over it (a
@@ -1043,14 +1048,14 @@ if [ "$GBOARD_LIVE" != 0 ]; then
   docker exec -u tntmux "$HARNESS_CID" env -u TMUX tmux new-session -d -s live "PS1='\$ ' exec bash --norc --noprofile"
   read -r gboard_session gboard_window gboard_pane < <(docker exec -u tntmux "$HARNESS_CID" \
     tmux display -p -t live '#{session_id} #{window_id} #{pane_id}')
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp /data/local/tmp/tntmux-test-hosts-known-hosts files/host_pins
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 files/host_pins
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp /data/local/tmp/tntmux-test-hosts-known-hosts files/host_pins
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 files/host_pins
   ci_phase android.gboard-seed bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" \
     shell am instrument -w -r -e gboardHarnessAddress "$HARNESS_ADDRESS" -e gboardHarnessPort "$HARNESS_PORT" \
-    -e gboardHarnessIdentity /data/user/0/com.tntmux/files/hosts-harness/id_ed25519 \
+    -e gboardHarnessIdentity "/data/user/0/$APP_PKG/files/hosts-harness/id_ed25519" \
     -e gboardSessionId "${gboard_session#\$}" -e gboardWindow "${gboard_window#@}" -e gboardPane "${gboard_pane#%}" \
     -e class com.tntmux.GboardLiveSetupInstrumentationTest#testSeedFocusedTileWithKeyboardSuggestions \
-    com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&- || {
+    "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&- || {
     # A crashed process tells am instrument nothing more: its crash is in logcat.
     seed_failure=$(mktemp "$ROOT/.ci/android-gboard-seed-failure.XXXXXX.log")
     timeout -s KILL 15 "$ADB_BINARY" -s "$SERIAL" logcat -d -b crash -b main -b system -t 400 </dev/null >"$seed_failure" 2>&1 9>&- || true
@@ -1061,9 +1066,9 @@ if [ "$GBOARD_LIVE" != 0 ]; then
   }
   # As for the collection seed: am instrument can report completion before Android kills its process, and an activity
   # launched into it is lost to the teardown.
-  "$ADB" -s "$SERIAL" shell am force-stop com.tntmux
+  "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG"
   for _ in $(seq 1 50); do
-    seeded_pid=$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r' || true)
+    seeded_pid=$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r' || true)
     [ -z "$seeded_pid" ] && break
     sleep 0.1
   done
@@ -1071,14 +1076,14 @@ if [ "$GBOARD_LIVE" != 0 ]; then
     echo "$PROG: the Gboard seed's process did not finish its teardown" >&2
     exit 1
   }
-  "$ADB" -s "$SERIAL" shell pm grant com.tntmux android.permission.POST_NOTIFICATIONS
-  "$ADB" -s "$SERIAL" shell am start -W -n com.tntmux/.MainActivity >/dev/null
+  "$ADB" -s "$SERIAL" shell pm grant "$APP_PKG" android.permission.POST_NOTIFICATIONS
+  "$ADB" -s "$SERIAL" shell am start -W -n "$ACTIVITY_COMPONENT" >/dev/null
   # A freshly booted emulator can take a minute to start the service.
   gboard_tiles=""
   gboard_deadline=$((SECONDS + 90))
   while [ "$SECONDS" -lt "$gboard_deadline" ]; do
     gboard_tiles=$(timeout 10 "$ADB_BINARY" -s "$SERIAL" shell dumpsys activity service \
-      com.tntmux/.WorkspaceService --bench tiles </dev/null 9>&- 2>/dev/null | tr -d '\r' || true)
+      "$SERVICE_COMPONENT" --bench tiles </dev/null 9>&- 2>/dev/null | tr -d '\r' || true)
     printf '%s\n' "$gboard_tiles" | grep -Eq '^[[:space:]]*gboard window=[0-9]+ state=Live([[:space:]]|$)' && break
     sleep 0.25
   done
@@ -1116,7 +1121,7 @@ run_case() {
     ci_phase "android.hosts.$case_name" bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       "$@" \
       -e class "com.tntmux.HostsPersistenceInstrumentationTest#$case_name" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&-
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&-
   )
   printf '%s\n' "$output"
   printf '%s\n' "$output" | grep -q '^OK (1 test)' || {
@@ -1129,26 +1134,26 @@ if [ "$TERMINAL_ONLY" = 0 ] && [ "$BACKGROUND_ONLY" = 0 ] && [ "$CLIPBOARD_ONLY"
   run_case testSavedHostMapsToCoreAndConnectsWithExplicitUser \
     -e harnessAddress "$HARNESS_ADDRESS" \
     -e harnessPort "$HARNESS_PORT" \
-    -e harnessIdentity /data/user/0/com.tntmux/files/hosts-harness/id_ed25519 \
-    -e harnessKnownHosts /data/user/0/com.tntmux/files/hosts-harness/known_hosts
+    -e harnessIdentity "/data/user/0/$APP_PKG/files/hosts-harness/id_ed25519" \
+    -e harnessKnownHosts "/data/user/0/$APP_PKG/files/hosts-harness/known_hosts"
   run_case testDiscoveryStatesTerminateAndDuplicateKeysRender
   run_case testSuggestionPersistenceBeforeProcessDeath
 
-  "$ADB" -s "$SERIAL" shell am start -W -n com.tntmux/.MainActivity >/dev/null
+  "$ADB" -s "$SERIAL" shell am start -W -n "$ACTIVITY_COMPONENT" >/dev/null
   "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
-  "$ADB" -s "$SERIAL" shell am kill com.tntmux
+  "$ADB" -s "$SERIAL" shell am kill "$APP_PKG"
   run_case testSuggestionPersistenceAfterProcessDeath
 
   # Isolate the production-store process-death path from the dedicated
   # suggestion DataStore above.
-  "$ADB" -s "$SERIAL" shell pm clear com.tntmux >/dev/null
+  "$ADB" -s "$SERIAL" shell pm clear "$APP_PKG" >/dev/null
   run_case testAddHostRendersAndEncryptsToken
 
   # Put the target in the cached/background state so the requested am-kill path
   # actually kills it, then prove a new app process reloads the DataStore file.
-  "$ADB" -s "$SERIAL" shell am start -W -n com.tntmux/.MainActivity >/dev/null
+  "$ADB" -s "$SERIAL" shell am start -W -n "$ACTIVITY_COMPONENT" >/dev/null
   "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
-  "$ADB" -s "$SERIAL" shell am kill com.tntmux
+  "$ADB" -s "$SERIAL" shell am kill "$APP_PKG"
   run_case testRestoredHostRenders
 
   if "$ADB" -s "$SERIAL" logcat -d | grep -Fq 'tskey-api-instrumentation-plaintext'; then
@@ -1182,19 +1187,19 @@ awk -v destination="[$HARNESS_ADDRESS]:$HARNESS_PORT" \
 
 prepare_session_list_files() {
   pins=$1
-  "$ADB" -s "$SERIAL" shell pm clear com.tntmux >/dev/null
+  "$ADB" -s "$SERIAL" shell pm clear "$APP_PKG" >/dev/null
   "$ADB" -s "$SERIAL" push "$HARNESS_WORK/id_ed25519" /data/local/tmp/tntmux-test-sessions-id >/dev/null
   "$ADB" -s "$SERIAL" push "$pins" /data/local/tmp/tntmux-test-sessions-host-pins >/dev/null
   "$ADB" -s "$SERIAL" push "$HARNESS_WORK/known_hosts" \
     /data/local/tmp/tntmux-test-sessions-trusted-pins >/dev/null
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux mkdir -p files/sessions-harness
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" mkdir -p files/sessions-harness
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     /data/local/tmp/tntmux-test-sessions-id files/sessions-harness/id_ed25519
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     /data/local/tmp/tntmux-test-sessions-host-pins files/host_pins
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     /data/local/tmp/tntmux-test-sessions-trusted-pins files/sessions-harness/trusted_host_pins
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 \
     files/sessions-harness/id_ed25519 files/sessions-harness/trusted_host_pins files/host_pins
 }
 
@@ -1204,12 +1209,12 @@ run_session_list_case() {
     ci_phase "android.session-list.$case_name" bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       -e harnessAddress "$HARNESS_ADDRESS" \
       -e harnessPort "$HARNESS_PORT" \
-      -e harnessIdentity /data/user/0/com.tntmux/files/sessions-harness/id_ed25519 \
+      -e harnessIdentity "/data/user/0/$APP_PKG/files/sessions-harness/id_ed25519" \
       -e trustedHostPins \
-      /data/user/0/com.tntmux/files/sessions-harness/trusted_host_pins \
+      "/data/user/0/$APP_PKG/files/sessions-harness/trusted_host_pins" \
       -e refusedPort "$REFUSED_PORT" \
       -e class "com.tntmux.SessionListInstrumentationTest#$case_name" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&-
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&-
   )
   printf '%s\n' "$output"
   printf '%s\n' "$output" | grep -q '^OK (1 test)' || {
@@ -1224,10 +1229,10 @@ run_process_death_setup_case() {
     ci_phase "android.process-death.$case_name" bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       -e harnessAddress "$HARNESS_ADDRESS" \
       -e harnessPort "$HARNESS_PORT" \
-      -e harnessIdentity /data/user/0/com.tntmux/files/sessions-harness/id_ed25519 \
+      -e harnessIdentity "/data/user/0/$APP_PKG/files/sessions-harness/id_ed25519" \
       -e class \
       "com.tntmux.SessionRouteProcessDeathSetupInstrumentationTest#$case_name" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&-
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&-
   )
   printf '%s\n' "$output"
   printf '%s\n' "$output" | grep -q '^OK (1 test)' || {
@@ -1241,7 +1246,7 @@ kill_background_app() {
   for _ in $(seq 1 50); do
     resumed=$(tntmux_android_resumed_activity "$ADB_BINARY" "$SERIAL")
     case "$resumed" in
-      *com.tntmux*) sleep 0.1 ;;
+      *"$APP_PKG"*) sleep 0.1 ;;
       *)
         backgrounded=1
         break
@@ -1252,21 +1257,21 @@ kill_background_app() {
     echo "$PROG: the app did not leave the foreground before am kill" >&2
     exit 1
   }
-  "$ADB" -s "$SERIAL" shell am kill --user 0 com.tntmux
+  "$ADB" -s "$SERIAL" shell am kill --user 0 "$APP_PKG"
   for _ in $(seq 1 20); do
-    [ -z "$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')" ] && return
+    [ -z "$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')" ] && return
     sleep 0.1
   done
   # Debuggable emulator processes can remain above ActivityManager's
   # kill-safe OOM threshold even after their task is stopped. Preserve the
   # real `am kill` attempt, then enforce process death with the app's own UID
   # so restoration never degenerates into an in-process recreation test.
-  pids=$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')
+  pids=$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')
   for pid in $pids; do
-    "$ADB" -s "$SERIAL" shell run-as com.tntmux kill -9 "$pid" || true
+    "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" kill -9 "$pid" || true
   done
   for _ in $(seq 1 30); do
-    [ -z "$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')" ] && return
+    [ -z "$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')" ] && return
     sleep 0.1
   done
   echo "$PROG: the app process survived am kill and same-UID SIGKILL" >&2
@@ -1281,7 +1286,7 @@ dump_ui() {
 # exit records, and its crash, kill, death, input-dispatch, back-navigation and focus lines.
 dump_app_exits() {
   "$ADB" -s "$SERIAL" logcat -d -t 80 >&2 || true
-  "$ADB" -s "$SERIAL" shell dumpsys activity exit-info com.tntmux >&2 || true
+  "$ADB" -s "$SERIAL" shell dumpsys activity exit-info "$APP_PKG" >&2 || true
   "$ADB" -s "$SERIAL" logcat -d \
     | grep -E 'AndroidRuntime|FATAL EXCEPTION|Fatal signal|am_crash|am_kill|am_proc_died|com\.tntmux' \
     | tail -n 300 >&2 || true
@@ -1296,7 +1301,7 @@ dump_app_exits() {
 wait_for_app_focus() {
   for _ in $(seq 1 60); do
     "$ADB" -s "$SERIAL" shell dumpsys window \
-      | grep -Eq 'mCurrentFocus=Window\{[^ ]+ u0 com\.tntmux/com\.tntmux\.MainActivity\}' && return
+      | grep -Eq "mCurrentFocus=Window\{[^ ]+ u0 ${APP_PKG_RE}/com\.tntmux\.MainActivity\}" && return
     sleep 0.2
   done
   echo "$PROG: the app's window never took focus" >&2
@@ -1424,7 +1429,7 @@ EOF
 }
 
 start_app() {
-  "$ADB" -s "$SERIAL" shell am start -W -n com.tntmux/.MainActivity >/dev/null
+  "$ADB" -s "$SERIAL" shell am start -W -n "$ACTIVITY_COMPONENT" >/dev/null
 }
 
 # A tile's state as the app's own bench hook reports it (`--bench
@@ -1433,7 +1438,7 @@ wait_for_tile_state() {
   local tile=$1 state=$2 tiles=""
   for _ in $(seq 1 120); do
     tiles=$(timeout 10 "$ADB_BINARY" -s "$SERIAL" shell dumpsys activity service \
-      com.tntmux/.WorkspaceService --bench tiles </dev/null 9>&- 2>/dev/null | tr -d '\r' || true)
+      "$SERVICE_COMPONENT" --bench tiles </dev/null 9>&- 2>/dev/null | tr -d '\r' || true)
     printf '%s\n' "$tiles" | grep -Eq "^[[:space:]]*$tile window=[0-9]+ state=$state([[:space:]]|\$)" && return
     sleep 0.25
   done
@@ -1640,7 +1645,7 @@ session_route_flows() {
   wait_for_text tntmux-alpha
   "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
   kill_background_app
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     files/fallback-hosts.json files/datastore/hosts.json
   start_app
   wait_for_text "Host unavailable"
@@ -1663,8 +1668,8 @@ run_smoke() {
     echo "$PROG: the smoke needs $MINIFIED_APK and $SMOKE_APK" >&2
     exit 1
   }
-  "$ADB" -s "$SERIAL" uninstall com.tntmux >/dev/null || true
-  install_apk com.tntmux "$MINIFIED_APK"
+  "$ADB" -s "$SERIAL" uninstall "$APP_PKG" >/dev/null || true
+  install_apk "$APP_PKG" "$MINIFIED_APK"
   install_apk com.tntmux.app.smoke "$SMOKE_APK"
   # The app pins the harness's ED25519 key, so the smoke checks that key's fingerprint before it pins.
   local fingerprint
@@ -1751,17 +1756,17 @@ awk '$2 == "ssh-ed25519" { print "@revoked", $0; exit }' "$HARNESS_WORK/known_ho
 
 prepare_terminal_files() {
   pins=${1:-}
-  "$ADB" -s "$SERIAL" shell pm clear com.tntmux >/dev/null
+  "$ADB" -s "$SERIAL" shell pm clear "$APP_PKG" >/dev/null
   "$ADB" -s "$SERIAL" push "$HARNESS_WORK/id_ed25519" /data/local/tmp/tntmux-test-terminal-id >/dev/null
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux mkdir -p files/terminal-harness
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" mkdir -p files/terminal-harness
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     /data/local/tmp/tntmux-test-terminal-id files/terminal-harness/id_ed25519
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 files/terminal-harness/id_ed25519
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 files/terminal-harness/id_ed25519
   if [ -n "$pins" ]; then
     "$ADB" -s "$SERIAL" push "$pins" /data/local/tmp/tntmux-test-terminal-pins >/dev/null
-    "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+    "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
       /data/local/tmp/tntmux-test-terminal-pins files/host_pins
-    "$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 files/host_pins
+    "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 files/host_pins
   fi
 }
 
@@ -1772,11 +1777,11 @@ run_terminal_case() {
     ci_phase "android.terminal.$case_name" bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       -e harnessAddress "$HARNESS_ADDRESS" \
       -e harnessPort "$HARNESS_PORT" \
-      -e harnessIdentity /data/user/0/com.tntmux/files/terminal-harness/id_ed25519 \
+      -e harnessIdentity "/data/user/0/$APP_PKG/files/terminal-harness/id_ed25519" \
       -e sessionId "$SHELL_SESSION_NUMBER" \
       -e hostFingerprint "$HOST_FINGERPRINT" \
       -e class "com.tntmux.TerminalInstrumentationTest#$case_name" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&-
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&-
   ) || result=$?
   printf '%s\n' "$output"
   if [ "$result" -ne 0 ] || ! printf '%s\n' "$output" | grep -q '^OK (1 test)'; then
@@ -1811,20 +1816,20 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     original_identity=$(docker exec -u tntmux "$HARNESS_CID" tmux -L "$TEST_SOCKET" display-message -p -t "$main_window" '#{pid}|#{start_time}|#{session_created}|#{session_id}|#{window_id}|#{pane_id}')
     output=$(ci_phase android.collection.seed bash "$ROOT/scripts/android/check-one-instrumentation.sh" "$ADB_BINARY" -s "$SERIAL" shell am instrument -w -r \
       -e harnessAddress "$HARNESS_ADDRESS" -e harnessPort "$HARNESS_PORT" \
-      -e harnessIdentity /data/user/0/com.tntmux/files/terminal-harness/id_ed25519 \
+      -e harnessIdentity "/data/user/0/$APP_PKG/files/terminal-harness/id_ed25519" \
       -e sessionId "$SHELL_SESSION_NUMBER" -e mainWindow "${main_window#@}" -e mainPane "${main_pane#%}" \
       -e tileWindow "${tile_window#@}" -e tilePane "${tile_pane#%}" \
       -e hiddenSession "${hidden_session#\$}" -e hiddenWindow "${hidden_window#@}" -e hiddenPane "${hidden_pane#%}" \
       -e class com.tntmux.SessionRouteProcessDeathSetupInstrumentationTest#testSeedPersistentCollection \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner 9>&-)
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 9>&-)
     printf '%s\n' "$output"
     # am instrument can report completion before Android kills its process.
     # Do not launch into that process and lose the Activity to late teardown.
     # This is setup only; the later sticky-restart observation never launches
     # or force-stops anything before Android has independently restarted it.
-    "$ADB" -s "$SERIAL" shell am force-stop com.tntmux
+    "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG"
     for _ in $(seq 1 50); do
-      seeded_pid=$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r' || true)
+      seeded_pid=$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r' || true)
       [ -z "$seeded_pid" ] && break
       sleep 0.1
     done
@@ -1832,7 +1837,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       echo 'collection: seed process did not finish teardown' >&2
       exit 1
     }
-    "$ADB" -s "$SERIAL" shell pm grant com.tntmux android.permission.POST_NOTIFICATIONS
+    "$ADB" -s "$SERIAL" shell pm grant "$APP_PKG" android.permission.POST_NOTIFICATIONS
     start_app
     wait_for_tile_state collection-main Live
     if [ "$RESTART_ONLY" = 1 ]; then
@@ -1847,7 +1852,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       click_description_prefix 'Collection main'
       wait_for_tile_focused 'Collection main'
     fi
-    before_pid=$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')
+    before_pid=$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')
     "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
     docker exec -u tntmux "$HARNESS_CID" tmux -L "$TEST_SOCKET" new-window -t tntmux-shell -n collection-other "printf 'COLLECTION-WRONG-WINDOW\\n'; exec sh"
     if [ "$RESTART_ONLY" = 1 ]; then
@@ -1860,14 +1865,14 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       esac
       for _ in $(seq 1 50); do
         resumed=$(tntmux_android_resumed_activity "$ADB_BINARY" "$SERIAL")
-        case "$resumed" in *com.tntmux*) sleep 0.1 ;; *) break ;; esac
+        case "$resumed" in *"$APP_PKG"*) sleep 0.1 ;; *) break ;; esac
       done
-      case "$resumed" in *com.tntmux*)
+      case "$resumed" in *"$APP_PKG"*)
         echo 'collection: app must be backgrounded before death' >&2
         exit 1
         ;;
       esac
-      [ "$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')" = "$before_pid" ] || {
+      [ "$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')" = "$before_pid" ] || {
         echo 'collection: process changed before controlled death' >&2
         exit 1
       }
@@ -1883,12 +1888,12 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
         ;;
       esac
       restart_killed_ns=$(date +%s%N)
-      "$ADB" -s "$SERIAL" shell run-as com.tntmux kill -9 "$before_pid"
+      "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" kill -9 "$before_pid"
       restart_deadline=$((SECONDS + 60))
       after_pid=""
       restart_seen_ns=""
       while [ "$SECONDS" -lt "$restart_deadline" ]; do
-        after_pid=$(timeout 5 "$ADB_BINARY" -s "$SERIAL" shell pidof com.tntmux </dev/null 9>&- | tr -d '\r' || true)
+        after_pid=$(timeout 5 "$ADB_BINARY" -s "$SERIAL" shell pidof "$APP_PKG" </dev/null 9>&- | tr -d '\r' || true)
         case "$after_pid" in '' | *[!0-9]*) ;; *) [ "$after_pid" = "$before_pid" ] || {
           restart_seen_ns=$(date +%s%N)
           break
@@ -1901,7 +1906,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       }
       restarted_pid=$after_pid
       for _ in $(seq 1 40); do
-        service_state=$("$ADB" -s "$SERIAL" shell dumpsys activity services com.tntmux)
+        service_state=$("$ADB" -s "$SERIAL" shell dumpsys activity services "$APP_PKG")
         printf '%s\n' "$service_state" | grep -q 'isForeground=true' && break
         sleep 0.25
       done
@@ -1910,7 +1915,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
         exit 1
       }
       resumed=$(tntmux_android_resumed_activity "$ADB_BINARY" "$SERIAL")
-      case "$resumed" in *com.tntmux*)
+      case "$resumed" in *"$APP_PKG"*)
         echo 'collection: Activity unexpectedly reopened during restart' >&2
         exit 1
         ;;
@@ -1941,7 +1946,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
         echo "collection: restart opened SSH in the background: ${clients:-?}" >&2
         exit 1
       }
-      [ "$(timeout 5 "$ADB_BINARY" -s "$SERIAL" shell pidof com.tntmux </dev/null 9>&- | tr -d '\r')" = "$restarted_pid" ] || {
+      [ "$(timeout 5 "$ADB_BINARY" -s "$SERIAL" shell pidof "$APP_PKG" </dev/null 9>&- | tr -d '\r')" = "$restarted_pid" ] || {
         echo 'collection: restarted process did not stay' >&2
         exit 1
       }
@@ -1950,11 +1955,11 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     else
       # This selector continues to qualify deliberate opening separately
       # from sticky restart; force-stop must never self-resume.
-      "$ADB" -s "$SERIAL" shell am force-stop com.tntmux
+      "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG"
     fi
     start_app
     wait_for_tile_state collection-main Live
-    after_pid=$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')
+    after_pid=$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')
     [ -n "$before_pid" ] && [ -n "$after_pid" ] && [ "$before_pid" != "$after_pid" ] || {
       echo 'collection: did not observe actual process replacement' >&2
       exit 1
@@ -2033,9 +2038,9 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     done
     for _ in $(seq 1 50); do
       resumed=$(tntmux_android_resumed_activity "$ADB_BINARY" "$SERIAL")
-      case "$resumed" in *com.tntmux*) sleep 0.1 ;; *) break ;; esac
+      case "$resumed" in *"$APP_PKG"*) sleep 0.1 ;; *) break ;; esac
     done
-    case "$resumed" in *com.tntmux*)
+    case "$resumed" in *"$APP_PKG"*)
       echo 'collection: Exit did not close the app' >&2
       exit 1
       ;;
@@ -2044,7 +2049,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     kill_background_app
     # Exit stays durable across process death: disabled on disk and nothing reattaches
     # until a deliberate open.
-    "$ADB" -s "$SERIAL" shell run-as com.tntmux cat files/datastore/collection.json | grep -q '"autoResume":false' || {
+    "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cat files/datastore/collection.json | grep -q '"autoResume":false' || {
       echo 'collection: Exit did not persist' >&2
       exit 1
     }
@@ -2058,11 +2063,11 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     wait_for_tile_state collection-main Live
     if [ "$RESTART_ONLY" = 1 ]; then
       "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
-      "$ADB" -s "$SERIAL" shell am force-stop com.tntmux
+      "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG"
       # Bounded negative observation; Android's stopped-package contract,
       # not this sample, establishes the indefinite force-stop behavior.
       for _ in $(seq 1 20); do
-        [ -z "$("$ADB" -s "$SERIAL" shell pidof com.tntmux | tr -d '\r')" ] || {
+        [ -z "$("$ADB" -s "$SERIAL" shell pidof "$APP_PKG" | tr -d '\r')" ] || {
           echo 'collection: force-stopped package restarted itself' >&2
           exit 1
         }
@@ -2090,7 +2095,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
     click_description_prefix 'More actions for Collection main'
     click_text 'Close tile'
     for _ in $(seq 1 50); do
-      saved=$("$ADB" -s "$SERIAL" shell run-as com.tntmux cat files/datastore/collection.json)
+      saved=$("$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cat files/datastore/collection.json)
       printf '%s\n' "$saved" | grep -q 'collection-main' || break
       sleep 0.1
     done
@@ -2147,7 +2152,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       # tearing down its exclusively owned emulator/container.
       trap 'exit 143' INT TERM
       for attempt in $(seq 1 240); do
-        if timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as com.tntmux test -f files/recovery-drop-ready 9>&-; then
+        if timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as "$APP_PKG" test -f files/recovery-drop-ready 9>&-; then
           # This container is exclusively ours. Preserve PID1/sshd
           # and every tmux process; drop established SSH children only.
           # shellcheck disable=SC2016 # These variables belong to the container shell.
@@ -2166,7 +2171,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
                         test "$count" -gt 0
                         kill -0 1
                     '
-          timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as com.tntmux touch files/recovery-drop-complete 9>&-
+          timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as "$APP_PKG" touch files/recovery-drop-complete 9>&-
           exit 0
         fi
         sleep 0.25
@@ -2199,7 +2204,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
       # cleanup contract as the drop watcher above.
       trap 'exit 143' INT TERM
       for attempt in $(seq 1 240); do
-        if timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as com.tntmux test -f files/recovery-churn-ready 9>&-; then
+        if timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as "$APP_PKG" test -f files/recovery-churn-ready 9>&-; then
           # shellcheck disable=SC2016 # These variables belong to the container shell.
           timeout 20 docker exec "$HARNESS_CID" sh -eu -c '
                         test "$(cat /proc/1/comm)" = sshd
@@ -2216,7 +2221,7 @@ if [ "$WORKSPACE_ONLY" = 1 ]; then
                         done
                         kill -0 1
                     '
-          timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as com.tntmux touch files/recovery-churn-complete 9>&-
+          timeout 5 "$ADB_BINARY" -s "$SERIAL" shell run-as "$APP_PKG" touch files/recovery-churn-complete 9>&-
           exit 0
         fi
         sleep 0.25
@@ -2248,7 +2253,7 @@ if [ "$BACKGROUND_ONLY" = 0 ] && [ "$CLIPBOARD_ONLY" = 0 ]; then
 
   prepare_terminal_files
   run_terminal_case testFirstContactCancelWritesNothingThenAcceptPinsExactlyOnce
-  "$ADB" -s "$SERIAL" shell am force-stop com.tntmux
+  "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG"
   run_terminal_case testTrustedPinSurvivesFreshProcessWithoutPrompt
 
   prepare_terminal_files "$HARNESS_WORK/rsa-only-pins"
@@ -2289,7 +2294,7 @@ if [ "$TERMINAL_ONLY" = 0 ] && [ "$CLIPBOARD_ONLY" = 0 ]; then
   # reaches the grid and capture-pane polls time out. Stop the app and
   # wait out the detach (a killed app's sockets EOF promptly; the bound
   # still outlasts a full keepalive window) before touching the pane.
-  "$ADB" -s "$SERIAL" shell am force-stop com.tntmux >/dev/null
+  "$ADB" -s "$SERIAL" shell am force-stop "$APP_PKG" >/dev/null
   reset_detached=""
   for _ in $(seq 1 300); do
     attached=$(docker exec -u tntmux "$HARNESS_CID" env -u TMUX \
@@ -2376,13 +2381,13 @@ if [ "$LIVE_HOST_CHECKLIST" = 1 ]; then
     echo "$PROG: the live host produced no host keys at $LIVE_HOST_ADDRESS" >&2
     exit 1
   }
-  "$ADB" -s "$SERIAL" shell pm clear com.tntmux >/dev/null
+  "$ADB" -s "$SERIAL" shell pm clear "$APP_PKG" >/dev/null
   "$ADB" -s "$SERIAL" push "$HARNESS_WORK/live-host-pins" \
     /data/local/tmp/tntmux-test-live-host-pins >/dev/null
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux mkdir -p files
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux cp \
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" mkdir -p files
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" cp \
     /data/local/tmp/tntmux-test-live-host-pins files/host_pins
-  "$ADB" -s "$SERIAL" shell run-as com.tntmux chmod 600 files/host_pins
+  "$ADB" -s "$SERIAL" shell run-as "$APP_PKG" chmod 600 files/host_pins
   output=$(
     "$ADB" -s "$SERIAL" shell am instrument -w -r \
       -e harnessName "Live host" \
@@ -2392,7 +2397,7 @@ if [ "$LIVE_HOST_CHECKLIST" = 1 ]; then
       -e sessionId "$LIVE_HOST_SESSION_NUMBER" \
       -e class \
       "com.tntmux.TerminalInstrumentationTest#testLiveHostVimHtopAndKeyboardChecklist" \
-      com.tntmux.test/androidx.test.runner.AndroidJUnitRunner
+      "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner"
   )
   printf '%s\n' "$output"
   printf '%s\n' "$output" | grep -q '^OK (1 test)' || {

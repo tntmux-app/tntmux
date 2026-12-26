@@ -137,8 +137,10 @@ its status and an Exit action, **Disconnect all / Exit**.
 
 ## Devices and distribution
 
-The app's `minSdk` is 26, and its `applicationId` is `com.tntmux`. The layout
-adapts to rotation, insets, and font scale, and the workspace restores saved
-tiles. Releases are APKs signed with a key that the project manages itself; see
-[releasing and installing](../releasing.md). Device tests run on the pinned
-emulator or on a phone.
+The app's `minSdk` is 26. Production releases use `applicationId` `com.tntmux`,
+and local development builds (`debug`, `coverage`, and `minified`) add the
+`.dev` suffix (`com.tntmux.dev`, "TNTmux Dev") so they install alongside a
+release. The layout adapts to rotation, insets, and font scale, and the
+workspace restores saved tiles. Releases are APKs signed with a key that the
+project manages itself; see [releasing and installing](../releasing.md). Device
+tests run on the pinned emulator or on a phone.

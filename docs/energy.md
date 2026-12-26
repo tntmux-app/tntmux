@@ -263,6 +263,9 @@ adb shell dumpsys activity service com.tntmux/.WorkspaceService --json   # JSON
 adb shell dumpsys activity service com.tntmux/.WorkspaceService --reset TOKEN
 ```
 
+For local development builds (`com.tntmux.dev`), use the explicit component name
+`com.tntmux.dev/com.tntmux.WorkspaceService`.
+
 - The text has a short header, then one section per item, `[1]` to `[10]`.
 - The JSON holds `live`, the state at the moment of the readout, and `ledger`,
   the whole record with its salt left out.
@@ -272,7 +275,7 @@ adb shell dumpsys activity service com.tntmux/.WorkspaceService --reset TOKEN
 - A readout waits up to 3 s for the recorder, and otherwise replies `energy:
   busy, try again`.
 - The service runs only while tiles are open, so a release build has no readout
-  after Exit. On a debuggable build, `adb shell run-as com.tntmux cat
+  after Exit. On a debuggable dev build, `adb shell run-as com.tntmux.dev cat
   files/diagnostics/energy.json` prints the saved file, which has no live state
   and holds the salt. Share only the `dump.json` that `energy-check.py` saves,
   which leaves the salt out.
@@ -286,12 +289,13 @@ to parse is kept as `energy.json.corrupt`, and recording starts over.
 
 ## Matching tools to the installed build
 
-The scripts address the service as `com.tntmux/.WorkspaceService` and use the
-bench commands of the build they ship with. To measure a build whose service
-component or bench commands differ, run the scripts from that build's checkout.
-"No services match" or an empty readout means a component that doesn't match or
-a stopped service, such as after Exit, and never zero energy use or a
-performance result.
+`energy-check.py` and `profile_app.py` default to `--package com.tntmux`
+(`com.tntmux/.WorkspaceService`), and `bench.py` defaults to `--package
+com.tntmux.dev` (`com.tntmux.dev/com.tntmux.WorkspaceService`). Pass `--package`
+to match the installed build. To measure an older build whose bench commands
+differ, run the scripts from that build's checkout. "No services match" or an
+empty readout means a component that doesn't match or a stopped service, such as
+after Exit, and never zero energy use or a performance result.
 
 ## Reading a capture
 
@@ -299,7 +303,7 @@ Run `scripts/energy-check.py` with the phone attached. It changes nothing on the
 phone unless you pass `--reset`.
 
 ```sh
-scripts/energy-check.py [-s SERIAL] [-o DIR] [--reset]
+scripts/energy-check.py [-s SERIAL] [-o DIR] [--package PKG] [--reset]
 ```
 
 - It saves the JSON readout as `dump.json`, asking again while the recorder is

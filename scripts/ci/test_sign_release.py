@@ -782,6 +782,43 @@ class SignReleaseTests(unittest.TestCase):
         self.assertNotIn("--no-configuration-cache", arguments)
         self.assertNotIn("--no-build-cache", arguments)
 
+    def test_release_apk_uses_minified_variant_with_configuration_cache(self):
+        build = "scripts/android/build-apk.py"
+        (self.tree / build).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / build, self.tree / build)
+        (self.tree / "scripts/ci").mkdir(parents=True, exist_ok=True)
+        (self.tree / "scripts/ci/policy.py").touch()
+        wrapper = self.tree / "android/gradlew"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'printf "%s\\n" "$@" > ../gradle-arguments\n'
+            "mkdir -p app/build/outputs/apk/minified\n"
+            "touch app/build/outputs/apk/minified/app-minified.apk\n"
+        )
+        wrapper.chmod(0o755)
+        environment = dict(os.environ, TNTMUX_CI_RUN_DIR="")
+        result = subprocess.run(
+            [str(self.tree / build), "--release"],
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        arguments = (self.tree / "gradle-arguments").read_text().splitlines()
+        self.assertIn(":app:assembleMinified", arguments)
+        self.assertIn("--configuration-cache", arguments)
+        self.assertNotIn("--no-configuration-cache", arguments)
+        self.assertNotIn("--no-build-cache", arguments)
+        self.assertFalse(
+            any(
+                arg.startswith("-Pandroid.injected.signing.")
+                for arg in arguments
+            )
+        )
+        self.assertTrue(result.stdout.strip().endswith("app-minified.apk"))
+        self.assertIn("com.tntmux.dev", result.stderr)
+
     def test_acceptance_build_omits_debug_lint_and_copies_all_apks(self):
         build = "scripts/android/build-apk.py"
         (self.tree / build).parent.mkdir(parents=True, exist_ok=True)

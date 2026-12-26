@@ -145,12 +145,11 @@ release variant, and inherits `TNTMUX_SENTRY_DSN` from the environment when set
 
 - **Over an earlier release:** install the new APK. Hosts, saved passwords and
   tokens, tiles, and settings stay.
-- **Over a development build:** uninstall the development build first. Builds
-  from `build-apk.py` and `build-apk.py --release` are signed with the build
-  machine's debug key, so Android refuses to install a release over them, and
-  the reverse. A development build, at versionCode 1, is refused as a downgrade
-  first. Uninstalling removes the app's data, so note your hosts first; tmux
-  sessions on the hosts are untouched.
+- **Alongside a development build:** builds from `build-apk.py` and
+  `build-apk.py --release` use the `com.tntmux.dev` package ID (`TNTmux Dev`,
+  emerald launcher icon), so they install side by side with the production
+  `com.tntmux` release without replacing it or sharing its data. Both local
+  builds sign with the build machine's debug key and install over each other.
 
 To check an APK's signer, run `apksigner verify --print-certs tntmux-X.Y.Z.apk`.
 Its `certificate SHA-256 digest` must equal the fingerprint in
