@@ -122,6 +122,7 @@ class ContributorChecksTest(unittest.TestCase):
             "scripts/android/build-apk.py",
             "scripts/android/draft-release.py",
             "scripts/android/sign-release.py",
+            "scripts/android/upload-sentry-symbols.py",
             "scripts/android/version.sh",
             "scripts/ci/third_party_notices.py",
             "scripts/ci/unsafe_policy.py",

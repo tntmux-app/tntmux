@@ -68,7 +68,9 @@ the fingerprint alone on its line.
 3. Set `TNTMUX_SENTRY_DSN` in the environment if this release should enable
    opt-in Sentry crash reporting (unconfigured builds omit crash-upload UI and
    send nothing externally). Then run `scripts/android/draft-release.py
-   NOTES.md`.
+   NOTES.md` (add `--upload-sentry` to upload the native debug symbols to Sentry
+   right after creating the draft, or upload them later with
+   `scripts/android/upload-sentry-symbols.py vX.Y.Z`).
    - **It builds** with `scripts/android/build-apk.py --distribution`, which
      builds the release variant unsigned, and prints its version and SHA-256.
    - **It makes a draft release** `vX.Y.Z` on that commit, which holds:
@@ -176,8 +178,25 @@ unzip tntmux-X.Y.Z-native-debug-symbols.zip -d symbols/
 llvm-symbolizer -e symbols/arm64-v8a/libtntmux_ffi.so.dbg 0x4a1bc
 ```
 
-If the release was built with `TNTMUX_SENTRY_DSN`, you can also upload
-`tntmux-X.Y.Z-native-debug-symbols.zip` to Sentry so uploaded native crashes
-symbolize automatically via ELF build ID; keep `tntmux-X.Y.Z-mapping.txt` for
-offline `retrace` (the release build already keeps Kotlin and Java class and
-method names via `-dontobfuscate`).
+If the release was built with `TNTMUX_SENTRY_DSN`, upload
+`tntmux-X.Y.Z-native-debug-symbols.zip` to Sentry with
+`scripts/android/upload-sentry-symbols.py` so uploaded native crashes symbolize
+automatically via ELF build ID:
+
+```sh
+scripts/android/upload-sentry-symbols.py --dry-run vX.Y.Z
+scripts/android/upload-sentry-symbols.py vX.Y.Z
+scripts/android/upload-sentry-symbols.py --file path/to/tntmux-X.Y.Z-native-debug-symbols.zip
+```
+
+The script downloads the symbols archive from the draft or published release
+with `gh` (or reads a local archive with `--file`), validates every expected
+`ABI` and `.so.dbg` entry against `android/ffi/rust-library.properties`, checks
+authentication via `sentry-cli info`, and runs `sentry-cli debug-files upload`
+(`--no-upload` for `--dry-run`, `--wait` for live uploads). Configure
+`sentry-cli` with `SENTRY_AUTH_TOKEN` (or `sentry-cli login` / `~/.sentryclirc`)
+and pass `--org` and `--project` or set `SENTRY_ORG` and `SENTRY_PROJECT` (or
+defaults in `~/.sentryclirc`). You can also pass `--upload-sentry` to
+`scripts/android/draft-release.py` to upload symbols immediately after drafting.
+Keep `tntmux-X.Y.Z-mapping.txt` for offline `retrace` (the release build already
+keeps Kotlin and Java class and method names via `-dontobfuscate`).

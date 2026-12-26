@@ -9,10 +9,14 @@ the build as tntmux-X.Y.Z-mapping.txt, and AGP's native debug symbols archive as
 tntmux-X.Y.Z-native-debug-symbols.zip, with NOTES (Markdown) followed by a
 trailer giving the APK's SHA-256, its version code, and the commit.
 
+Pass `--upload-sentry` to upload the native debug symbols archive to Sentry
+after creating the draft release (requires `TNTMUX_SENTRY_DSN`).
+
 Usage:
-  scripts/android/draft-release.py NOTES.md
+  scripts/android/draft-release.py [--upload-sentry] NOTES.md
 """
 
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -70,16 +74,44 @@ def read_distribution_version():
     return lines[0], lines[1]
 
 
+def parse_args(argv):
+    """Parses command-line arguments."""
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description=__doc__.strip(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--upload-sentry",
+        action="store_true",
+        help=(
+            "upload native debug symbols to Sentry after creating the draft "
+            "release (requires TNTMUX_SENTRY_DSN)"
+        ),
+    )
+    parser.add_argument(
+        "notes_file",
+        metavar="NOTES.md",
+        help="Markdown release notes file outside the repository tree",
+    )
+    return parser.parse_args(argv)
+
+
 def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args in (["-h"], ["--help"]):
-        print(__doc__.strip())
-        return 0
-    if len(args) != 1 or not Path(args[0]).is_file():
-        print(f"usage: {PROG} NOTES.md", file=sys.stderr)
+    parsed = parse_args(sys.argv[1:] if argv is None else argv)
+    notes_path = Path(parsed.notes_file)
+    if not notes_path.is_file():
+        print(f"usage: {PROG} [--upload-sentry] NOTES.md", file=sys.stderr)
         return 2
 
-    notes = Path(args[0]).read_text(encoding="utf-8")
+    sentry_dsn = os.environ.get("TNTMUX_SENTRY_DSN", "").strip()
+    if parsed.upload_sentry and not sentry_dsn:
+        die(
+            "--upload-sentry requires TNTMUX_SENTRY_DSN to be set "
+            "(crash reporting is off when TNTMUX_SENTRY_DSN is unset)"
+        )
+
+    notes = notes_path.read_text(encoding="utf-8")
     if MARKER in notes.splitlines():
         die(
             f"NOTES may not contain the line {MARKER}, which marks the signing trailer"
@@ -156,7 +188,6 @@ def main(argv=None):
     if notices_check.returncode != 0:
         die(notices_check.stdout.strip())
 
-    sentry_dsn = os.environ.get("TNTMUX_SENTRY_DSN", "").strip()
     crash_reporting = (
         "on (TNTMUX_SENTRY_DSN set)"
         if sentry_dsn
@@ -245,6 +276,23 @@ def main(argv=None):
             check=True,
         )
 
+        if parsed.upload_sentry:
+            upload_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SRC_ROOT / "scripts/android/upload-sentry-symbols.py"),
+                    "--file",
+                    str(out / native_symbols),
+                ]
+            )
+            if upload_proc.returncode != 0:
+                die(
+                    f"drafted v{version}, but Sentry native symbol upload "
+                    "failed; retry with: "
+                    f"scripts/android/upload-sentry-symbols.py v{version}",
+                    code=upload_proc.returncode,
+                )
+
     print(
         f"{PROG}: drafted v{version} (versionCode {code}, crash reporting {crash_reporting}), "
         f"unsigned APK SHA-256 {apk_sha256}.",
@@ -255,6 +303,12 @@ def main(argv=None):
         f"Mac: scripts/android/sign-release.py v{version}",
         file=sys.stderr,
     )
+    if sentry_dsn and not parsed.upload_sentry:
+        print(
+            f"{PROG}: upload native debug symbols to Sentry: "
+            f"scripts/android/upload-sentry-symbols.py v{version}",
+            file=sys.stderr,
+        )
     return 0
 
 
