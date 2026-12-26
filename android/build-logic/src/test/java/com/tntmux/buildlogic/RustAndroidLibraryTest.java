@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,7 @@ import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.testfixtures.ProjectBuilder;
@@ -115,6 +117,31 @@ public final class RustAndroidLibraryTest {
       Method method = RustAndroidLibrary.class.getMethod(methodName);
       assertNotNull(methodName + " must declare @Internal", method.getAnnotation(Internal.class));
     }
+
+    // Gradle treats any public zero-arg get*()/is*() method on a Task subclass as a task property.
+    for (Class<?> taskClass : List.of(
+        CargoTask.class, RustBindings.class, RustAndroidLibrary.class, CheckCoverageIsolation.class)) {
+      for (Method method : taskClass.getDeclaredMethods()) {
+        if (!Modifier.isPublic(method.getModifiers())
+            || Modifier.isStatic(method.getModifiers())
+            || method.getParameterCount() != 0) {
+          continue;
+        }
+        String name = method.getName();
+        boolean beanGetter = (name.startsWith("get") && name.length() > 3)
+            || (name.startsWith("is") && name.length() > 2 && method.getReturnType() == boolean.class);
+        if (!beanGetter) {
+          continue;
+        }
+        boolean annotated = method.isAnnotationPresent(Input.class)
+            || method.isAnnotationPresent(InputFiles.class)
+            || method.isAnnotationPresent(OutputDirectory.class)
+            || method.isAnnotationPresent(Internal.class);
+        assertTrue(
+            taskClass.getSimpleName() + "." + name + "() must carry a Gradle property annotation",
+            annotated);
+      }
+    }
   }
 
   @Test
@@ -206,7 +233,7 @@ public final class RustAndroidLibraryTest {
     // Missing directory: empty file tree, no error, and caching stays enabled.
     assertTrue(cleanTask.getStaleJniLibs().getFiles().isEmpty());
     assertFalse(cleanTask.hasStaleJniLibs());
-    assertTrue(cleanTask.isCacheableRun());
+    assertTrue(cleanTask.cacheableRun());
     assertTrue(cleanTask.canBeUpToDate());
 
     // Empty src/main/jniLibs directory: disables cache so build() runs and reports the error.
@@ -216,7 +243,7 @@ public final class RustAndroidLibraryTest {
     emptyDirTask.getDefaultJniLibs().set(defaultJniLibs);
     emptyDirTask.getStaleJniLibs().from(project.fileTree(defaultJniLibs));
     assertTrue(emptyDirTask.hasStaleJniLibs());
-    assertFalse(emptyDirTask.isCacheableRun());
+    assertFalse(emptyDirTask.cacheableRun());
     assertFalse(emptyDirTask.canBeUpToDate());
 
     // Stray native library inside src/main/jniLibs: file tree is non-empty too.
@@ -232,7 +259,7 @@ public final class RustAndroidLibraryTest {
         strayTask.getStaleJniLibs().getFiles().stream()
             .map(RustAndroidLibraryTest::canonical)
             .collect(Collectors.toSet()));
-    assertFalse(strayTask.isCacheableRun());
+    assertFalse(strayTask.cacheableRun());
     assertFalse(strayTask.canBeUpToDate());
   }
 
@@ -245,23 +272,23 @@ public final class RustAndroidLibraryTest {
 
     StubRustAndroidLibrary clean = registerNative(project, "clean", workspaceDir, ownTarget, true, false);
     assertTrue(clean.buildsInOwnTarget());
-    assertTrue(clean.isCacheableRun());
+    assertTrue(clean.cacheableRun());
     assertTrue(clean.canBeUpToDate());
 
     // Distribution builds always opt out of caching and up-to-date reuse.
     StubRustAndroidLibrary dist = registerNative(project, "dist", workspaceDir, ownTarget, true, true);
-    assertFalse(dist.isCacheableRun());
+    assertFalse(dist.cacheableRun());
     assertFalse(dist.canBeUpToDate());
 
     // Shared external target disables caching.
     StubRustAndroidLibrary shared = registerNative(project, "shared", workspaceDir, otherTarget, true, false);
     assertFalse(shared.buildsInOwnTarget());
-    assertFalse(shared.isCacheableRun());
+    assertFalse(shared.cacheableRun());
     assertFalse(shared.canBeUpToDate());
 
     // Dirty Rust environment disables caching even in own target.
     StubRustAndroidLibrary dirty = registerNative(project, "dirty", workspaceDir, ownTarget, false, false);
-    assertFalse(dirty.isCacheableRun());
+    assertFalse(dirty.cacheableRun());
     assertFalse(dirty.canBeUpToDate());
   }
 
@@ -286,7 +313,7 @@ public final class RustAndroidLibraryTest {
     Project cleanAfterDirty = ProjectBuilder.builder().withName("ffi").withProjectDir(workspaceDir).build();
     StubRustAndroidLibrary cleanNative =
         registerNative(cleanAfterDirty, "rustJniLibsDebug", workspaceDir, ownTarget, true, false);
-    assertTrue(cleanNative.isCacheableRun());
+    assertTrue(cleanNative.cacheableRun());
     assertFalse(cleanNative.canBeUpToDate());
     cleanNative.beginCargoRun();
     // Marker stays until Cargo finishes cleanly.
@@ -322,7 +349,7 @@ public final class RustAndroidLibraryTest {
     Project cleanBindingsRun = ProjectBuilder.builder().withName("ffi").withProjectDir(workspaceDir).build();
     StubRustBindings cleanBindings =
         registerBindings(cleanBindingsRun, "rustBindingsDebug", workspaceDir, ownTarget, true);
-    assertTrue(cleanBindings.isCacheableRun());
+    assertTrue(cleanBindings.cacheableRun());
     assertFalse(cleanBindings.canBeUpToDate());
     cleanBindings.beginCargoRun();
     assertTrue(cleanBindings.hasNonCacheableRunMarker());
@@ -332,7 +359,7 @@ public final class RustAndroidLibraryTest {
   }
 
   @Test
-  public void isCacheableRunMemoizesCargoMetadataLookupPerTaskInstance() throws IOException {
+  public void cacheableRunMemoizesCargoMetadataLookupPerTaskInstance() throws IOException {
     File workspaceDir = temporary.newFolder("workspace");
     File ownTarget = new File(workspaceDir, "target");
     Project project = ProjectBuilder.builder().withName("ffi").withProjectDir(workspaceDir).build();
@@ -340,7 +367,7 @@ public final class RustAndroidLibraryTest {
     StubRustAndroidLibrary nativeTask =
         registerNative(project, "rustJniLibsMemo", workspaceDir, ownTarget, true, false);
     assertTrue(nativeTask.canBeUpToDate());
-    assertTrue(nativeTask.isCacheableRun());
+    assertTrue(nativeTask.cacheableRun());
     nativeTask.beginCargoRun();
     nativeTask.finishCargoRun();
     assertEquals(1, nativeTask.getCargoCalls());
@@ -348,7 +375,7 @@ public final class RustAndroidLibraryTest {
     StubRustBindings bindingsTask =
         registerBindings(project, "rustBindingsMemo", workspaceDir, ownTarget, true);
     assertTrue(bindingsTask.canBeUpToDate());
-    assertTrue(bindingsTask.isCacheableRun());
+    assertTrue(bindingsTask.cacheableRun());
     bindingsTask.beginCargoRun();
     bindingsTask.finishCargoRun();
     assertEquals(1, bindingsTask.getCargoCalls());

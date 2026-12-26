@@ -135,21 +135,21 @@ public abstract class CargoTask extends DefaultTask {
      * Returns whether this invocation can safely participate in Gradle's up-to-date and build-cache checks. Memoized
      * per task instance so {@code cargo metadata} runs at most once per build.
      */
-    public boolean isCacheableRun() {
+    public boolean cacheableRun() {
         if (cachedCacheableRun == null) {
             cachedCacheableRun = computeCacheableRun();
         }
         return cachedCacheableRun;
     }
 
-    /** Computes {@link #isCacheableRun()} without memoization; subclasses add task-specific guards here. */
+    /** Computes {@link #cacheableRun()} without memoization; subclasses add task-specific guards here. */
     protected boolean computeCacheableRun() {
         return hasCleanRustEnv() && buildsInOwnTarget();
     }
 
     /** Returns whether existing local outputs may satisfy Gradle's up-to-date check for this run. */
     public boolean canBeUpToDate() {
-        return !hasNonCacheableRunMarker() && isCacheableRun();
+        return !hasNonCacheableRunMarker() && cacheableRun();
     }
 
     File nonCacheableRunMarker() {
@@ -165,7 +165,7 @@ public abstract class CargoTask extends DefaultTask {
      * up-to-date reuse.
      */
     protected void beginCargoRun() {
-        if (!isCacheableRun()) {
+        if (!cacheableRun()) {
             Path marker = nonCacheableRunMarker().toPath();
             try {
                 Files.createDirectories(marker.getParent());
@@ -178,7 +178,7 @@ public abstract class CargoTask extends DefaultTask {
 
     /** Clears the non-cacheable marker only after a cacheable Cargo run finishes successfully. */
     protected void finishCargoRun() {
-        if (isCacheableRun()) {
+        if (cacheableRun()) {
             try {
                 Files.deleteIfExists(nonCacheableRunMarker().toPath());
             } catch (IOException error) {

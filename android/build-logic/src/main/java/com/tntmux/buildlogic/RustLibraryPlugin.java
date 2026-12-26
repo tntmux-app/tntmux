@@ -116,7 +116,7 @@ public final class RustLibraryPlugin implements Plugin<Project> {
         task.getOutputs().upToDateWhen(any -> ((RustBindings) any).canBeUpToDate());
         task.getOutputs().cacheIf(
                 "Cargo builds in the checkout's own target with a clean environment",
-                any -> ((RustBindings) any).isCacheableRun());
+                any -> ((RustBindings) any).cacheableRun());
     }
 
     /** Configures up-to-date and build-cache predicates for {@link RustAndroidLibrary}. */
@@ -125,7 +125,7 @@ public final class RustLibraryPlugin implements Plugin<Project> {
         task.getOutputs().upToDateWhen(any -> ((RustAndroidLibrary) any).canBeUpToDate());
         task.getOutputs().cacheIf(
                 "Cargo builds in the checkout's own target for a non-distribution build with a clean environment",
-                any -> ((RustAndroidLibrary) any).isCacheableRun());
+                any -> ((RustAndroidLibrary) any).cacheableRun());
     }
 
     /** Every supported ABI, or for a debuggable variant from Android Studio the first of the device's it supports. */
