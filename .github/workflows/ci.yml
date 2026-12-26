@@ -25,6 +25,7 @@ jobs:
       android_host: ${{ steps.select.outputs.android_host }}
       android_lint: ${{ steps.select.outputs.android_lint }}
       android_apk: ${{ steps.select.outputs.android_apk }}
+      android_apk_mode: ${{ steps.select.outputs.android_apk_mode }}
       binding_fixtures: ${{ steps.select.outputs.binding_fixtures }}
       android_r8: ${{ steps.select.outputs.android_r8 }}
       policy_shellcheck: ${{ steps.select.outputs.policy_shellcheck }}
@@ -58,16 +59,17 @@ jobs:
       - name: Install pinned ShellCheck
         if: needs.select.outputs.policy_shellcheck == 'true'
         run: scripts/toolchain/install.py --github-env shellcheck
-      - name: Restore Gradle's dependencies
+      - name: Restore Kotlin formatter dependencies
+        id: formatter-cache
         if: needs.select.outputs.policy_formatter == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
+          restore-keys: gradle-formatter-v1-
       - name: Restore the pinned Gradle distribution
-        if: needs.select.outputs.policy_formatter == 'true'
+        if: needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -87,6 +89,13 @@ jobs:
         run: scripts/toolchain/install.py --github-env rust
       - name: Run selected checks
         run: exec python3 scripts/ci/public_feedback.py run --lane policy
+      - name: Save Kotlin formatter dependencies
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
 
   rust:
     name: Rust
@@ -411,6 +420,7 @@ jobs:
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
       - name: Restore Gradle's dependencies
+        if: needs.select.outputs.android_apk_mode == 'full'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -418,12 +428,14 @@ jobs:
           key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
           restore-keys: gradle-
       - name: Restore the pinned Gradle distribution
+        if: needs.select.outputs.android_apk_mode == 'full'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Restore Cargo host dependencies
+        if: needs.select.outputs.android_apk_mode == 'full'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/debug
@@ -441,6 +453,7 @@ jobs:
           restore-keys: cargo-android-v1-
       - name: Restore Gradle's build cache
         id: gradle-build-cache
+        if: needs.select.outputs.android_apk_mode == 'full'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -450,15 +463,25 @@ jobs:
             gradle-build-cache-v1-apk-
             gradle-build-cache-v1-
       - name: Install the pinned build tools
+        if: needs.select.outputs.android_apk_mode == 'full'
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
         run: |
           scripts/toolchain/install.py --github-env jdk rust sdk cargo-ndk
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+      - name: Install the pinned Rust and NDK tools
+        if: needs.select.outputs.android_apk_mode == 'cross-check'
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env rust cargo-ndk sdk-native
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
       - name: Run selected checks
+        env:
+          TNTMUX_CI_ANDROID_APK_MODE: ${{ needs.select.outputs.android_apk_mode }}
         run: exec python3 scripts/ci/public_feedback.py run --lane android_apk
       - name: Save Gradle's build cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
+        if: needs.select.outputs.android_apk_mode == 'full' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -466,7 +489,7 @@ jobs:
           key: gradle-build-cache-v1-apk-${{ github.sha }}
       - name: Prune Cargo Android dependency cache
         id: prune-cargo-android
-        if: steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: needs.select.outputs.android_apk_mode == 'full' && steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           if [ -d target/aarch64-linux-android/release/deps ] && [ -d target/x86_64-linux-android/release/deps ]; then
             python3 scripts/ci/prune_cargo_cache.py target/aarch64-linux-android/release target/x86_64-linux-android/release target/release

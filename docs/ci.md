@@ -54,29 +54,36 @@ previous `main` commit (or the whole tree on a root commit with an all-zero
 `TNTMUX_CI_BASE`). Any unmapped path selects every bounded feedback job. A new
 push cancels an earlier run for the same pull request; pushes to `main` finish.
 
-| The change touches                                                                    | What runs                                                                                                     |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Only Markdown in a pull request                                                       | Repository policy, prose (Vale), offline links (lychee), Markdown formatting (dprint), and DCO                |
-| CI scripts, Python, shell, or workflows                                               | Policy, formatters (`ruff`, `shfmt`), `shellcheck`, zizmor (for workflows), and selected fixtures             |
-| Rust logic                                                                            | `rustfmt`, clippy, plain Rust tests & coverage; Android compilation and Lint against bindings                 |
-| Transports, the FFI, harness inputs, Cargo pins, or the catalog's Kotlin and JNA pins | The Rust job adds the Docker harness and JVM FFI proof                                                        |
-| Android host sources or build inputs                                                  | Kotlin formatting (`spotlessCheck`), JaCoCo host tests, Android Lint/test compilation, and debug APK assembly |
-| Instrumented Android tests                                                            | Kotlin formatting, Android Lint/test compilation, and debug APK assembly                                      |
-| Android main sources, build inputs, or termlib                                        | R8 unused-code check and `:app:smoke` compilation                                                             |
-| Binding gates, `build-logic`, or Gradle pins                                          | Standalone `binding_fixtures` check (`jdk` and `sdk-minimal`)                                                 |
-| Pinned toolchains or an unmapped path                                                 | All bounded feedback jobs                                                                                     |
+| The change touches                                                                    | What runs                                                                                                                     |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Only Markdown in a pull request                                                       | Repository policy, prose (Vale), offline links (lychee), Markdown formatting (dprint), and DCO                                |
+| CI scripts, Python, shell, or workflows                                               | Policy, formatters (`ruff`, `shfmt`), `shellcheck`, zizmor (for workflows), and selected fixtures                             |
+| Rust test crates or integration tests (`tests/`) in a pull request                    | `rustfmt`, clippy, Rust tests & coverage (skips Android compilation and APK assembly until `main`)                            |
+| Rust core logic                                                                       | `rustfmt`, clippy, Rust tests & coverage; binding/test compilation (`--compile-only`) and `arm64-v8a` `cargo ndk` cross-check |
+| Transports, the FFI, harness inputs, Cargo pins, or the catalog's Kotlin and JNA pins | The Rust job adds the Docker harness and JVM FFI proof; FFI and Cargo pin changes run full debug APK assembly                 |
+| Android host tests, `:core:testing`, or `testFixtures`                                | Kotlin formatting (`spotlessCheck`), JaCoCo host tests, and full Android Lint/test compilation (APK assembly runs on `main`)  |
+| Instrumented Android tests                                                            | Kotlin formatting and full Android Lint/test compilation (APK assembly runs on `main`)                                        |
+| Android main sources, build inputs, or termlib                                        | Kotlin formatting, JaCoCo host tests, Android Lint/test compilation, debug APK assembly, and R8 unused-code check             |
+| Binding gates, `build-logic`, or Gradle pins                                          | Standalone `binding_fixtures` check (`jdk` and `sdk-minimal`)                                                                 |
+| Pinned toolchains or an unmapped path                                                 | All bounded feedback jobs                                                                                                     |
 
 - **Android host, lint, APK, and binding jobs:** host tests (`android_host`) run
   under the `coverage` build type (`:coverageHost`). Lint and test compilation
-  (`android_lint`) compiles host and instrumented tests and runs Android Lint
-  (`:lintHost`), Autonomous Apps `buildHealth`, `:checkAllBindingConsumers`, and
-  `build-logic` unit tests without cross-building native libraries. Debug APK
-  assembly (`android_apk`) checks coverage isolation
+  (`android_lint`) compiles host and instrumented tests and runs
+  `:checkAllBindingConsumers` and `build-logic` unit tests without
+  cross-building native libraries; Android changes and pushes to `main` also run
+  Android Lint (`:lintHost`) and Autonomous Apps `buildHealth`, while Rust-only
+  pull requests use `--compile-only`. Debug APK assembly (`android_apk`) runs in
+  three modes (`android_apk_mode`): `full` checks coverage isolation
   (`:app:checkCoverageIsolation`), builds the debug APK with its Rust JNI
   libraries (`:app:assembleDebug`), and verifies ABI libraries and JaCoCo
-  isolation (`policy.py --apk`). When binding gates, `build-logic`, or Gradle
-  pins change, `binding_fixtures` runs `scripts/dev/check-binding-fixture.py`
-  with `jdk` and `sdk-minimal`.
+  isolation (`policy.py --apk`); `cross-check` compiles `tntmux-ffi` for
+  `arm64-v8a` with `cargo ndk` using only `rust`, `cargo-ndk`, and `sdk-native`
+  on Rust core pull requests; and `none` skips the job on Android test-only and
+  Rust test-only pull requests. Pushes to `main` always run full lint and debug
+  APK assembly whenever Android checks apply. When binding gates, `build-logic`,
+  or Gradle pins change, `binding_fixtures` runs
+  `scripts/dev/check-binding-fixture.py` with `jdk` and `sdk-minimal`.
 - **Rust coverage (`scripts/ci/run-rust-coverage.sh`):** `rust-coverage` runs
   workspace and local-tmux tests (no Docker) against the `rust` floors.
   `rust-harness` adds the Docker harness and JVM FFI proof against the
@@ -167,12 +174,12 @@ the original assembly artifacts (or rerun the assembly job if artifacts
 expired). In hosted CI, `acceptance.yml` populates the Cargo tools/registry,
 Kotlin, Gradle dependency, Docker harness image, and pruned default-debuginfo
 host (`cargo-host-v1`) and Android (`cargo-android-v1`) Cargo dependency caches
-(`scripts/ci/prune_cargo_cache.py`); pushes to `main` in `ci.yml` populate
-per-lane Gradle build caches (`host`, `lint`, `apk`, `r8`), pruned Rust CI
-(`cargo-rust-ci-v1`), coverage (`cargo-cov-v1`), and Android Cargo dependency
-caches, and the Docker harness image. Pull requests restore those caches without
-writing to them, and `acceptance.yml` disables Gradle's build cache so nightly
-runs stay fresh.
+(`scripts/ci/prune_cargo_cache.py`); pushes to `main` in `ci.yml` populate the
+Kotlin formatter dependency cache (`gradle-formatter-v1`), per-lane Gradle build
+caches (`host`, `lint`, `apk`, `r8`), pruned Rust CI (`cargo-rust-ci-v1`),
+coverage (`cargo-cov-v1`), and Android Cargo dependency caches, and the Docker
+harness image. Pull requests restore those caches without writing to them, and
+`acceptance.yml` disables Gradle's build cache so nightly runs stay fresh.
 
 ### Live Gboard (`gboard-live.yml`)
 

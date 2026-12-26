@@ -3,7 +3,7 @@
 import argparse
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import sys
 
@@ -50,6 +50,86 @@ LANES = {
     "android_r8": {"r8-unused"},
 }
 RUST_DEBUGINFO_ENV = ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG")
+RUST_LIBRARY_PROPERTIES = "android/ffi/rust-library.properties"
+CROSS_CHECK_ABI = "arm64-v8a"
+FULL_APK_PREFIXES = (
+    "crates/tntmux-ffi/",
+    "android/ffi/",
+    "patches/",
+    "third_party/crates/",
+    ".cargo/",
+    "scripts/toolchain/",
+)
+# Inputs that upgrade a selected `host-coverage` or `android-lint` run to
+# `full` APK assembly; standalone tooling edits such as `scripts/ci/policy.py`
+# stay on the fast `policy` lane unless paired with an Android or Rust change.
+FULL_APK_FILES = {
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "scripts/android/run-lint.sh",
+    "scripts/ci/patch_series.py",
+    "scripts/ci/policy.py",
+}
+
+
+def _full_apk_input(path):
+    if feedback.documentation_path(path) or feedback.rust_test_only(path):
+        return False
+    return (
+        feedback.r8_input(path)
+        or path.startswith(FULL_APK_PREFIXES)
+        or (
+            path.startswith("crates/")
+            and PurePosixPath(path).name in {"Cargo.toml", "build.rs"}
+        )
+        or path in FULL_APK_FILES
+    )
+
+
+def apk_mode(plan):
+    """Return the `android_apk` lane mode: `full`, `cross-check`, or `none`."""
+    selected = set(plan["selected"])
+    if not ({"host-coverage", "android-lint"} & selected):
+        return "none"
+    categories = set(plan["categories"])
+    paths = plan["changed_paths"]
+    if (
+        not plan.get("pull_request", False)
+        or "unmapped" in categories
+        or "toolchain" in categories
+        or any(_full_apk_input(path) for path in paths)
+    ):
+        return "full"
+    if any(
+        feedback.category(path) == "rust" and not feedback.rust_test_only(path)
+        for path in paths
+    ):
+        return "cross-check"
+    return "none"
+
+
+def rust_cross_check_command(root=None):
+    """Return the arm64-v8a cargo-ndk command matching `rust-library.properties`."""
+    props_path = (
+        feedback.ROOT if root is None else Path(root)
+    ) / RUST_LIBRARY_PROPERTIES
+    props = {}
+    for raw_line in props_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        props[key.strip()] = value.strip()
+    abis = props.get("abis", "").split()
+    if CROSS_CHECK_ABI not in abis:
+        raise ValueError(
+            f"{RUST_LIBRARY_PROPERTIES} does not list {CROSS_CHECK_ABI}"
+        )
+    build_args = props.get("build", "").split()
+    if not build_args:
+        raise ValueError(f"{RUST_LIBRARY_PROPERTIES} has no build arguments")
+    return ["cargo", "ndk", "-t", CROSS_CHECK_ABI, *build_args]
 
 
 def prepare(base, pull_request):
@@ -66,7 +146,7 @@ def lanes_for(plan):
     selected = set(plan["selected"]) - {"feedback-budget", "coverage"}
     if "host-coverage" in selected:
         selected.add("android-lint")
-    if "android-lint" in selected:
+    if apk_mode(plan) != "none":
         selected.add("android-apk")
     if not (LANES["rust"] - {"fmt"}) & selected and not any(
         Path(path).name in {"rustfmt.toml", ".rustfmt.toml"}
@@ -90,6 +170,7 @@ def plan_outputs(plan):
     )
     return {
         **{lane: bool(phases) for lane, phases in lanes.items()},
+        "android_apk_mode": apk_mode(plan),
         "policy_shellcheck": "shellcheck" in policy,
         "policy_formatter": "kotlin-format" in policy,
         "policy_signing": bool(fixtures.SIGNING.intersection(policy_fixtures)),
@@ -160,6 +241,14 @@ def run_lane(plan, lane, output):
     selected = list(dict.fromkeys(phase for phase in order if phase in phases))
     if set(selected) != phases:
         raise ValueError(f"incomplete {lane} phase order")
+    mode = apk_mode(plan)
+    if lane == "android_apk":
+        expected_mode = os.environ.get("TNTMUX_CI_ANDROID_APK_MODE")
+        if expected_mode is not None and expected_mode != mode:
+            raise ValueError(
+                f"android_apk mode mismatch: workflow passed {expected_mode!r}, "
+                f"plan selected {mode!r}"
+            )
     with allocation.scope() as allocated:
         directory = measure.initialize(None)
         build_cache.configure(directory)
@@ -171,11 +260,16 @@ def run_lane(plan, lane, output):
         commands = feedback.plan_commands(plan, directory)
         # Public CI splits host coverage, Android Lint, and debug APK assembly into parallel jobs.
         commands["host-coverage"].remove("--lint")
-        commands["android-apk"] = [
-            "bash",
-            "scripts/android/run-lint.sh",
-            "--assemble-only",
-        ]
+        if "android-apk" in selected:
+            commands["android-apk"] = (
+                rust_cross_check_command()
+                if mode == "cross-check"
+                else [
+                    "bash",
+                    "scripts/android/run-lint.sh",
+                    "--assemble-only",
+                ]
+            )
         previous_debug = {}
         if lane == "rust":
             # Keep line tables for panics and coverage while shrinking debuginfo
@@ -193,7 +287,7 @@ def run_lane(plan, lane, output):
             if not result:
                 if "android-lint" in selected:
                     require_android_lint(directory)
-                if "android-apk" in selected:
+                if "android-apk" in selected and mode == "full":
                     require_android_assembly(directory)
                 feedback.structural_ratchet(
                     directory, dict(plan, selected=selected)
@@ -264,8 +358,13 @@ def main():
     if args.action == "plan":
         print(json.dumps(lanes_for(plan), default=sorted, indent=2))
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            for key, selected in plan_outputs(plan).items():
-                stream.write(f"{key}={str(selected).lower()}\n")
+            for key, value in plan_outputs(plan).items():
+                encoded = (
+                    str(value).lower()
+                    if isinstance(value, bool)
+                    else str(value)
+                )
+                stream.write(f"{key}={encoded}\n")
         return 0
     if args.action == "run":
         if args.lane is None:

@@ -533,7 +533,7 @@ class FeedbackTests(unittest.TestCase):
             (
                 ["crates/tntmux-core/tests/local_tmux/control_live.rs"],
                 {"rust-coverage", "coverage"},
-                {"rust-harness"},
+                {"rust-harness", "android-lint"},
             ),
             # The sources the harness mostly reaches, its tests, the dependencies: every Rust test, with it.
             (
@@ -549,7 +549,7 @@ class FeedbackTests(unittest.TestCase):
             (
                 ["crates/tntmux-testkit/src/script.rs"],
                 {"rust-coverage", "coverage"},
-                {"rust-harness"},
+                {"rust-harness", "android-lint"},
             ),
             (
                 [
@@ -607,7 +607,7 @@ class FeedbackTests(unittest.TestCase):
                     "crates/tntmux-core/tests/harness_openssh/transport_harness.rs"
                 ],
                 {"rust-harness"},
-                {"rust-coverage"},
+                {"rust-coverage", "android-lint"},
             ),
             (
                 ["crates/tntmux-testkit/src/enter_gap.rs"],
@@ -622,7 +622,7 @@ class FeedbackTests(unittest.TestCase):
             (
                 ["crates/tntmux-testkit/src/transport_suite.rs"],
                 {"rust-harness"},
-                {"rust-coverage"},
+                {"rust-coverage", "android-lint"},
             ),
             (
                 ["Cargo.lock", "android/ffi/build.gradle.kts"],
@@ -1674,6 +1674,14 @@ class FeedbackTests(unittest.TestCase):
                 False,
             ),
             (
+                "android/core/testing/src/main/kotlin/com/tntmux/core/testing/Fakes.kt",
+                False,
+            ),
+            (
+                "android/core/testing/build.gradle.kts",
+                False,
+            ),
+            (
                 "android/build-logic/src/test/java/com/tntmux/buildlogic/ModuleConventionsTest.java",
                 False,
             ),
@@ -1729,22 +1737,25 @@ class FeedbackTests(unittest.TestCase):
 
     def test_standalone_android_lint_uses_one_compile_graph(self):
         cases = (
-            (["crates/tntmux-core/src/lib.rs"], False),
-            (["Cargo.lock", "docs/ci.md"], False),
+            (["crates/tntmux-core/src/lib.rs"], False, True),
+            (["crates/tntmux-ffi/src/lib.rs"], False, True),
+            (["Cargo.lock", "docs/ci.md"], False, True),
             (
                 [
                     "android/app/src/androidTest/kotlin/com/tntmux/TerminalInstrumentationTest.kt"
                 ],
                 False,
+                False,
             ),
-            (["scripts/android/run-lint.sh"], False),
-            (["scripts/ci/host_test_tasks.py"], False),
-            (["scripts/ci/module_packages.py"], False),
+            (["scripts/android/run-lint.sh"], False, False),
+            (["scripts/ci/host_test_tasks.py"], False, False),
+            (["scripts/ci/module_packages.py"], False, False),
             (
                 [
                     "android/core/workspace/src/test/kotlin/com/tntmux/core/workspace/TerminalControllerProtocolTest.kt"
                 ],
                 True,
+                False,
             ),
             (
                 [
@@ -1753,46 +1764,114 @@ class FeedbackTests(unittest.TestCase):
                     "com/tntmux/feature/hostkeys/HostKeyDialogs.kt",
                 ],
                 True,
+                False,
             ),
         )
-        for paths, host in cases:
+        for paths, host, compile_only in cases:
             with self.subTest(paths=paths):
                 plan = feedback.plan_for(paths, "HEAD")
                 self.assertEqual(host, "host-coverage" in plan["selected"])
                 self.assertEqual(not host, "android-lint" in plan["selected"])
-                lint = feedback.plan_commands(plan, None)["android-lint"]
                 self.assertEqual(
-                    ["bash", "scripts/android/run-lint.sh"],
-                    lint,
+                    compile_only, plan["android_lint_compile_only"]
                 )
-        # A push lints the same way.
+                lint = feedback.plan_commands(plan, None)["android-lint"]
+                expected = ["bash", "scripts/android/run-lint.sh"] + (
+                    ["--compile-only"] if compile_only else []
+                )
+                self.assertEqual(expected, lint)
+        # Pushes to main always run full lint, even for Rust-only changes.
+        push_plan = feedback.plan_for(
+            ["crates/tntmux-core/src/lib.rs"], "HEAD", pull_request=False
+        )
+        self.assertFalse(push_plan["android_lint_compile_only"])
+        self.assertEqual(
+            ["bash", "scripts/android/run-lint.sh"],
+            feedback.plan_commands(push_plan, None)["android-lint"],
+        )
         self.assertEqual(
             ["bash", "scripts/android/run-lint.sh"],
             feedback.commands("HEAD", None, False, None)["android-lint"],
         )
 
+    def test_rust_test_only_prs_skip_android_lint_and_pushes_keep_it(self):
+        cases = (
+            (
+                ["crates/tntmux-core/tests/local_tmux/control_live.rs"],
+                "rust-coverage",
+            ),
+            (
+                ["crates/tntmux-core/tests/harness_openssh/ops_harness.rs"],
+                "rust-harness",
+            ),
+            (["crates/tntmux-harness/src/lib.rs"], "rust-harness"),
+            (["crates/tntmux-testkit/src/script.rs"], "rust-coverage"),
+            (["crates/tntmux-ffi/tests/ffi_walking.rs"], "rust-harness"),
+            (
+                [
+                    "crates/tntmux-core/tests/local_tmux/control_live.rs",
+                    "docs/testing.md",
+                ],
+                "rust-coverage",
+            ),
+        )
+        for paths, rust_phase in cases:
+            with self.subTest(paths=paths):
+                for path in paths:
+                    if feedback.category(path) == "rust":
+                        self.assertTrue(feedback.rust_test_only(path), path)
+                pr = feedback.plan_for(paths, "HEAD", pull_request=True)
+                self.assertNotIn("android-lint", pr["selected"])
+                self.assertFalse(pr["android_lint_compile_only"])
+                self.assertIn(rust_phase, pr["selected"])
+                self.assertIn("coverage", pr["selected"])
+                push = feedback.plan_for(paths, "HEAD", pull_request=False)
+                self.assertIn("android-lint", push["selected"])
+                self.assertFalse(push["android_lint_compile_only"])
+                self.assertEqual(
+                    ["bash", "scripts/android/run-lint.sh"],
+                    feedback.plan_commands(push, None)["android-lint"],
+                )
+        for path in (
+            "crates/tntmux-core/src/lib.rs",
+            "crates/tntmux-core/src/client/actor_tests.rs",
+            "crates/tntmux-core/Cargo.toml",
+            "crates/tntmux-ffi/src/lib.rs",
+            "crates/tntmux-harness/../tntmux-core/src/lib.rs",
+            "crates/tntmux-core/tests/../src/lib.rs",
+            "Cargo.toml",
+        ):
+            self.assertFalse(feedback.rust_test_only(path), path)
+
     def test_pull_requests_and_pushes_lint_android_changes(self):
         notice = "Deferred (NOT passed): Android Lint, dependency analysis, and its canary."
-        for paths, linted in (
+        for paths, linted, compile_only in (
             (
                 [
                     "android/app/src/test/kotlin/com/tntmux/HostValidationTest.kt"
                 ],
                 True,
+                False,
             ),
-            (["crates/tntmux-core/src/control/model/notifications.rs"], True),
+            (
+                ["crates/tntmux-core/src/control/model/notifications.rs"],
+                True,
+                True,
+            ),
             (
                 [
                     "android/app/src/androidTest/kotlin/com/tntmux/TerminalInstrumentationTest.kt"
                 ],
                 True,
+                False,
             ),
             (
                 ["scripts/android/run-lint.sh", "android/app/build.gradle.kts"],
                 True,
+                False,
             ),
-            (["deny.toml"], False),
-            (["docs/user-guide.md"], False),
+            (["deny.toml"], False, False),
+            (["docs/user-guide.md"], False, False),
         ):
             with self.subTest(paths=paths):
                 plan = feedback.plan_for(paths, "HEAD")
@@ -1804,12 +1883,12 @@ class FeedbackTests(unittest.TestCase):
                 if "host-coverage" in gradle:
                     self.assertEqual("--lint", commands["host-coverage"][-1])
                 if "android-lint" in gradle:
-                    self.assertEqual(
-                        ["bash", "scripts/android/run-lint.sh"],
-                        commands["android-lint"],
+                    expected = ["bash", "scripts/android/run-lint.sh"] + (
+                        ["--compile-only"] if compile_only else []
                     )
+                    self.assertEqual(expected, commands["android-lint"])
                 self.assertNotIn(notice, feedback.render(plan))
-        # A push lints the same way a pull request does.
+        # A push always runs full lint.
         push = feedback.commands("HEAD", None, False, None)
         self.assertEqual("--lint", push["host-coverage"][-1])
         self.assertEqual(
@@ -1989,6 +2068,12 @@ class PushReuseTests(unittest.TestCase):
                 pr = feedback.plan_for([path], "a" * 40)
                 push = feedback.plan_for([path], "b" * 40, pull_request=False)
                 self.assertTrue(phases <= set(feedback.reusable(push, pr)))
+        # A push to main never reuses a Rust-only pull request's compile-only `android-lint` pass.
+        pr = feedback.plan_for(["crates/tntmux-core/src/lib.rs"], "a" * 40)
+        push = feedback.plan_for(
+            ["crates/tntmux-core/src/lib.rs"], "a" * 40, pull_request=False
+        )
+        self.assertNotIn("android-lint", feedback.reusable(push, pr))
 
     def test_only_the_trees_newest_pull_request_run_counts_and_deny_always_runs(
         self,

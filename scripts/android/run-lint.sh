@@ -6,7 +6,7 @@
 #
 #   scripts/android/run-lint.sh [--compile-only | --assemble | --assemble-only | --debug-lint] [--dry-run]
 #
-# --compile-only skips Android Lint and the dependency analysis; pull requests and pushes run both.
+# --compile-only skips Android Lint and dependency analysis; Rust-only pull requests use it while Android changes and pushes run both.
 # --assemble also checks coverage isolation and the debug APK for native libraries and test-only code.
 # --assemble-only runs only coverage isolation and debug APK assembly, then checks the debug APK.
 # --debug-lint adds :app:lintDebug alongside :lintHost in the same Gradle invocation.

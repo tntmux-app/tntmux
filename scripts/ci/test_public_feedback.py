@@ -23,27 +23,33 @@ class PublicFeedbackTest(unittest.TestCase):
     def test_documentation_needs_no_sdk_rust_jdk_or_shellcheck(self):
         outputs = public_feedback.plan_outputs(self.plan("docs/user-guide.md"))
         self.assertEqual(
-            {"policy"}, {name for name, selected in outputs.items() if selected}
+            {"policy"},
+            {name for name, value in outputs.items() if value is True},
         )
+        self.assertEqual("none", outputs["android_apk_mode"])
 
     def test_rust_and_kotlin_each_select_only_the_coverage_they_supply(self):
         rust_plan = self.plan("crates/tntmux-core/src/client/actor.rs")
         rust = public_feedback.lanes_for(rust_plan)
+        rust_outputs = public_feedback.plan_outputs(rust_plan)
         self.assertIn("rust-coverage", rust["rust"])
-        self.assertTrue(
-            public_feedback.plan_outputs(rust_plan)["rust_coverage"]
-        )
+        self.assertTrue(rust_outputs["rust_coverage"])
         self.assertFalse(rust["android_host"])
         self.assertEqual({"android-lint"}, rust["android_lint"])
+        self.assertTrue(rust_plan["android_lint_compile_only"])
         self.assertEqual({"android-apk"}, rust["android_apk"])
+        self.assertEqual("cross-check", rust_outputs["android_apk_mode"])
         self.assertFalse(rust["binding_fixtures"])
-        android = public_feedback.lanes_for(
-            self.plan("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt")
+        android_plan = self.plan(
+            "android/app/src/main/kotlin/com/tntmux/AppNavigation.kt"
         )
+        android = public_feedback.lanes_for(android_plan)
         self.assertFalse(android["rust"])
         self.assertEqual({"host-coverage"}, android["android_host"])
         self.assertEqual({"android-lint"}, android["android_lint"])
+        self.assertFalse(android_plan["android_lint_compile_only"])
         self.assertEqual({"android-apk"}, android["android_apk"])
+        self.assertEqual("full", public_feedback.apk_mode(android_plan))
         self.assertFalse(android["binding_fixtures"])
         # R8's unused list runs in a job of its own, beside the host lane.
         self.assertEqual({"r8-unused"}, android["android_r8"])
@@ -68,10 +74,14 @@ class PublicFeedbackTest(unittest.TestCase):
                 "policy_rust",
                 "policy_shellcheck",
             },
-            {name for name, selected in formatter.items() if selected},
+            {name for name, value in formatter.items() if value is True},
         )
+        self.assertEqual("none", formatter["android_apk_mode"])
         rustfmt = public_feedback.lanes_for(self.plan("rustfmt.toml"))
         self.assertEqual({"fmt"}, rustfmt["rust"])
+        rustfmt_outputs = public_feedback.plan_outputs(
+            self.plan("rustfmt.toml")
+        )
         self.assertEqual(
             {
                 "policy",
@@ -80,14 +90,164 @@ class PublicFeedbackTest(unittest.TestCase):
                 "rust",
                 "rust_compiler",
             },
-            {
-                name
-                for name, selected in public_feedback.plan_outputs(
-                    self.plan("rustfmt.toml")
-                ).items()
-                if selected
-            },
+            {name for name, value in rustfmt_outputs.items() if value is True},
         )
+        self.assertEqual("none", rustfmt_outputs["android_apk_mode"])
+
+    def test_pr_vs_main_scope_and_three_mode_android_apk(self):
+        # Rust test-only PRs skip Android lint and APK, while main runs both full.
+        for path in (
+            "crates/tntmux-core/tests/control_live.rs",
+            "crates/tntmux-core/tests/harness_openssh/ops_harness.rs",
+            "crates/tntmux-harness/src/lib.rs",
+            "crates/tntmux-harness/Cargo.toml",
+            "crates/tntmux-testkit/src/script.rs",
+            "crates/tntmux-ffi/tests/ffi_walking.rs",
+        ):
+            with self.subTest(rust_test_only=path):
+                pr = self.plan(path, pull_request=True)
+                pr_out = public_feedback.plan_outputs(pr)
+                self.assertTrue(pr_out["rust"])
+                self.assertFalse(pr_out["android_lint"])
+                self.assertFalse(pr_out["android_apk"])
+                self.assertEqual("none", pr_out["android_apk_mode"])
+                main = self.plan(path, pull_request=False)
+                main_out = public_feedback.plan_outputs(main)
+                self.assertTrue(main_out["rust"])
+                self.assertTrue(main_out["android_lint"])
+                self.assertFalse(main["android_lint_compile_only"])
+                self.assertTrue(main_out["android_apk"])
+                self.assertEqual("full", main_out["android_apk_mode"])
+
+        # Rust core PRs run compile-only lint and arm64-v8a cross-check; main runs full.
+        for paths in (
+            ("crates/tntmux-core/src/client/actor.rs",),
+            ("crates/tntmux-core/src/transport/russh/handshake.rs",),
+            (
+                "crates/tntmux-core/src/lib.rs",
+                "crates/tntmux-ffi/tests/ffi_walking.rs",
+            ),
+            (
+                "crates/tntmux-core/src/lib.rs",
+                "crates/tntmux-ffi/README.md",
+            ),
+        ):
+            with self.subTest(rust_core=paths):
+                pr = self.plan(*paths, pull_request=True)
+                pr_out = public_feedback.plan_outputs(pr)
+                self.assertTrue(pr_out["rust"])
+                self.assertTrue(pr_out["android_lint"])
+                self.assertTrue(pr["android_lint_compile_only"])
+                self.assertTrue(pr_out["android_apk"])
+                self.assertEqual("cross-check", pr_out["android_apk_mode"])
+                main = self.plan(*paths, pull_request=False)
+                main_out = public_feedback.plan_outputs(main)
+                self.assertFalse(main["android_lint_compile_only"])
+                self.assertEqual("full", main_out["android_apk_mode"])
+
+        # Rust FFI, production crate manifests/build scripts, and Cargo/patch pins run full APK on PR.
+        for path in (
+            "crates/tntmux-ffi/src/lib.rs",
+            "crates/tntmux-ffi/Cargo.toml",
+            "crates/tntmux-core/Cargo.toml",
+            "crates/tntmux-core/build.rs",
+            "Cargo.toml",
+            "Cargo.lock",
+            "rust-toolchain.toml",
+            ".cargo/config.toml",
+            "patches/manifest.json",
+            "third_party/crates/askama_derive-0.16.1/src/config.rs",
+        ):
+            with self.subTest(rust_full_apk=path):
+                pr = self.plan(path, pull_request=True)
+                pr_out = public_feedback.plan_outputs(pr)
+                self.assertTrue(pr_out["android_lint"])
+                self.assertTrue(pr["android_lint_compile_only"])
+                self.assertTrue(pr_out["android_apk"])
+                self.assertEqual("full", pr_out["android_apk_mode"])
+
+        # Android unit-test and fixture PRs run host tests + full lint and skip APK until main.
+        for path in (
+            "android/core/model/src/test/kotlin/com/tntmux/core/model/HostValidationTest.kt",
+            "android/core/testing/src/main/kotlin/com/tntmux/core/testing/Fakes.kt",
+            "android/core/data/src/testFixtures/kotlin/com/tntmux/core/data/Fixture.kt",
+        ):
+            with self.subTest(android_unit_test=path):
+                pr = self.plan(path, pull_request=True)
+                pr_out = public_feedback.plan_outputs(pr)
+                self.assertTrue(pr_out["android_host"])
+                self.assertTrue(pr_out["android_lint"])
+                self.assertFalse(pr["android_lint_compile_only"])
+                self.assertFalse(pr_out["android_apk"])
+                self.assertEqual("none", pr_out["android_apk_mode"])
+                self.assertFalse(pr_out["android_r8"])
+                main = self.plan(path, pull_request=False)
+                main_out = public_feedback.plan_outputs(main)
+                self.assertTrue(main_out["android_apk"])
+                self.assertEqual("full", main_out["android_apk_mode"])
+
+        # Instrumented test-only PRs run full lint and skip APK until main.
+        device_test = "android/app/src/androidTest/kotlin/com/tntmux/TerminalInstrumentationTest.kt"
+        device_pr = self.plan(device_test, pull_request=True)
+        device_pr_out = public_feedback.plan_outputs(device_pr)
+        self.assertFalse(device_pr_out["android_host"])
+        self.assertTrue(device_pr_out["android_lint"])
+        self.assertFalse(device_pr["android_lint_compile_only"])
+        self.assertFalse(device_pr_out["android_apk"])
+        self.assertEqual("none", device_pr_out["android_apk_mode"])
+        device_main_out = public_feedback.plan_outputs(
+            self.plan(device_test, pull_request=False)
+        )
+        self.assertTrue(device_main_out["android_apk"])
+        self.assertEqual("full", device_main_out["android_apk_mode"])
+
+        # Mixing an Android unit test with Rust core runs full lint + host coverage + cross-check APK.
+        mixed = self.plan(
+            "android/core/model/src/test/kotlin/com/tntmux/core/model/HostValidationTest.kt",
+            "crates/tntmux-core/src/lib.rs",
+            pull_request=True,
+        )
+        mixed_out = public_feedback.plan_outputs(mixed)
+        self.assertTrue(mixed_out["android_host"])
+        self.assertTrue(mixed_out["android_lint"])
+        self.assertFalse(mixed["android_lint_compile_only"])
+        self.assertTrue(mixed_out["android_apk"])
+        self.assertEqual("cross-check", mixed_out["android_apk_mode"])
+        self.assertTrue(mixed_out["rust"])
+
+        # Standalone policy.py stays on the fast policy lane, while mixing it with Android or Rust runs full APK.
+        standalone_policy = public_feedback.plan_outputs(
+            self.plan("scripts/ci/policy.py", pull_request=True)
+        )
+        self.assertTrue(standalone_policy["policy"])
+        self.assertFalse(standalone_policy["android_lint"])
+        self.assertFalse(standalone_policy["android_apk"])
+        self.assertEqual("none", standalone_policy["android_apk_mode"])
+        for paired in (
+            "crates/tntmux-core/src/lib.rs",
+            "android/core/model/src/test/kotlin/com/tntmux/core/model/HostValidationTest.kt",
+        ):
+            with self.subTest(policy_with=paired):
+                mixed_policy = public_feedback.plan_outputs(
+                    self.plan("scripts/ci/policy.py", paired, pull_request=True)
+                )
+                self.assertTrue(mixed_policy["android_apk"])
+                self.assertEqual("full", mixed_policy["android_apk_mode"])
+
+        # Android main sources, run-lint.sh, toolchain pins, and unmapped paths run full APK.
+        for path in (
+            "android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",
+            "android/ffi/rust-library.properties",
+            "scripts/android/run-lint.sh",
+            "scripts/toolchain/pins.py",
+            "folder/new-tool.unknown",
+        ):
+            with self.subTest(full_apk=path):
+                pr_out = public_feedback.plan_outputs(
+                    self.plan(path, pull_request=True)
+                )
+                self.assertTrue(pr_out["android_apk"])
+                self.assertEqual("full", pr_out["android_apk_mode"])
 
     def test_wrapper_guard_selects_the_jdk_for_its_real_wrapper_fixture(self):
         plan = self.plan("scripts/android/GradleWrapper.java")
@@ -346,6 +506,51 @@ class PublicFeedbackTest(unittest.TestCase):
             ci_jobs["android_apk"],
         )
         self.assertIn(
+            "android_apk_mode: ${{ steps.select.outputs.android_apk_mode }}",
+            ci_jobs["select"],
+        )
+        self.assertIn(
+            "if: needs.select.outputs.android_apk_mode == 'cross-check'\n",
+            ci_jobs["android_apk"],
+        )
+        self.assertIn(
+            "install.py --github-env rust cargo-ndk sdk-native\n",
+            ci_jobs["android_apk"],
+        )
+        self.assertIn(
+            "TNTMUX_CI_ANDROID_APK_MODE: ${{ needs.select.outputs.android_apk_mode }}",
+            ci_jobs["android_apk"],
+        )
+        self.assertIn(
+            "if: needs.select.outputs.android_apk_mode == 'full' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-build-cache.outputs.cache-hit != 'true'",
+            ci_jobs["android_apk"],
+        )
+        self.assertIn(
+            "if: needs.select.outputs.android_apk_mode == 'full' && steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            ci_jobs["android_apk"],
+        )
+        # policy uses a dedicated lightweight gradle-formatter-v1 cache saved only on main.
+        policy_job = ci_jobs["policy"]
+        self.assertNotIn("actions/cache@", policy_job)
+        self.assertNotIn("key: gradle-${{", policy_job)
+        self.assertIn(
+            "key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}",
+            policy_job,
+        )
+        self.assertIn("restore-keys: gradle-formatter-v1-\n", policy_job)
+        self.assertIn(
+            "if: needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'",
+            policy_job,
+        )
+        self.assertIn(
+            "if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'",
+            policy_job,
+        )
+        self.assertLess(
+            policy_job.index("public_feedback.py run --lane policy"),
+            policy_job.index("actions/cache/save@"),
+        )
+        self.assertIn(
             "install.py --github-env jdk sdk-minimal\n",
             ci_jobs["binding_fixtures"],
         )
@@ -457,6 +662,7 @@ class PublicFeedbackTest(unittest.TestCase):
             (
                 "android_host",
                 ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                True,
                 [
                     (
                         "host-coverage",
@@ -469,6 +675,37 @@ class PublicFeedbackTest(unittest.TestCase):
             (
                 "android_lint",
                 ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                True,
+                [
+                    (
+                        "android-lint",
+                        ["bash", "scripts/android/run-lint.sh"],
+                    )
+                ],
+                True,
+                False,
+            ),
+            (
+                "android_lint",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                True,
+                [
+                    (
+                        "android-lint",
+                        [
+                            "bash",
+                            "scripts/android/run-lint.sh",
+                            "--compile-only",
+                        ],
+                    )
+                ],
+                True,
+                False,
+            ),
+            (
+                "android_lint",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                False,
                 [
                     (
                         "android-lint",
@@ -481,6 +718,7 @@ class PublicFeedbackTest(unittest.TestCase):
             (
                 "android_apk",
                 ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                True,
                 [
                     (
                         "android-apk",
@@ -497,6 +735,47 @@ class PublicFeedbackTest(unittest.TestCase):
             (
                 "android_apk",
                 ("crates/tntmux-core/src/client/actor.rs",),
+                True,
+                [
+                    (
+                        "android-apk",
+                        [
+                            "cargo",
+                            "ndk",
+                            "-t",
+                            "arm64-v8a",
+                            "build",
+                            "-p",
+                            "tntmux-ffi",
+                            "--release",
+                            "--locked",
+                        ],
+                    )
+                ],
+                False,
+                False,
+            ),
+            (
+                "android_apk",
+                ("crates/tntmux-ffi/src/lib.rs",),
+                True,
+                [
+                    (
+                        "android-apk",
+                        [
+                            "bash",
+                            "scripts/android/run-lint.sh",
+                            "--assemble-only",
+                        ],
+                    )
+                ],
+                False,
+                True,
+            ),
+            (
+                "android_apk",
+                ("crates/tntmux-core/src/client/actor.rs",),
+                False,
                 [
                     (
                         "android-apk",
@@ -513,6 +792,7 @@ class PublicFeedbackTest(unittest.TestCase):
             (
                 "binding_fixtures",
                 ("scripts/dev/check-binding-fixture.py",),
+                True,
                 [
                     (
                         "binding-fixtures",
@@ -526,9 +806,16 @@ class PublicFeedbackTest(unittest.TestCase):
                 False,
             ),
         )
-        for lane, paths, expected_calls, checks_lint, checks_assembly in cases:
+        for (
+            lane,
+            paths,
+            pull_request,
+            expected_calls,
+            checks_lint,
+            checks_assembly,
+        ) in cases:
             with (
-                self.subTest(lane=lane, paths=paths),
+                self.subTest(lane=lane, paths=paths, pull_request=pull_request),
                 tempfile.TemporaryDirectory() as scratch,
             ):
                 run_dir = Path(scratch) / "run"
@@ -540,7 +827,14 @@ class PublicFeedbackTest(unittest.TestCase):
                     executed.append((phase, list(command)))
                     return 0
 
+                plan = self.plan(*paths, pull_request=pull_request)
+                env_updates = {}
+                if lane == "android_apk":
+                    env_updates["TNTMUX_CI_ANDROID_APK_MODE"] = (
+                        public_feedback.apk_mode(plan)
+                    )
                 with (
+                    patch.dict(os.environ, env_updates),
                     patch.object(
                         public_feedback.allocation,
                         "scope",
@@ -570,13 +864,67 @@ class PublicFeedbackTest(unittest.TestCase):
                         public_feedback.measure, "summarize", return_value=0
                     ),
                 ):
-                    result = public_feedback.run_lane(
-                        self.plan(*paths), lane, None
-                    )
+                    result = public_feedback.run_lane(plan, lane, None)
                 self.assertEqual(0, result)
                 self.assertEqual(expected_calls, executed)
                 self.assertEqual(checks_lint, lint_check.called)
                 self.assertEqual(checks_assembly, assembly_check.called)
+
+    def test_run_lane_rejects_mismatched_android_apk_mode_env(self):
+        plan = self.plan("crates/tntmux-core/src/client/actor.rs")
+        for bad_mode in ("full", ""):
+            with (
+                self.subTest(bad_mode=bad_mode),
+                patch.dict(
+                    os.environ, {"TNTMUX_CI_ANDROID_APK_MODE": bad_mode}
+                ),
+                self.assertRaisesRegex(ValueError, "android_apk mode mismatch"),
+            ):
+                public_feedback.run_lane(plan, "android_apk", None)
+
+    def test_rust_cross_check_command_parses_and_validates_properties(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            props = root / public_feedback.RUST_LIBRARY_PROPERTIES
+            props.parent.mkdir(parents=True)
+            props.write_text(
+                "\n"
+                "# Comment line\n"
+                "  abis = arm64-v8a   x86_64  \n"
+                "not-a-key-value-line\n"
+                "build = build -p tntmux-ffi --release --locked \n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                [
+                    "cargo",
+                    "ndk",
+                    "-t",
+                    "arm64-v8a",
+                    "build",
+                    "-p",
+                    "tntmux-ffi",
+                    "--release",
+                    "--locked",
+                ],
+                public_feedback.rust_cross_check_command(root),
+            )
+            props.write_text(
+                "abis=x86_64\nbuild=build -p tntmux-ffi --release --locked\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "does not list arm64-v8a"):
+                public_feedback.rust_cross_check_command(root)
+            for content in (
+                "abis=arm64-v8a\nbuild=   \n",
+                "abis=arm64-v8a\n",
+            ):
+                with self.subTest(content=content):
+                    props.write_text(content, encoding="utf-8")
+                    with self.assertRaisesRegex(
+                        ValueError, "has no build arguments"
+                    ):
+                        public_feedback.rust_cross_check_command(root)
 
     def test_run_lane_sets_line_tables_only_debuginfo_only_for_rust_lane(self):
         cases = (
