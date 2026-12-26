@@ -196,7 +196,7 @@ HOST_TEST_DECLARATION = re.compile(
     r"test(?:Debug|Release|Coverage)?(?:Implementation|CompileOnly|RuntimeOnly)"
 )
 ROBOLECTRIC_FIXTURE_CLASSPATH = re.compile(
-    r"(?:analysis|debug|release)TestFixtures(?:Compile|LintChecks)Classpath"
+    r"(?:coverage|debug|release)TestFixtures(?:Compile|LintChecks)Classpath"
 )
 JVM_CONVENTION = "tntmux.jvm-library"
 MODULE_CONVENTIONS_IDS = {

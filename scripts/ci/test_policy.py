@@ -1081,11 +1081,11 @@ include(":app")
         declaration = "dependencies { testFixturesCompileOnly(libs.sandbox) }\n"
         build.write_text(declaration)
         entry = "org.robolectric:robolectric:4.17=debugTestFixturesCompileClasspath,releaseTestFixturesLintChecksClasspath"
-        lock.write_text(entry + ",analysisTestFixturesCompileClasspath\n")
+        lock.write_text(entry + ",coverageTestFixturesCompileClasspath\n")
         subprocess.run(["git", "add", str(lock)], cwd=self.root, check=True)
         policy.check(self.root)
         for invalid in (
-            "analysisTestFixturesRuntimeClasspath",
+            "coverageTestFixturesRuntimeClasspath",
             "debugTestFixturesRuntimeClasspath",
         ):
             with self.subTest(invalid=invalid):
