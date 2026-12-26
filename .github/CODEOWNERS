@@ -72,6 +72,7 @@ dprint.jsonc                      @tntmux-app/maintainers
 /scripts/android/build-apk.py     @tntmux-app/maintainers
 /scripts/android/draft-release.py @tntmux-app/maintainers
 /scripts/android/sign-release.py  @tntmux-app/maintainers
+/scripts/android/upload-sentry-symbols.py @tntmux-app/maintainers
 /scripts/android/version.sh       @tntmux-app/maintainers
 # R8's list of unused code: its keep rules, which can hide code from it, its baseline, and the scripts that check it.
 /android/app/proguard-rules.pro    @tntmux-app/maintainers
