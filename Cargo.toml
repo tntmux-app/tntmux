@@ -24,16 +24,17 @@ tokio = { version = "=1.55.0", default-features = false, features = [
 async-trait = "=0.1.92"
 serde_json = "=1.0.157"
 log = "=0.4.35"
-# russh 0.66.2 (published 2026-12-15) updates to stable ssh-key 0.7.0 /
-# ssh-encoding 0.4.1 and rejects zlib stream ends inside a packet.
+# russh 0.67.1 (published 2026-12-22) bounds open channels via max_channels,
+# checks server host keys on rekey, and paces receive windows by consumer reads.
 # Apache-2.0. Used by the transport-russh feature.
-russh = { version = "=0.66.2" }
+russh = { version = "=0.67.1" }
 # uniffi 0.33.0 published 2026-11-25 (cooling-off OK);
 # MPL-2.0 under the scoped FFI/bindings exception (docs/practices/dependencies.md, deny.toml).
 uniffi = { version = "=0.33.0" }
-# Host-key verification uses the same ssh-key version as russh. The ed25519
-# and getrandom features support generating the app's device key.
-ssh-key = { version = "=0.7.0", features = ["ed25519", "getrandom"] }
+# Host-key verification uses ssh-key 0.7.1 (published 2026-12-20), matching
+# russh. The ed25519 and getrandom features support generating the app's device
+# key.
+ssh-key = { version = "=0.7.1", features = ["ed25519", "getrandom"] }
 hmac = { version = "=0.13.0" }
 sha1 = { version = "=0.11.0" }
 

@@ -149,10 +149,9 @@ async fn key_exchanges_while_idle(config: russh::client::Config, idle: Duration)
         "",
     )
     .unwrap();
-    let server = Arc::new(russh::server::Config {
-        keys: vec![key],
-        ..Default::default()
-    });
+    let mut server = russh::server::Config::default();
+    server.keys = vec![key];
+    let server = Arc::new(server);
     let (client_io, server_io) = duplex(1 << 16);
     let _server = tntmux_testkit::spawn(async move {
         let session = russh::server::run_stream(server, server_io, AcceptNone)
@@ -230,14 +229,13 @@ async fn negotiates_compression(server: &'static [russh::compression::Name]) -> 
         "",
     )
     .unwrap();
-    let server = Arc::new(russh::server::Config {
-        keys: vec![key],
-        preferred: russh::Preferred {
-            compression: std::borrow::Cow::Borrowed(server),
-            ..russh::Preferred::DEFAULT
-        },
-        ..Default::default()
-    });
+    let mut server_config = russh::server::Config::default();
+    server_config.keys = vec![key];
+    server_config.preferred = russh::Preferred {
+        compression: std::borrow::Cow::Borrowed(server),
+        ..russh::Preferred::DEFAULT
+    };
+    let server = Arc::new(server_config);
     let (client_io, server_io) = duplex(1 << 16);
     let _server = tntmux_testkit::spawn(async move {
         let session = russh::server::run_stream(server, server_io, AcceptNone)

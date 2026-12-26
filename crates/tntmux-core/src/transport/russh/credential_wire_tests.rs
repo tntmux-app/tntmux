@@ -192,11 +192,10 @@ async fn credential_wire_permission_and_exact_password() {
             "",
         )
         .unwrap();
-        let config = Arc::new(russh::server::Config {
-            keys: vec![key],
-            auth_rejection_time: Duration::ZERO,
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.keys = vec![key];
+        config.auth_rejection_time = Duration::ZERO;
+        let config = Arc::new(config);
         let recorded = events.clone();
         let server = tntmux_testkit::spawn(async move {
             let (socket, _) = listener.accept().await.unwrap();
@@ -470,11 +469,10 @@ async fn an_imported_key_signs_in_held_or_encrypted() {
         let events = Arc::new(std::sync::Mutex::new(Vec::new()));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let config = Arc::new(russh::server::Config {
-            keys: vec![random(Algorithm::Ed25519)],
-            auth_rejection_time: Duration::ZERO,
-            ..Default::default()
-        });
+        let mut config = russh::server::Config::default();
+        config.keys = vec![random(Algorithm::Ed25519)];
+        config.auth_rejection_time = Duration::ZERO;
+        let config = Arc::new(config);
         let recorder = KeyRecorder {
             expected: key.as_ref().map_or_else(
                 || p256.public_key().clone(),

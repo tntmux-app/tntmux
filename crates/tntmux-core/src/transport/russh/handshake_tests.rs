@@ -157,17 +157,16 @@ async fn serve_held_banner<H: russh::server::Handler + Send + 'static>(
         "",
     )
     .unwrap();
-    let config = Arc::new(russh::server::Config {
-        keys: vec![key],
-        auth_rejection_time: Duration::ZERO,
-        auth_rejection_time_initial: Some(Duration::ZERO),
-        preferred: russh::Preferred {
-            cipher: Cow::Borrowed(&[russh::cipher::AES_256_GCM]),
-            compression: Cow::Borrowed(&[russh::compression::NONE]),
-            ..russh::Preferred::DEFAULT
-        },
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.keys = vec![key];
+    config.auth_rejection_time = Duration::ZERO;
+    config.auth_rejection_time_initial = Some(Duration::ZERO);
+    config.preferred = russh::Preferred {
+        cipher: Cow::Borrowed(&[russh::cipher::AES_256_GCM]),
+        compression: Cow::Borrowed(&[russh::compression::NONE]),
+        ..russh::Preferred::DEFAULT
+    };
+    let config = Arc::new(config);
     let server = tntmux_testkit::spawn(async move {
         let Ok((socket, _)) = listener.accept().await else {
             return;
@@ -669,10 +668,9 @@ async fn a_slow_host_key_check_is_not_server_silence() {
         "",
     )
     .unwrap();
-    let config = Arc::new(russh::server::Config {
-        keys: vec![key],
-        ..Default::default()
-    });
+    let mut config = russh::server::Config::default();
+    config.keys = vec![key];
+    let config = Arc::new(config);
     let _server = tntmux_testkit::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
         let session = russh::server::run_stream(config, socket, AcceptNone)
