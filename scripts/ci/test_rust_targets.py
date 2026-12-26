@@ -181,6 +181,29 @@ class RustTargetTests(unittest.TestCase):
                             enabled,
                         )
 
+    def test_isolated_harness_targets_partition_harness_cleanly(self):
+        all_harness = rust_targets.target_pairs(rust_targets.HARNESS)
+        parallel = rust_targets.harness_targets(isolated=False)
+        isolated = rust_targets.harness_targets(isolated=True)
+        self.assertEqual(
+            rust_targets.target_pairs(rust_targets.HARNESS_ISOLATED),
+            isolated,
+        )
+        self.assertTrue(isolated)
+        self.assertTrue(set(isolated).isdisjoint(parallel))
+        self.assertEqual(set(all_harness), set(parallel) | set(isolated))
+        self.assertIn(("tntmux-core", "transport_russh_soak"), isolated)
+        self.assertNotIn(("tntmux-core", "transport_russh_soak"), parallel)
+
+    def test_jvm_coverage_cargo_args_adds_bindgen_feature(self):
+        plain = rust_targets.coverage_cargo_args(False)
+        with_jvm = rust_targets.coverage_cargo_args(True)
+        self.assertEqual(rust_targets.COVERAGE_CARGO_ARGS, plain)
+        self.assertEqual(
+            cargo_features(plain) | {"tntmux-ffi/bindgen"},
+            cargo_features(with_jvm),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

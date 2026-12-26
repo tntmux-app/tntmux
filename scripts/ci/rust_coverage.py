@@ -53,6 +53,9 @@ MEASURED = re.compile(
 # Dependencies' and the toolchain's sources, which would only swell the export.
 FOREIGN_PATHS = "|".join(EXCLUSIONS["rust_foreign_paths"])
 METRICS = ("lines", "regions")
+MAX_TEST_THREADS = 4
+DEBUGINFO_ENV_VARS = ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG")
+SHARED_LIBRARY_SUFFIXES = (".so", ".dylib", ".dll")
 
 
 def pin() -> str:
@@ -81,20 +84,104 @@ def tools() -> Path:
     return folder
 
 
+def test_threads() -> int:
+    """Returns bounded test-thread parallelism within the inherited CPU budget."""
+    configured = os.environ.get("TNTMUX_CI_WORKERS")
+    if configured:
+        budget = int(configured)
+        if budget < 1:
+            raise ValueError("TNTMUX_CI_WORKERS must be positive")
+    elif hasattr(os, "sched_getaffinity"):
+        budget = len(os.sched_getaffinity(0))
+    else:
+        budget = os.cpu_count() or 1
+    return max(1, min(MAX_TEST_THREADS, budget))
+
+
 def executables(cargo_messages: str) -> list[str]:
-    """The executables `cargo test --no-run --message-format=json` built: the tests, and any binaries the
-    tests run (their runs write profiles too)."""
+    """Returns built executables for coverage export, excluding `uniffi-bindgen`."""
     found = []
     for line in cargo_messages.splitlines():
         try:
             message = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if message.get("reason") == "compiler-artifact" and message.get(
-            "executable"
-        ):
+        if message.get("reason") != "compiler-artifact":
+            continue
+        # `uniffi-bindgen` is a host bindings generator enabled only for `--jvm`.
+        if message.get("target", {}).get("name") == "uniffi-bindgen":
+            continue
+        if message.get("executable"):
             found.append(message["executable"])
     return sorted(set(found))
+
+
+def integration_tests(
+    cargo_messages: str,
+) -> dict[tuple[str, str], tuple[str, Path]]:
+    """Maps `(package, target)` to `(executable, manifest_dir)` from Cargo JSON."""
+    found: dict[tuple[str, str], tuple[str, Path]] = {}
+    for line in cargo_messages.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if message.get("reason") != "compiler-artifact":
+            continue
+        target = message.get("target") or {}
+        profile = message.get("profile") or {}
+        executable = message.get("executable")
+        manifest = message.get("manifest_path")
+        if (
+            not executable
+            or not manifest
+            or not profile.get("test")
+            or "test" not in target.get("kind", ())
+        ):
+            continue
+        manifest_dir = Path(manifest).parent
+        key = (manifest_dir.name, target["name"])
+        if key in found and found[key][0] != executable:
+            raise ValueError(f"ambiguous test executable for {key[0]}/{key[1]}")
+        found[key] = (executable, manifest_dir)
+    return found
+
+
+def bindings_artifacts(cargo_messages: str) -> tuple[str, str]:
+    """Returns `(cdylib, uniffi-bindgen)` paths built by the unified Cargo command."""
+    libraries = []
+    bindgens = []
+    for line in cargo_messages.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if message.get("reason") != "compiler-artifact":
+            continue
+        profile = message.get("profile") or {}
+        if profile.get("test"):
+            continue
+        target = message.get("target") or {}
+        name = target.get("name")
+        if name == "tntmux_ffi" and "cdylib" in target.get("crate_types", ()):
+            libraries.extend(
+                path
+                for path in message.get("filenames", ())
+                if Path(path).suffix in SHARED_LIBRARY_SUFFIXES
+            )
+        elif (
+            name == "uniffi-bindgen"
+            and "bin" in target.get("kind", ())
+            and message.get("executable")
+        ):
+            bindgens.append(message["executable"])
+    unique_libraries = sorted(set(libraries))
+    unique_bindgens = sorted(set(bindgens))
+    if len(unique_libraries) != 1:
+        raise ValueError("missing or ambiguous tntmux_ffi cdylib artifact")
+    if len(unique_bindgens) != 1:
+        raise ValueError("missing or ambiguous uniffi-bindgen artifact")
+    return unique_libraries[0], unique_bindgens[0]
 
 
 def test_ranges(source: str) -> list[tuple[int, int]]:
@@ -343,19 +430,40 @@ def measure(
         RUSTFLAGS="-C instrument-coverage",
         CARGO_TARGET_DIR=str(target if target is not None else work / "target"),
     )
-    common.pop("TNTMUX_DOCKER_HARNESS", None)
+    # `line-tables-only` preserves identical `llvm-cov` line and region maps
+    # while cutting debuginfo volume during compilation and linking.
+    for key in DEBUGINFO_ENV_VARS:
+        if not common.get(key):
+            common[key] = "line-tables-only"
+    for key in (
+        "TNTMUX_DOCKER_HARNESS",
+        "TNTMUX_FFI_LIBRARY",
+        "TNTMUX_UNIFFI_BINDGEN",
+    ):
+        common.pop(key, None)
+    cargo_args = rust_targets.coverage_cargo_args(jvm=bool(full and jvm))
+    workers = test_threads()
     timings = {}
 
-    def step(name, kind, command, **kwargs):
+    def step_env(kind, extra_env=None):
         env = dict(
             common,
             LLVM_PROFILE_FILE=str(profiles[kind] / "%p-%m.profraw"),
             **({"TNTMUX_DOCKER_HARNESS": "1"} if kind == "harness" else {}),
         )
+        if extra_env:
+            env.update(extra_env)
+        return env
+
+    def step(name, kind, command, *, extra_env=None, **kwargs):
         started = time.monotonic()
         try:
             return subprocess.run(
-                command, cwd=ROOT, env=env, check=True, **kwargs
+                command,
+                cwd=ROOT,
+                env=step_env(kind, extra_env),
+                check=True,
+                **kwargs,
             )
         finally:
             timings[name] = round(time.monotonic() - started, 1)
@@ -371,7 +479,7 @@ def measure(
             [
                 "cargo",
                 "test",
-                *rust_targets.COVERAGE_CARGO_ARGS,
+                *cargo_args,
                 "--no-run",
                 "--message-format=json",
             ],
@@ -381,50 +489,83 @@ def measure(
         binaries = executables(built.stdout)
         if not binaries:
             raise ValueError("no test binaries were built")
+        test_binaries = integration_tests(built.stdout)
+        bindings = bindings_artifacts(built.stdout) if full and jvm else None
         objects = {"plain": binaries, "full": list(binaries)}
+
+        def run_test_targets(name, kind, pairs, threads):
+            selected = []
+            for package, target_name in pairs:
+                found = test_binaries.get((package, target_name))
+                if found is None:
+                    raise ValueError(
+                        f"missing compiled test binary for {package}/{target_name}"
+                    )
+                selected.append(found)
+            started = time.monotonic()
+            try:
+                for executable, manifest_dir in selected:
+                    subprocess.run(
+                        [
+                            executable,
+                            "--include-ignored",
+                            f"--test-threads={threads}",
+                        ],
+                        cwd=manifest_dir,
+                        env=step_env(
+                            kind, {"CARGO_MANIFEST_DIR": str(manifest_dir)}
+                        ),
+                        check=True,
+                    )
+            finally:
+                timings[name] = round(time.monotonic() - started, 1)
+                print(f"rust coverage: {name}, {timings[name]} s", flush=True)
+
         # A plain run's tests need nothing outside the build, so they run in parallel; the ones that start tmux
         # servers are ignored there (rust_targets.py).
         step(
             "workspace tests",
             "plain",
-            ["cargo", "test", *rust_targets.COVERAGE_CARGO_ARGS],
+            ["cargo", "test", *cargo_args],
         )
-        # The tests that plain run reports as ignored, but not the live hosts' (rust_targets.py), in the same build,
-        # one at a time: instrumented code is slower, so parallel tests can reorder tmux's notifications
-        # (control_model_live's re-seed comparison saw it).
-        step(
+        # Execute the prebuilt local-tmux test binaries directly so Cargo keeps
+        # one unified build and exact binary hashes match `objects["plain"]`.
+        # Each test creates a private `TMUX_TMPDIR` and `-L` socket.
+        run_test_targets(
             "local tmux tests",
             "plain",
-            [
-                "cargo",
-                "test",
-                *rust_targets.COVERAGE_CARGO_ARGS,
-                *rust_targets.targets("local tmux"),
-                "--",
-                "--include-ignored",
-                "--test-threads=1",
-            ],
+            rust_targets.target_pairs(rust_targets.LOCAL_TMUX),
+            workers,
         )
         if full:
-            step(
+            # Non-soak harness targets create isolated per-test Docker
+            # containers on ephemeral ports; binaries still run sequentially so
+            # `smoke`'s `sweep()` never overlaps another binary's containers.
+            run_test_targets(
                 "harness tests",
                 "harness",
-                [
-                    "cargo",
-                    "test",
-                    *rust_targets.COVERAGE_CARGO_ARGS,
-                    *rust_targets.targets("harness"),
-                    "--",
-                    "--include-ignored",
-                    "--test-threads=1",
-                ],
+                rust_targets.harness_targets(isolated=False),
+                workers,
+            )
+            # Soak tests sample process-global fd/RSS counts and run alone.
+            run_test_targets(
+                "harness soak tests",
+                "harness",
+                rust_targets.harness_targets(isolated=True),
+                1,
             )
             if jvm:
-                # The JVM tests load the FFI library built into the same target directory, instrumented alike.
+                ffi_library, uniffi_bindgen = bindings
+                # Reuse the unified instrumented cdylib and `uniffi-bindgen`
+                # binary so the JVM proof skips a second Cargo compile.
                 step(
                     "jvm proof",
                     "harness",
                     [str(ROOT / "scripts/jvm/run-jvm-test.py")],
+                    extra_env={
+                        "TNTMUX_FFI_LIBRARY": ffi_library,
+                        "TNTMUX_UNIFFI_BINDGEN": uniffi_bindgen,
+                    },
                 )
                 objects["full"].append(
                     json.loads(

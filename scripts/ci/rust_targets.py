@@ -20,6 +20,14 @@ COVERAGE_CARGO_ARGS = (
     "--features",
     "tntmux-core/desktop-tools",
 )
+# The JVM FFI proof enables `tntmux-ffi/bindgen` in the same workspace build so
+# it reuses the instrumented library and `uniffi-bindgen` without recompiling.
+COVERAGE_JVM_CARGO_ARGS = (
+    "--locked",
+    "--workspace",
+    "--features",
+    "tntmux-core/desktop-tools,tntmux-ffi/bindgen",
+)
 # Package → its targets.
 HARNESS = {
     "tntmux-harness": ["smoke"],
@@ -36,6 +44,9 @@ HARNESS = {
     ],
     "tntmux-ffi": ["ffi_walking"],
 }
+# Harness targets that sample process-global fd/RSS counts and must run alone
+# with `--test-threads=1`.
+HARNESS_ISOLATED = {"tntmux-core": ["transport_russh_soak"]}
 LOCAL_TMUX = {"tntmux-core": ["control_live", "control_model_live", "ops_live"]}
 KINDS = {"harness": HARNESS, "local tmux": LOCAL_TMUX}
 # The kinds a test's ignore reason may start with; "live" tests need TNTMUX_TEST_HOST, and no CI step includes them.
@@ -96,6 +107,28 @@ def scan(root=ROOT):
                 found_here
             )
     return found
+
+
+def coverage_cargo_args(jvm=False):
+    """Returns Cargo flags for the instrumented workspace build."""
+    return COVERAGE_JVM_CARGO_ARGS if jvm else COVERAGE_CARGO_ARGS
+
+
+def target_pairs(selected):
+    """Returns `(package, target)` pairs in declaration order."""
+    return [
+        (package, name) for package, names in selected.items() for name in names
+    ]
+
+
+def harness_targets(*, isolated=False):
+    """Returns harness `(package, target)` pairs split by isolation requirement."""
+    isolated_set = set(target_pairs(HARNESS_ISOLATED))
+    return [
+        pair
+        for pair in target_pairs(HARNESS)
+        if (pair in isolated_set) == isolated
+    ]
 
 
 def targets(kind):
