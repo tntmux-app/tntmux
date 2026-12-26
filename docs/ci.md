@@ -147,11 +147,15 @@ Five jobs run every phase in `scripts/ci/phases.json` exactly once; the final
 
 Use `gh run rerun <run-id> --failed` to retry failed jobs on the same SHA using
 the original assembly artifacts (or rerun the assembly job if artifacts
-expired). In hosted CI, `rust` saves Cargo, Kotlin, and Docker harness image
-caches and `jvm` saves Gradle dependency caches; pushes to `main` in `ci.yml`
-also save Gradle's build cache and the Docker harness image. Pull requests
-restore those caches without writing to them, and `acceptance.yml` disables
-Gradle's build cache so nightly runs stay fresh.
+expired). In hosted CI, `acceptance.yml` populates the Cargo tools/registry,
+Kotlin, Gradle dependency, Docker harness image, and pruned default-debuginfo
+host (`cargo-host-v1`) and Android (`cargo-android-v1`) Cargo dependency caches
+(`scripts/ci/prune_cargo_cache.py`); pushes to `main` in `ci.yml` populate
+per-lane Gradle build caches (`host`, `compile`, `r8`), pruned Rust CI
+(`cargo-rust-ci-v1`), coverage (`cargo-cov-v1`), and Android Cargo dependency
+caches, and the Docker harness image. Pull requests restore those caches without
+writing to them, and `acceptance.yml` disables Gradle's build cache so nightly
+runs stay fresh.
 
 ### Live Gboard (`gboard-live.yml`)
 

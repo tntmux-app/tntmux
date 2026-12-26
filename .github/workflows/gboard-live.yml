@@ -19,6 +19,9 @@ concurrency:
   group: gboard-live-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  CARGO_INCREMENTAL: '0'
+
 jobs:
   gboard-live:
     name: live-gboard
@@ -60,6 +63,21 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Cargo Android dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/aarch64-linux-android/release
+            target/x86_64-linux-android/release
+            target/release
+          key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
+          restore-keys: cargo-android-v1-
       - name: Restore Gradle's dependencies
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

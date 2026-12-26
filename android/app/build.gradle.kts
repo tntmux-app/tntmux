@@ -1,3 +1,4 @@
+import com.tntmux.buildlogic.CheckCoverageIsolation
 import groovy.json.JsonSlurper
 import java.io.StringReader
 import java.util.Properties
@@ -222,29 +223,13 @@ dependencies {
     coverageTools(libs.jacoco.core)
 }
 
-tasks.register("checkCoverageIsolation") {
-    doLast {
-        val classpaths =
-            listOf("debugRuntimeClasspath", "releaseRuntimeClasspath", "minifiedRuntimeClasspath")
-        classpaths.forEach { name ->
-            val components = configurations.getByName(name).incoming.resolutionResult.allComponents
-            check(
-                components.none {
-                    (it.id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier)
-                        ?.projectPath == ":core:testing"
-                },
-            ) {
-                "Shared test fixtures leaked into $name"
-            }
-            check(
-                components.none {
-                    it.moduleVersion?.group in setOf("org.jacoco", "org.robolectric") ||
-                        it.moduleVersion?.name == "ui-test-manifest"
-                },
-            ) {
-                "Non-shipping test runtime leaked into $name"
-            }
-        }
+tasks.register<CheckCoverageIsolation>("checkCoverageIsolation") {
+    val classpaths =
+        listOf("debugRuntimeClasspath", "releaseRuntimeClasspath", "minifiedRuntimeClasspath")
+    classpaths.forEach { name ->
+        val root = configurations.named(name).flatMap { it.incoming.resolutionResult.rootComponent }
+        leakedProjects.put(name, root.map(CheckCoverageIsolation::leakedProjects))
+        leakedModules.put(name, root.map(CheckCoverageIsolation::leakedModules))
     }
 }
 

@@ -212,9 +212,11 @@ def main(argv=None):
     gradle_cmd = [
         *receipt,
         gradle,
-        "--no-configuration-cache",
+        "--configuration-cache",
         "--console=plain",
     ]
+    if distribution:
+        gradle_cmd.append("--no-build-cache")
     project_cache = env.get("TNTMUX_GRADLE_PROJECT_CACHE_DIR", "")
     if project_cache:
         gradle_cmd.append(f"--project-cache-dir={project_cache}")

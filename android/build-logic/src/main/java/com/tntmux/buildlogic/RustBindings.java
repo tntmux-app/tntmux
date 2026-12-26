@@ -49,23 +49,9 @@ public abstract class RustBindings extends CargoTask {
     @OutputDirectory
     public abstract DirectoryProperty getOutputDirectory();
 
-    /**
-     * Whether Cargo builds in this checkout's own {@code target/}, wherever its environment or configuration says to
-     * build: only then are the bindings cached.
-     */
-    public boolean buildsInOwnTarget() {
-        Output metadata = cargo(List.of("metadata", "--format-version", "1", "--no-deps", "--offline"), Map.of());
-        Object target = ((Map<?, ?>) new JsonSlurper().parseText(metadata.stdout())).get("target_directory");
-        try {
-            return target instanceof String path && new File(path).getCanonicalFile()
-                    .equals(new File(getWorkspace().get().getAsFile(), "target").getCanonicalFile());
-        } catch (IOException error) {
-            throw new UncheckedIOException(error);
-        }
-    }
-
     @TaskAction
     public void generate() {
+        beginCargoRun();
         Output build = cargo(List.of("build", "--locked", "--message-format=json-render-diagnostics",
                 "-p", getCrate().get(), "--lib", "--bin", "uniffi-bindgen", "--features", "bindgen"), Map.of());
         List<Map<String, Object>> messages = messages(build.stdout());
@@ -83,6 +69,7 @@ public abstract class RustBindings extends CargoTask {
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
+        finishCargoRun();
     }
 
     /** A failed build's compiler messages, which Cargo gives on standard output. */

@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  CARGO_INCREMENTAL: '0'
   TNTMUX_CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
 jobs:
@@ -115,6 +116,22 @@ jobs:
             ~/.cache/tntmux/build-v1/downloads/jvm
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
+      - name: Restore Cargo Rust CI dependencies
+        id: cargo-rust-ci-cache
+        if: needs.select.outputs.rust_compiler == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-rust-ci-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-rust-ci-v1-
+      - name: Restore Cargo coverage dependencies
+        id: cargo-cov-cache
+        if: needs.select.outputs.rust_coverage == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci/rust-coverage/target/debug
+          key: cargo-cov-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-cov-v1-
       # Plain rust-coverage runs without Docker; rust-harness selects both rust_coverage and rust_jdk.
       - name: Restore Docker harness image
         id: harness-cache
@@ -169,6 +186,34 @@ jobs:
           path: ${{ runner.temp }}/coverage/
           if-no-files-found: error
           retention-days: 7
+      - name: Prune Cargo Rust CI dependency cache
+        id: prune-cargo-rust-ci
+        if: needs.select.outputs.rust_compiler == 'true' && steps.cargo-rust-ci-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -d target/debug/deps ]; then
+            python3 scripts/ci/prune_cargo_cache.py target/debug
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Cargo Rust CI dependencies
+        if: steps.prune-cargo-rust-ci.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-rust-ci-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+      - name: Prune Cargo coverage dependency cache
+        id: prune-cargo-cov
+        if: needs.select.outputs.rust_coverage == 'true' && steps.cargo-cov-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -d .ci/rust-coverage/target/debug/deps ]; then
+            python3 scripts/ci/prune_cargo_cache.py .ci/rust-coverage/target/debug
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Cargo coverage dependencies
+        if: steps.prune-cargo-cov.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci/rust-coverage/target/debug
+          key: cargo-cov-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
 
   android_host:
     name: Android host tests
@@ -215,16 +260,22 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
       - name: Restore Gradle's build cache
         id: gradle-build-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-host-${{ github.sha }}
           restore-keys: |
-            gradle-build-cache-${{ github.job }}-
-            gradle-build-cache-
+            gradle-build-cache-v1-host-
+            gradle-build-cache-v1-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -246,7 +297,7 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-host-${{ github.sha }}
 
   android_compile:
     name: Android APK, test compilation and Lint
@@ -293,16 +344,32 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Cargo Android dependencies
+        id: cargo-android-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/aarch64-linux-android/release
+            target/x86_64-linux-android/release
+            target/release
+          key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
+          restore-keys: cargo-android-v1-
       - name: Restore Gradle's build cache
         id: gradle-build-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-compile-${{ github.sha }}
           restore-keys: |
-            gradle-build-cache-${{ github.job }}-
-            gradle-build-cache-
+            gradle-build-cache-v1-compile-
+            gradle-build-cache-v1-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -317,7 +384,24 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-compile-${{ github.sha }}
+      - name: Prune Cargo Android dependency cache
+        id: prune-cargo-android
+        if: steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -d target/aarch64-linux-android/release/deps ] && [ -d target/x86_64-linux-android/release/deps ]; then
+            python3 scripts/ci/prune_cargo_cache.py target/aarch64-linux-android/release target/x86_64-linux-android/release target/release
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Cargo Android dependencies
+        if: steps.prune-cargo-android.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/aarch64-linux-android/release
+            target/x86_64-linux-android/release
+            target/release
+          key: cargo-android-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'android/ffi/rust-library.properties', 'patches/manifest.json', 'third_party/crates/**', 'scripts/toolchain/sdk/ndk.xml') }}
 
   android_r8:
     name: Android code nothing uses (R8)
@@ -364,16 +448,22 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
           key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
       - name: Restore Gradle's build cache
         id: gradle-build-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-r8-${{ github.sha }}
           restore-keys: |
-            gradle-build-cache-${{ github.job }}-
-            gradle-build-cache-
+            gradle-build-cache-v1-r8-
+            gradle-build-cache-v1-
       - name: Install the pinned build tools
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
@@ -388,7 +478,7 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
-          key: gradle-build-cache-${{ github.job }}-${{ github.sha }}
+          key: gradle-build-cache-v1-r8-${{ github.sha }}
 
   ci:
     needs: [select, policy, rust, android_host, android_compile, android_r8]

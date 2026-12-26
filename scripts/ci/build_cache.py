@@ -48,20 +48,25 @@ def gradle_project_cache():
 def configure(directory=None):
     root = root_path()
     actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    hosted = os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
     mutable = root / "ci" if actions else root
     defaults = {"TNTMUX_JVM_CACHE": root / "downloads/jvm"}
     if actions:
         # Interactive Gradle --stop/cache maintenance must not touch CI JVMs
         # or output locks. The runner is single-job; reuse its private state.
         defaults["GRADLE_USER_HOME"] = ci_gradle_user_home()
-        # A lab workflow checks out into a named child of the runner workspace.
-        # Keep its Cargo artifacts separate from other source roots. Cargo can
-        # otherwise reuse a newer artifact for an older file in another checkout.
-        workspace = os.environ.get("GITHUB_WORKSPACE")
-        cargo = "cargo"
-        if workspace and ROOT.parent == Path(workspace).resolve():
-            cargo = f"cargo-{ROOT.name}"
-        defaults["CARGO_TARGET_DIR"] = mutable / cargo
+        if not hosted:
+            # A self-hosted runner reuses checkouts across jobs, and a lab
+            # workflow checks out into a named child of the runner workspace.
+            # Keep its Cargo artifacts separate from other source roots. Cargo
+            # can otherwise reuse a newer artifact for an older file in another
+            # checkout. Hosted runners start clean and keep Cargo in the
+            # checkout's own target/ so Gradle caches Rust outputs.
+            workspace = os.environ.get("GITHUB_WORKSPACE")
+            cargo = "cargo"
+            if workspace and ROOT.parent == Path(workspace).resolve():
+                cargo = f"cargo-{ROOT.name}"
+            defaults["CARGO_TARGET_DIR"] = mutable / cargo
     for key, value in defaults.items():
         os.environ.setdefault(key, str(value))
     receipt = {

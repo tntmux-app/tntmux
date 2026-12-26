@@ -1,12 +1,18 @@
 package com.tntmux.buildlogic;
 
+import groovy.json.JsonSlurper;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
@@ -23,6 +29,55 @@ import org.gradle.process.ExecResult;
  * workspace's {@code target/}, or {@code CARGO_TARGET_DIR}.
  */
 public abstract class CargoTask extends DefaultTask {
+    private static final String NON_CACHEABLE_MARKER = "non-cacheable-run.marker";
+
+    // Environment variables that alter Cargo, rustc, or C/CMake outputs outside declared task inputs.
+    private static final Set<String> DIRTY_RUST_ENV = Set.of(
+            "RUSTFLAGS",
+            "CARGO_ENCODED_RUSTFLAGS",
+            "CARGO_BUILD_RUSTFLAGS",
+            "CARGO_BUILD_TARGET",
+            "RUSTC",
+            "RUSTC_WRAPPER",
+            "RUSTC_WORKSPACE_WRAPPER",
+            "RUSTC_BOOTSTRAP",
+            "RUSTUP_TOOLCHAIN",
+            "CC",
+            "CXX",
+            "AR",
+            "ARFLAGS",
+            "RANLIB",
+            "CFLAGS",
+            "CXXFLAGS",
+            "CPPFLAGS",
+            "LDFLAGS",
+            "CRATE_CC_NO_DEFAULTS");
+
+    // Prefixes that alter Cargo, cargo-ndk, cc, CMake, pkg-config, or aws-lc-sys outputs.
+    private static final List<String> DIRTY_RUST_ENV_PREFIXES = List.of(
+            "CARGO_PROFILE_",
+            "CARGO_NDK_",
+            "CARGO_UNSTABLE_",
+            "CARGO_CFG_",
+            "AWS_LC_SYS_",
+            "CC_",
+            "CXX_",
+            "AR_",
+            "ARFLAGS_",
+            "RANLIB_",
+            "CFLAGS_",
+            "CXXFLAGS_",
+            "CPPFLAGS_",
+            "LDFLAGS_",
+            "TARGET_",
+            "HOST_",
+            "CMAKE_",
+            "PKG_CONFIG",
+            "OPENSSL_",
+            "LIBCRYPTO_");
+
+    private transient Boolean cachedCacheableRun;
+
     /** The Cargo workspace's root. */
     @Internal
     public abstract DirectoryProperty getWorkspace();
@@ -35,6 +90,102 @@ public abstract class CargoTask extends DefaultTask {
 
     /** A command's output. */
     protected record Output(String stdout, String stderr) {}
+
+    /**
+     * Returns whether Cargo builds in this checkout's own {@code target/} regardless of environment or configuration
+     * settings.
+     */
+    public boolean buildsInOwnTarget() {
+        Output metadata = cargo(List.of("metadata", "--format-version", "1", "--no-deps", "--offline"), Map.of());
+        Object target = ((Map<?, ?>) new JsonSlurper().parseText(metadata.stdout())).get("target_directory");
+        try {
+            return target instanceof String path && new File(path).getCanonicalFile()
+                    .equals(new File(getWorkspace().get().getAsFile(), "target").getCanonicalFile());
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+    }
+
+    /**
+     * Returns whether the process environment has no Rust, Cargo, or C/CMake flag overrides that can alter outputs
+     * outside this task's declared inputs.
+     */
+    public boolean hasCleanRustEnv() {
+        return hasCleanRustEnv(System.getenv());
+    }
+
+    static boolean hasCleanRustEnv(Map<String, String> environment) {
+        for (String key : environment.keySet()) {
+            if (DIRTY_RUST_ENV.contains(key)) {
+                return false;
+            }
+            if (key.startsWith("CARGO_TARGET_") && !key.equals("CARGO_TARGET_DIR")) {
+                return false;
+            }
+            for (String prefix : DIRTY_RUST_ENV_PREFIXES) {
+                if (key.startsWith(prefix)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether this invocation can safely participate in Gradle's up-to-date and build-cache checks. Memoized
+     * per task instance so {@code cargo metadata} runs at most once per build.
+     */
+    public boolean cacheableRun() {
+        if (cachedCacheableRun == null) {
+            cachedCacheableRun = computeCacheableRun();
+        }
+        return cachedCacheableRun;
+    }
+
+    /** Computes {@link #cacheableRun()} without memoization; subclasses add task-specific guards here. */
+    protected boolean computeCacheableRun() {
+        return hasCleanRustEnv() && buildsInOwnTarget();
+    }
+
+    /** Returns whether existing local outputs may satisfy Gradle's up-to-date check for this run. */
+    public boolean canBeUpToDate() {
+        return !hasNonCacheableRunMarker() && cacheableRun();
+    }
+
+    File nonCacheableRunMarker() {
+        return new File(getTemporaryDir(), NON_CACHEABLE_MARKER);
+    }
+
+    boolean hasNonCacheableRunMarker() {
+        return nonCacheableRunMarker().exists();
+    }
+
+    /**
+     * Records a non-cacheable execution before invoking Cargo so even an interrupted dirty run blocks later
+     * up-to-date reuse.
+     */
+    protected void beginCargoRun() {
+        if (!cacheableRun()) {
+            Path marker = nonCacheableRunMarker().toPath();
+            try {
+                Files.createDirectories(marker.getParent());
+                Files.writeString(marker, "non-cacheable\n", StandardCharsets.UTF_8);
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
+            }
+        }
+    }
+
+    /** Clears the non-cacheable marker only after a cacheable Cargo run finishes successfully. */
+    protected void finishCargoRun() {
+        if (cacheableRun()) {
+            try {
+                Files.deleteIfExists(nonCacheableRunMarker().toPath());
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
+            }
+        }
+    }
 
     /** Runs {@code cargo} with these arguments, failing with its output if it fails. */
     protected Output cargo(List<String> arguments, Map<String, String> environment) {
