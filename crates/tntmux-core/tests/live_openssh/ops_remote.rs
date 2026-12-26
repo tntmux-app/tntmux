@@ -1,14 +1,12 @@
 //! Explicit session and window creation against a live host, through the same `CoreClient::exec`
 //! path the FFI uses.
 
-mod ops_support;
-
 use std::sync::Arc;
 
-use ops_support::HOSTILE;
 use tntmux_core::client::CoreClient;
 use tntmux_core::ops;
 use tntmux_core::transport::{Host, OpenSshTransport};
+use tntmux_testkit::ops::HOSTILE;
 
 /// A live host (`TNTMUX_TEST_HOST`, `#[ignore]`d) through the same exec path, on a private
 /// socket torn down with `kill-server` on that socket only.

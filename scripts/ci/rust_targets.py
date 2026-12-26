@@ -32,13 +32,7 @@ COVERAGE_JVM_CARGO_ARGS = (
 HARNESS = {
     "tntmux-harness": ["smoke"],
     "tntmux-core": [
-        "transport_harness",
-        "output_visibility",
-        "enter_gap_harness",
-        "application_scroll",
-        "capture_restore",
-        "window_sizing",
-        "ops_harness",
+        "harness_openssh",
         "transport_russh",
         "transport_russh_soak",
     ],
@@ -47,7 +41,7 @@ HARNESS = {
 # Harness targets that sample process-global fd/RSS counts and must run alone
 # with `--test-threads=1`.
 HARNESS_ISOLATED = {"tntmux-core": ["transport_russh_soak"]}
-LOCAL_TMUX = {"tntmux-core": ["control_live", "control_model_live", "ops_live"]}
+LOCAL_TMUX = {"tntmux-core": ["local_tmux"]}
 KINDS = {"harness": HARNESS, "local tmux": LOCAL_TMUX}
 # The kinds a test's ignore reason may start with; "live" tests need TNTMUX_TEST_HOST, and no CI step includes them.
 KNOWN = {*KINDS, "live"}
@@ -90,17 +84,42 @@ def kinds(text):
     return found
 
 
+def target_source(root, package, name):
+    """Returns the repo-relative source path for a package's integration test target."""
+    tests = Path("crates", package, "tests")
+    file_target = tests / f"{name}.rs"
+    if (root / file_target).is_file():
+        return file_target
+    return tests / name / "main.rs"
+
+
 def scan(root=ROOT):
-    """The ignore kinds of every Rust source with any: `{(package, target or None): {"harness", "live", ...}}`.
-    Only a top-level file under a package's tests/ is a target; any other is (package, None)."""
+    """Returns the ignore kinds of every Rust source with any.
+
+    Maps `(package, target or None)` to `{"harness", "live", ...}`. A target is
+    a top-level file under a package's `tests/` or any file under a
+    `tests/<name>/` directory that has a `main.rs`; any other file maps to
+    `(package, None)`.
+    """
     found = {}
     for path in sorted(root.glob("crates/*/**/*.rs")):
         relative = path.relative_to(root / "crates")
-        target = (
-            path.stem
-            if relative.parts[1:2] == ("tests",) and len(relative.parts) == 3
-            else None
-        )
+        target = None
+        if relative.parts[1:2] == ("tests",):
+            if len(relative.parts) == 3:
+                target = path.stem
+            elif (
+                len(relative.parts) >= 4
+                and (
+                    root
+                    / "crates"
+                    / relative.parts[0]
+                    / "tests"
+                    / relative.parts[2]
+                    / "main.rs"
+                ).is_file()
+            ):
+                target = relative.parts[2]
         found_here = kinds(path.read_text())
         if found_here:
             found.setdefault((relative.parts[0], target), set()).update(
@@ -162,16 +181,21 @@ def without_comments(text):
 
 
 def harness_test_modules(root):
-    """Yield harness support files and directories, or None when lookup is ambiguous."""
+    """Yields harness support files and directories, or None when lookup is ambiguous."""
     support_files = set()
     support_dirs = set()
     path_modules = set()
+    target_sources = set()
     for package, names in HARNESS.items():
-        tests = Path("crates", package, "tests")
         for name in names:
-            source = root / tests / (name + ".rs")
+            source_rel = target_source(root, package, name)
+            source = root / source_rel
             if not source.is_file():
                 continue
+            target_sources.add(source_rel)
+            base_dir = source_rel.parent
+            if source_rel.name == "main.rs":
+                support_dirs.add(base_dir)
             depth = 0
             for item in MODULE_ITEM.finditer(
                 without_comments(source.read_text())
@@ -194,9 +218,16 @@ def harness_test_modules(root):
                         yield None
                         return
                     path = Path(
-                        posixpath.normpath(tests / (explicit[1] or explicit[3]))
+                        posixpath.normpath(
+                            (base_dir / (explicit[1] or explicit[3])).as_posix()
+                        )
                     )
-                    if path.is_absolute() or path.parts[:1] == ("..",):
+                    if (
+                        path.is_absolute()
+                        or path.parts[:1] == ("..",)
+                        or path == Path(".")
+                        or (path.name == "mod.rs" and path.parent == Path("."))
+                    ):
                         yield None
                         return
                     support_files.add(path)
@@ -208,8 +239,8 @@ def harness_test_modules(root):
                     yield None
                     return
                 else:
-                    support_files.add(tests / (module + ".rs"))
-                    support_dirs.add(tests / module)
+                    support_files.add(base_dir / (module + ".rs"))
+                    support_dirs.add(base_dir / module)
 
     # Visit conventional descendants too. Alternate paths inside a helper or
     # inline module can depend on Rust's module context, so route conservatively.
@@ -221,6 +252,7 @@ def harness_test_modules(root):
         helpers.update(
             path for path in (root / directory).rglob("*.rs") if path.is_file()
         )
+    helpers -= {root / path for path in target_sources}
     resolved_root = root.resolve()
     for source in helpers:
         if not source.resolve().is_relative_to(resolved_root):

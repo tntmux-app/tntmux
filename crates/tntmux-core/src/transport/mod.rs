@@ -862,7 +862,7 @@ mod tests {
 
     #[test]
     fn canonical_weird_session_name() {
-        // The session name transport_remote.rs's lifecycle test uses.
+        // The session name live_openssh/transport_remote.rs's lifecycle test uses.
         assert_eq!(quote(r#"it's "weird" $HOME"#), r#"'it'\''s "weird" $HOME'"#);
     }
 

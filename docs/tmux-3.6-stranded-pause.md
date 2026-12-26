@@ -59,9 +59,9 @@ first flush delivers the stored line before the reply's `%begin`.
   silent right after a large backlog drains, send any cheap command. Re-sending
   `refresh-client -f pause-after=1` is idempotent.
 - **The conformance test's flood case**
-  (`crates/tntmux-core/tests/control_conformance_remote.rs`) re-sends the
-  flow-control command after each quiet probe, so a stranded `%pause` can't fail
-  it.
+  (`crates/tntmux-core/tests/live_openssh/control_conformance_remote.rs`)
+  re-sends the flow-control command after each quiet probe, so a stranded
+  `%pause` can't fail it.
 - **The device tests** stop the app before they reseed a pane that a flood case
   used, since a lingering control client's backlog can keep tmux from reading
   the pane (`scripts/android/run-device-tests.sh`).

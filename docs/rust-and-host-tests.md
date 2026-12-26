@@ -25,36 +25,35 @@ the control-mode and layout fixtures from real tmux.
 
 A test that needs more than the build is `#[ignore]`d, with a reason that starts
 with its kind, so a plain run reports it as ignored rather than passing it. Each
-test file holds one kind, so including a file's ignored tests never pulls in
+test target holds one kind, so including a target's ignored tests never pulls in
 another kind.
 
-| Kind          | Needs                                                    | Files                                                                                                                                                                                                                                           |
-| ------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `harness:`    | Docker, the harness image, and `TNTMUX_DOCKER_HARNESS=1` | core: `transport_harness`, `output_visibility`, `enter_gap_harness`, `application_scroll`, `capture_restore`, `window_sizing`, `ops_harness`, `transport_russh`, `transport_russh_soak`; `tntmux-harness`: `smoke`; `tntmux-ffi`: `ffi_walking` |
-| `local tmux:` | tmux on `PATH`, and util-linux's `script`                | core: `control_live`, `control_model_live`, `ops_live`                                                                                                                                                                                          |
-| `live:`       | a real SSH host with tmux, named by `TNTMUX_TEST_HOST`   | core: `transport_remote`, `transport_russh_live`, `hostkey_openssh`, `control_conformance_remote`, `discovery_live`, `ops_remote`                                                                                                               |
+| Kind          | Needs                                                    | Targets                                                                                                                    |
+| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `harness:`    | Docker, the harness image, and `TNTMUX_DOCKER_HARNESS=1` | core: `harness_openssh`, `transport_russh`, `transport_russh_soak`; `tntmux-harness`: `smoke`; `tntmux-ffi`: `ffi_walking` |
+| `local tmux:` | tmux on `PATH`, and util-linux's `script`                | core: `local_tmux`                                                                                                         |
+| `live:`       | a real SSH host with tmux, named by `TNTMUX_TEST_HOST`   | core: `live_openssh`, `transport_russh_live`                                                                               |
 
-To run a kind, name its files and add `--include-ignored`:
+To run a kind, name its targets and add `--include-ignored`:
 
 ```sh
 cargo test -p tntmux-core --locked \
-    --test control_live --test control_model_live --test ops_live \
-    -- --include-ignored
+    --test local_tmux -- --include-ignored
 
 scripts/harness/build-image.sh
 TNTMUX_DOCKER_HARNESS=1 cargo test -p tntmux-core --locked \
-    --features desktop-tools --test transport_harness -- --include-ignored
+    --features desktop-tools --test harness_openssh -- --include-ignored
 TNTMUX_DOCKER_HARNESS=1 cargo test -p tntmux-core --locked \
     --features transport-russh --test transport_russh -- --include-ignored
 ```
 
 An included harness test fails without `TNTMUX_DOCKER_HARNESS=1`, and an
-included live test fails without `TNTMUX_TEST_HOST`. The russh files need
+included live test fails without `TNTMUX_TEST_HOST`. The russh targets need
 `--features transport-russh` when you name only the core. Hosts and transports
 that use the system OpenSSH or Tailscale CLI also need `desktop-tools`. For live
 host setup, see
 [Live tests against your own host](ci.md#live-tests-against-your-own-host).
-`scripts/ci/rust_targets.py` lists the harness and local tmux files, and its
+`scripts/ci/rust_targets.py` lists the harness and local tmux targets, and its
 test checks them against the sources and the nightly.
 
 ## The Docker harness

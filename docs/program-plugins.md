@@ -271,11 +271,11 @@ plugin's mutable memoization there.
   to the core. `run-shell -d` with no command succeeds and waits on tmux 3.2a to
   3.8
   ([Enter timing and wrapped input](program-reference.md#enter-timing-and-wrapped-input)).
-  The local tmux test (`control_model_live`) writes the model's three commands
-  in one burst. The version matrix (`enter_gap_harness`) sends text and CR
-  through the live core and measures both server dispatch and when the pane
-  reads each byte. A busy pane can read queued bytes together. The three program
-  responses in
+  The local tmux test (`local_tmux::control_model_live`) writes the model's
+  three commands in one burst. The version matrix
+  (`harness_openssh::enter_gap_harness`) sends text and CR through the live core
+  and measures both server dispatch and when the pane reads each byte. A busy
+  pane can read queued bytes together. The three program responses in
   [Enter timing and wrapped input](program-reference.md#enter-timing-and-wrapped-input)
   were measured without added load.
 - **tmux's passthrough:** a program in tmux wraps a sequence meant for the

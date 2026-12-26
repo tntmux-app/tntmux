@@ -35,56 +35,18 @@ transport-russh = ["dep:russh"]
 
 # Keep the host integration tests opt-in with their transports.
 [[test]]
-name = "application_scroll"
+name = "harness_openssh"
+path = "tests/harness_openssh/main.rs"
 required-features = ["desktop-tools"]
 
 [[test]]
-name = "capture_restore"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "control_conformance_remote"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "discovery_live"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "enter_gap_harness"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "hostkey_openssh"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "ops_harness"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "ops_remote"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "output_visibility"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "transport_harness"
-required-features = ["desktop-tools"]
-
-[[test]]
-name = "transport_remote"
+name = "live_openssh"
+path = "tests/live_openssh/main.rs"
 required-features = ["desktop-tools"]
 
 [[test]]
 name = "transport_russh_live"
 required-features = ["desktop-tools", "transport-russh"]
-
-[[test]]
-name = "window_sizing"
-required-features = ["desktop-tools"]
 
 [lints]
 workspace = true

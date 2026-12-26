@@ -22,8 +22,8 @@ crate depends on the core, not the reverse. Host keys and the auth chain follow
 [Host keys and authentication](../../docs/security/host-keys-and-auth.md).
 
 From the repository root, run the tests with `ssh` and `ssh-keygen` installed.
-To run fewer, name a target and a filter, such as `--test scripted_client` or
-`--lib transport::russh::`.
+To run fewer, name a target and a filter, such as `--test core_plain
+scripted_client::` or `--lib transport::russh::`.
 
 ```sh
 cargo test --locked -p tntmux-core --features transport-russh,desktop-tools

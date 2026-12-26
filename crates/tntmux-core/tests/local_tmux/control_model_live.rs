@@ -19,10 +19,9 @@ use tntmux_core::control::model::{
     Issue, MAX_PANE_DELTA_BYTES, ModelChange, PANE_COMMAND_FORMAT, PANE_COMMAND_SUBSCRIPTION,
     PaneCommand, PaneMetadata, SNAPSHOT_RECAPTURE_BYTES, SessionClient, SessionModel,
 };
+use tntmux_testkit::enter_gap;
 use tntmux_testkit::live::{eventually, poll};
 use tntmux_testkit::terminal::text_lines;
-
-mod enter_gap_support;
 
 const STEP: Duration = Duration::from_millis(50);
 const LIMIT: Duration = Duration::from_secs(20);
@@ -1138,7 +1137,7 @@ fn tmux_dispatches_cr_after_its_enter_gap() {
         })
         .expect("tmux server trace");
     let writes = std::fs::read_to_string(trace.path()).expect("read tmux server trace");
-    enter_gap_support::assert_enter_gaps(pane, &writes, &read(), &[("idle", 1)], "local tmux");
+    enter_gap::assert_enter_gaps(pane, &writes, &read(), &[("idle", 1)], "local tmux");
     control.detach();
 }
 

@@ -12,8 +12,7 @@ use tntmux_core::control::frame::PaneId;
 use tntmux_core::control::model::{PANE_COMMAND_FORMAT, PaneCommand, PaneMetadata};
 use tntmux_core::transport::{Host, OpenSshTransport};
 use tntmux_harness::Sshd;
-
-mod enter_gap_support;
+use tntmux_testkit::enter_gap;
 
 async fn command(core: &CoreClient, host: &Host, args: &[&str]) -> String {
     let result = core
@@ -153,13 +152,7 @@ async fn a_cr_after_text_waits_its_enter_gap_on_every_tmux() {
             ],
         )
         .await;
-        enter_gap_support::assert_enter_gaps(
-            pane,
-            &writes,
-            &reads,
-            &phases,
-            &format!("tmux {version}"),
-        );
+        enter_gap::assert_enter_gaps(pane, &writes, &reads, &phases, &format!("tmux {version}"));
         tile.detach();
     }
 }

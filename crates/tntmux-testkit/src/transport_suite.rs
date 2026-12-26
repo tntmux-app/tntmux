@@ -1,5 +1,5 @@
 //! Transport-conformance behaviors shared by every `Transport`
-//! implementation. `transport_harness.rs` runs them against
+//! implementation. `harness_openssh/transport_harness.rs` runs them against
 //! `OpenSshTransport` + the sshd-in-Docker harness; `transport_russh.rs` points the same
 //! functions at `RusshTransport`. That parity is the point of this
 //! module. Keep the assertions implementation-agnostic.
@@ -76,7 +76,7 @@ pub async fn concurrent_exec_channels(conn: &Arc<dyn Connection>) {
     let mut handles = Vec::new();
     for i in 0..8 {
         let conn = Arc::clone(conn);
-        handles.push(tntmux_testkit::spawn(async move {
+        handles.push(crate::spawn(async move {
             let out = conn
                 .exec(&argv(&["sh", "-c", &format!("echo chan-{i}")]))
                 .await
