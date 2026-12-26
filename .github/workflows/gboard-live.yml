@@ -83,8 +83,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -529,15 +530,32 @@ class PublicFeedbackTest(unittest.TestCase):
             "if: needs.select.outputs.android_apk_mode == 'full' && steps.cargo-android-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'",
             ci_jobs["android_apk"],
         )
-        # policy uses a dedicated lightweight gradle-formatter-v1 cache saved only on main.
+        # android_host saves the Gradle dependency cache on main pushes when it misses.
+        gradle_deps_key = (
+            "gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', "
+            "'android/gradle/verification-metadata.xml') }}"
+        )
+        host_job = ci_jobs["android_host"]
+        self.assertIn("id: gradle-deps-cache\n", host_job)
+        self.assertEqual(2, host_job.count(f"key: {gradle_deps_key}\n"))
+        self.assertIn("restore-keys: gradle-deps-v1-\n", host_job)
+        self.assertIn(
+            "if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-deps-cache.outputs.cache-hit != 'true'",
+            host_job,
+        )
+        self.assertLess(
+            host_job.index("public_feedback.py run --lane android_host"),
+            host_job.index("name: Save Gradle's dependencies"),
+        )
+        # policy uses a dedicated lightweight formatter-deps-v1 cache saved only on main.
         policy_job = ci_jobs["policy"]
         self.assertNotIn("actions/cache@", policy_job)
-        self.assertNotIn("key: gradle-${{", policy_job)
+        self.assertNotIn("key: gradle-", policy_job)
         self.assertIn(
-            "key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}",
+            "key: formatter-deps-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}",
             policy_job,
         )
-        self.assertIn("restore-keys: gradle-formatter-v1-\n", policy_job)
+        self.assertIn("restore-keys: formatter-deps-v1-\n", policy_job)
         self.assertIn(
             "if: needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'",
             policy_job,
@@ -1011,3 +1029,368 @@ class PublicFeedbackTest(unittest.TestCase):
                         initial.get("CARGO_PROFILE_TEST_DEBUG"),
                         os.environ.get("CARGO_PROFILE_TEST_DEBUG"),
                     )
+
+    def test_workflow_cache_restore_keys_do_not_shadow_other_caches(self):
+        workflows = feedback.ROOT / ".github/workflows"
+        entries = []
+        for path in sorted(
+            p
+            for p in workflows.iterdir()
+            if p.is_file() and p.suffix in (".yml", ".yaml")
+        ):
+            entries.extend(_extract_cache_steps(path.name, path.read_text()))
+
+        self.assertGreaterEqual(len(entries), 60)
+        errors = _find_cache_shadowing_errors(
+            entries,
+            # Only sibling lane build-caches intentionally share a parent fallback prefix.
+            shared_groups={"gradle-build-cache-v1-"},
+        )
+        self.assertEqual([], errors, "\n".join(errors))
+
+    def test_cache_shadowing_helper_catches_tricky_yaml_and_collisions(self):
+        quoted_and_reordered = """
+jobs:
+  a:
+    steps:
+      - name: Quoted and with before uses
+        with: # inline comment on with
+          restore-keys: | # block scalar comment
+            gradle-
+          path: '~/.cache/modules-2' # inline comment
+          key: "gradle-deps-v1-${{ hashFiles('a') }}"
+        uses: 'actions/cache/restore@deadbeef' # pinned
+      - name: Run script with fake cache text
+        run: |
+          - uses: actions/cache@deadbeef
+            with:
+              key: ignored-
+              path: /ignored
+  b:
+    steps:
+      - uses: "actions/cache/save@deadbeef"
+        with:
+          path: |2 # explicit indent block
+            ~/.cache/modules-2
+          key: >- # folded key
+            gradle-formatter-v1-${{ hashFiles('b') }}
+"""
+        parsed = _extract_cache_steps("synthetic.yml", quoted_and_reordered)
+        self.assertEqual(2, len(parsed))
+        errors = _find_cache_shadowing_errors(parsed, shared_groups=set())
+        self.assertTrue(
+            any("gradle-formatter-v1-" in err for err in errors), errors
+        )
+
+        # Dynamic restore-key (${{) and shorter dynamic target prefix both trigger collisions.
+        dynamic_entries = [
+            (
+                "a.yml",
+                "gradle-${{ runner.os }}-v1-${{ hashFiles('a') }}",
+                ("~/.cache/modules-2",),
+                ("gradle-${{ runner.os }}-",),
+            ),
+            (
+                "b.yml",
+                "gradle-${{ matrix.lane }}-${{ hashFiles('b') }}",
+                ("~/.cache/modules-2",),
+                (),
+            ),
+        ]
+        dyn_errors = _find_cache_shadowing_errors(
+            dynamic_entries, shared_groups=set()
+        )
+        self.assertTrue(any("shadows" in err for err in dyn_errors), dyn_errors)
+
+        # Same static prefix with drifted key expressions shadows on fallback.
+        drifted_entries = [
+            (
+                "a.yml",
+                "gradle-deps-v1-${{ hashFiles('a.lock') }}",
+                ("~/.cache/modules-2",),
+                ("gradle-deps-v1-",),
+            ),
+            (
+                "b.yml",
+                "gradle-deps-v1-${{ hashFiles('b.lock') }}",
+                ("~/.cache/modules-2",),
+                (),
+            ),
+        ]
+        drift_errors = _find_cache_shadowing_errors(
+            drifted_entries, shared_groups=set()
+        )
+        self.assertTrue(
+            any("shadows" in err for err in drift_errors), drift_errors
+        )
+
+        # Typo'd restore-key that fails to prefix its own key is caught.
+        typo_entries = [
+            (
+                "a.yml",
+                "gradle-deps-v1-${{ hashFiles('a.lock') }}",
+                ("~/.cache/modules-2",),
+                ("gradle-dep-v1-",),
+            ),
+        ]
+        typo_errors = _find_cache_shadowing_errors(
+            typo_entries, shared_groups=set()
+        )
+        self.assertTrue(
+            any("does not prefix its own key" in err for err in typo_errors),
+            typo_errors,
+        )
+
+
+_BLOCK_SCALAR_RE = re.compile(r"^[|>](?:[+-]?[1-9]?|[1-9]?[+-]?)$")
+_CACHE_USES_RE = re.compile(r"^actions/cache(?:/(?:restore|save))?@")
+
+
+def _strip_yaml_comment(value):
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(value):
+        ch = value[i]
+        if in_single:
+            if ch == "'":
+                if i + 1 < len(value) and value[i + 1] == "'":
+                    i += 2
+                    continue
+                in_single = False
+        elif in_double:
+            if ch == "\\" and i + 1 < len(value):
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+        else:
+            if ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch == "#" and (i == 0 or value[i - 1].isspace()):
+                return value[:i].rstrip()
+        i += 1
+    return value.rstrip()
+
+
+def _unquote_yaml_scalar(raw_value):
+    val = _strip_yaml_comment(raw_value).strip()
+    if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
+        return val[1:-1].replace("''", "'")
+    if len(val) >= 2 and val[0] == '"' and val[-1] == '"':
+        return val[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    return val
+
+
+def _read_block_scalar(lines, start, parent_indent):
+    block = []
+    k = start
+    while k < len(lines):
+        line = lines[k]
+        stripped = line.strip()
+        if not stripped:
+            k += 1
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent <= parent_indent:
+            break
+        block.append(stripped)
+        k += 1
+    return block, k
+
+
+def _extract_cache_steps(workflow_name, text):
+    lines = text.splitlines()
+    entries = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.lstrip(" ")
+        if not stripped or stripped.startswith("#"):
+            i += 1
+            continue
+        indent = len(line) - len(stripped)
+        if _strip_yaml_comment(stripped).strip() != "steps:":
+            i += 1
+            continue
+        steps_indent = indent
+        i += 1
+        item_indent = None
+        while i < len(lines):
+            cur = lines[i]
+            cur_s = cur.lstrip(" ")
+            if not cur_s or cur_s.startswith("#"):
+                i += 1
+                continue
+            cur_indent = len(cur) - len(cur_s)
+            if cur_indent <= steps_indent and not (
+                cur_indent == steps_indent
+                and (cur_s == "-" or cur_s.startswith("- "))
+            ):
+                break
+            if item_indent is None:
+                if cur_s == "-" or cur_s.startswith("- "):
+                    item_indent = cur_indent
+                else:
+                    i += 1
+                    continue
+            if cur_indent != item_indent or not (
+                cur_s == "-" or cur_s.startswith("- ")
+            ):
+                i += 1
+                continue
+
+            uses = ""
+            key = ""
+            paths = []
+            restore_keys = []
+            step_lines = []
+            if cur_s.startswith("- "):
+                after_dash = cur_s[2:]
+                lead = len(after_dash) - len(after_dash.lstrip(" "))
+                step_lines.append(
+                    (item_indent + 2 + lead, after_dash.lstrip(" "))
+                )
+            i += 1
+            while i < len(lines):
+                sl = lines[i]
+                ss = sl.lstrip(" ")
+                if not ss:
+                    step_lines.append((item_indent + 2, ""))
+                    i += 1
+                    continue
+                si = len(sl) - len(ss)
+                if ss.startswith("#"):
+                    i += 1
+                    continue
+                if si <= item_indent:
+                    break
+                step_lines.append((si, ss))
+                i += 1
+
+            step_key_indent = None
+            j = 0
+            while j < len(step_lines):
+                si, ss = step_lines[j]
+                if not ss:
+                    j += 1
+                    continue
+                if step_key_indent is None:
+                    step_key_indent = si
+                if si != step_key_indent or ":" not in ss:
+                    j += 1
+                    continue
+                field, _, raw_val = ss.partition(":")
+                field = field.strip()
+                val_nc = _strip_yaml_comment(raw_val).strip()
+                if field == "uses":
+                    uses = _unquote_yaml_scalar(raw_val)
+                    j += 1
+                elif field == "with" and not val_nc:
+                    j += 1
+                    with_key_indent = None
+                    while j < len(step_lines):
+                        wi, ws = step_lines[j]
+                        if not ws:
+                            j += 1
+                            continue
+                        if wi <= step_key_indent:
+                            break
+                        if with_key_indent is None:
+                            with_key_indent = wi
+                        if wi != with_key_indent or ":" not in ws:
+                            j += 1
+                            continue
+                        wf_field, _, wf_raw = ws.partition(":")
+                        wf_field = wf_field.strip()
+                        wf_nc = _strip_yaml_comment(wf_raw).strip()
+                        if _BLOCK_SCALAR_RE.fullmatch(wf_nc):
+                            raw_block_lines = [
+                                (" " * bi) + bs for bi, bs in step_lines
+                            ]
+                            block, j = _read_block_scalar(
+                                raw_block_lines, j + 1, with_key_indent
+                            )
+                            if wf_field == "path":
+                                paths.extend(block)
+                            elif wf_field == "restore-keys":
+                                restore_keys.extend(block)
+                            elif wf_field == "key":
+                                key = (
+                                    " ".join(block)
+                                    if wf_nc.startswith(">")
+                                    else "\n".join(block)
+                                )
+                        else:
+                            scalar = _unquote_yaml_scalar(wf_raw)
+                            if wf_field == "path" and scalar:
+                                paths.append(scalar)
+                            elif wf_field == "restore-keys" and scalar:
+                                restore_keys.append(scalar)
+                            elif wf_field == "key":
+                                key = scalar
+                            j += 1
+                elif _BLOCK_SCALAR_RE.fullmatch(val_nc):
+                    raw_block_lines = [(" " * bi) + bs for bi, bs in step_lines]
+                    _, j = _read_block_scalar(
+                        raw_block_lines, j + 1, step_key_indent
+                    )
+                else:
+                    j += 1
+
+            if _CACHE_USES_RE.match(uses):
+                entries.append(
+                    (
+                        workflow_name,
+                        key,
+                        tuple(sorted(paths)),
+                        tuple(restore_keys),
+                    )
+                )
+    return entries
+
+
+def _prefixes_overlap(rk_prefix, key_b):
+    prefix_b = key_b.split("${{", 1)[0]
+    return prefix_b.startswith(rk_prefix) or (
+        "${{" in key_b and rk_prefix.startswith(prefix_b)
+    )
+
+
+def _find_cache_shadowing_errors(entries, shared_groups):
+    errors = []
+    for wf_a, key_a, paths_a, restore_keys_a in entries:
+        prefix_a = key_a.split("${{", 1)[0]
+        if not prefix_a:
+            errors.append(f"{wf_a}: cache key missing static prefix: {key_a}")
+            continue
+        if not paths_a:
+            errors.append(f"{wf_a}: cache step missing path for {key_a}")
+            continue
+        for rk in restore_keys_a:
+            rk_prefix = rk.split("${{", 1)[0]
+            if not rk_prefix:
+                errors.append(
+                    f"{wf_a}: restore-key missing static prefix: {rk!r} for {key_a!r}"
+                )
+                continue
+            if not _prefixes_overlap(rk_prefix, key_a):
+                errors.append(
+                    f"{wf_a}: restore-key {rk!r} does not prefix its own key {key_a!r}"
+                )
+            for wf_b, key_b, paths_b, _ in entries:
+                if not _prefixes_overlap(rk_prefix, key_b):
+                    continue
+                if paths_a != paths_b:
+                    errors.append(
+                        f"{wf_a} restore-key {rk!r} (paths={paths_a}) shadows "
+                        f"{wf_b} key {key_b!r} (paths={paths_b})"
+                    )
+                elif key_a != key_b and rk_prefix not in shared_groups:
+                    errors.append(
+                        f"{wf_a} restore-key {rk!r} for {key_a!r} shadows "
+                        f"distinct cache key {key_b!r} in {wf_b}"
+                    )
+    return errors

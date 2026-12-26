@@ -66,8 +66,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
-          restore-keys: gradle-formatter-v1-
+          key: formatter-deps-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
+          restore-keys: formatter-deps-v1-
       - name: Restore the pinned Gradle distribution
         if: needs.select.outputs.policy_formatter == 'true' && steps.formatter-cache.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -95,7 +95,7 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-formatter-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
+          key: formatter-deps-v1-${{ hashFiles('gradle.lockfile', 'gradle/verification-metadata.xml') }}
 
   rust:
     name: Rust
@@ -259,12 +259,13 @@ jobs:
           key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
           restore-keys: rust-
       - name: Restore Gradle's dependencies
+        id: gradle-deps-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -309,6 +310,13 @@ jobs:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
           key: gradle-build-cache-v1-host-${{ github.sha }}
+      - name: Save Gradle's dependencies
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
 
   android_lint:
     name: Android Lint and test compilation
@@ -347,8 +355,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -425,8 +433,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         if: needs.select.outputs.android_apk_mode == 'full'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -521,8 +529,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -575,8 +583,8 @@ jobs:
         with:
           path: |
             ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
-          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-
+          key: gradle-deps-v1-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-deps-v1-
       - name: Restore the pinned Gradle distribution
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
