@@ -431,3 +431,53 @@ class FeedbackInputTests(unittest.TestCase):
             self.assertEqual(1, coverage_gate.main())
         self.assertIn("1 of 2 changed executable lines covered", out.getvalue())
         self.assertIn(app + ":3", out.getvalue())
+
+    def test_pr_scope_across_git_revisions_and_push_fallback(self):
+        cases = (
+            (
+                "crates/tntmux-core/tests/harness_openssh/ops_harness.rs",
+                False,
+                False,
+                "none",
+                False,
+            ),
+            (
+                "crates/tntmux-core/src/client/actor.rs",
+                True,
+                True,
+                "cross-check",
+                True,
+            ),
+            (
+                "crates/tntmux-ffi/src/lib.rs",
+                True,
+                True,
+                "full",
+                True,
+            ),
+            (
+                "android/core/model/src/test/kotlin/com/tntmux/core/model/HostTest.kt",
+                True,
+                False,
+                "none",
+                False,
+            ),
+        )
+        for path, pr_lint, pr_apk, pr_mode, pr_compile_only in cases:
+            with self.subTest(path=path):
+                self.repo.git("checkout", "-qf", self.base)
+                self.repo.commit(path)
+                pr_plan = public_feedback.prepare(self.base, True)
+                pr_out = public_feedback.plan_outputs(pr_plan)
+                self.assertEqual(pr_lint, pr_out["android_lint"])
+                self.assertEqual(pr_apk, pr_out["android_apk"])
+                self.assertEqual(pr_mode, pr_out["android_apk_mode"])
+                self.assertEqual(
+                    pr_compile_only, pr_plan["android_lint_compile_only"]
+                )
+                push_plan = public_feedback.prepare(self.base, False)
+                push_out = public_feedback.plan_outputs(push_plan)
+                self.assertTrue(push_out["android_lint"])
+                self.assertFalse(push_plan["android_lint_compile_only"])
+                self.assertTrue(push_out["android_apk"])
+                self.assertEqual("full", push_out["android_apk_mode"])

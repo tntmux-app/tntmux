@@ -5,7 +5,7 @@ import argparse
 import json
 import os
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 
@@ -228,6 +228,22 @@ R8_UNUSED_INPUTS = {
     "scripts/android/run-r8-unused.sh",
     "scripts/ci/r8_unused.py",
 }
+RUST_TEST_CRATES = ("crates/tntmux-harness/", "crates/tntmux-testkit/")
+
+
+def rust_test_only(path):
+    """Return whether a path is a Rust test crate or integration test."""
+    parts = PurePosixPath(path).parts
+    if ".." in parts:
+        return False
+    if path.startswith(RUST_TEST_CRATES):
+        return True
+    return (
+        len(parts) >= 4
+        and parts[0] == "crates"
+        and parts[1] not in {"", "."}
+        and parts[2] == "tests"
+    )
 
 
 def documentation_path(path):
@@ -249,6 +265,7 @@ def r8_input(path):
     source = android_sources.module_source(path)
     return (
         path.startswith("android/")
+        and not path.startswith("android/core/testing/")
         and not documentation_path(path)
         and not (
             source
@@ -382,6 +399,12 @@ def plan_for(
     rebuild = unknown or ("toolchain" in categories and using_pins)
     harness_input = pins_changed or harness_change(paths)
     crates = "rust" in categories or rebuild or harness_input
+    rust_production = any(
+        category(path) == "rust" and not rust_test_only(path) for path in paths
+    )
+    rust_lint = "rust" in categories and (
+        not pull_request or rebuild or rust_production
+    )
     if "rust" in categories or rebuild:
         # The core without the russh transport, which the workspace's own build (rust-coverage's) always turns on.
         selected += ["logic-clippy", "logic-default", "deny"]
@@ -390,11 +413,12 @@ def plan_for(
     if CLIPPY_INPUTS.intersection(paths) and "logic-clippy" not in selected:
         selected += ["logic-clippy"]
     # The app and its device tests compiled and linted against this change's bindings, as the nightly does.
-    if (
+    host_lane = (
         "kotlin" in categories
         or "scripts/ci/patch_series.py" in paths
         or rebuild
-    ):
+    )
+    if host_lane:
         # Host tests, device tests, Android Lint, dependency analysis, and binding checks share one Gradle run.
         selected += ["host-coverage"]
         # The gate reads the reports (coverage_gate.py): after the host lane's pool, unless it also waits for the
@@ -402,12 +426,23 @@ def plan_for(
         selected += [] if crates else ["coverage"]
     # Run the standalone lint lane after the host lane when its script or inventory changes.
     if (
-        {"rust", "platform"}.intersection(categories)
+        (rust_lint or "platform" in categories)
         and "host-coverage" not in selected
         or LINT_INPUTS.intersection(paths)
         or unknown
     ):
         selected += ["android-lint"]
+    android_lint_compile_only = (
+        pull_request
+        and "android-lint" in selected
+        and not rebuild
+        and not unknown
+        and not host_lane
+        and not {"kotlin", "platform", "toolchain", "unmapped"}.intersection(
+            categories
+        )
+        and not LINT_INPUTS.intersection(paths)
+    )
     if (
         rebuild
         or BINDING_FIXTURE_INPUTS.intersection(paths)
@@ -437,6 +472,7 @@ def plan_for(
     run_by = RUN_BY_RUST_HARNESS if harness else RUN_BY_RUST_COVERAGE
     return {
         "schema_version": 1,
+        "pull_request": bool(pull_request),
         "base": base,
         "diff_start": start or base,
         "source_commit": git("rev-parse", "HEAD"),
@@ -444,6 +480,7 @@ def plan_for(
         "changed_paths": paths,
         "categories": categories,
         "selected": selected,
+        "android_lint_compile_only": android_lint_compile_only,
         # A PR's fixtures leave out modules its change can't affect; a push to main runs every one.
         "fixture_selection": "changed" if changed_fixtures else "all",
         "deferred_fixtures": sorted(
@@ -500,6 +537,7 @@ def commands(
     start=None,
     crates=False,
     harness=False,
+    lint_compile_only=False,
 ):
     # Argument vectors only; local execution and Actions use this same table.
     return {
@@ -579,7 +617,11 @@ def commands(
             "--harness",
             str(Path(directory or ".") / "coverage"),
         ],
-        "android-lint": ["bash", "scripts/android/run-lint.sh"],
+        "android-lint": [
+            "bash",
+            "scripts/android/run-lint.sh",
+            *(["--compile-only"] if lint_compile_only else []),
+        ],
         "r8-unused": ["bash", "scripts/android/run-r8-unused.sh"],
         "binding-fixtures": [
             sys.executable,
@@ -639,6 +681,7 @@ def plan_commands(plan, directory):
         plan.get("diff_start"),
         "rust-coverage" in selected or "rust-harness" in selected,
         "rust-harness" in selected,
+        bool(plan.get("android_lint_compile_only")),
     )
 
 
