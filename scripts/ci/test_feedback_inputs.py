@@ -90,7 +90,13 @@ class FeedbackInputTests(unittest.TestCase):
         self.assertTrue(
             all(
                 lanes[name]
-                for name in ("policy", "android_host", "android_compile")
+                for name in (
+                    "policy",
+                    "android_host",
+                    "android_lint",
+                    "android_apk",
+                    "binding_fixtures",
+                )
             )
         )
 

@@ -34,14 +34,26 @@ class PublicFeedbackTest(unittest.TestCase):
             public_feedback.plan_outputs(rust_plan)["rust_coverage"]
         )
         self.assertFalse(rust["android_host"])
+        self.assertEqual({"android-lint"}, rust["android_lint"])
+        self.assertEqual({"android-apk"}, rust["android_apk"])
+        self.assertFalse(rust["binding_fixtures"])
         android = public_feedback.lanes_for(
             self.plan("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt")
         )
         self.assertFalse(android["rust"])
         self.assertEqual({"host-coverage"}, android["android_host"])
-        self.assertIn("android-lint", android["android_compile"])
+        self.assertEqual({"android-lint"}, android["android_lint"])
+        self.assertEqual({"android-apk"}, android["android_apk"])
+        self.assertFalse(android["binding_fixtures"])
         # R8's unused list runs in a job of its own, beside the host lane.
         self.assertEqual({"r8-unused"}, android["android_r8"])
+        binding_only = public_feedback.lanes_for(
+            self.plan("scripts/dev/check-binding-fixture.py")
+        )
+        self.assertEqual({"binding-fixtures"}, binding_only["binding_fixtures"])
+        self.assertFalse(binding_only["android_lint"])
+        self.assertFalse(binding_only["android_apk"])
+        self.assertFalse(binding_only["android_host"])
         self.assertTrue(
             public_feedback.plan_outputs(
                 self.plan("scripts/ci/cargo_artifact.py")
@@ -88,7 +100,9 @@ class PublicFeedbackTest(unittest.TestCase):
         self.assertTrue(pr_outputs["policy_signing"])
         self.assertTrue(pr_outputs["policy_jdk"])
         self.assertFalse(pr_outputs["policy_formatter"])
-        self.assertFalse(pr_outputs["android_compile"])
+        self.assertFalse(pr_outputs["android_lint"])
+        self.assertFalse(pr_outputs["android_apk"])
+        self.assertFalse(pr_outputs["binding_fixtures"])
         main_outputs = public_feedback.plan_outputs(
             self.plan("docs/user-guide.md", pull_request=False)
         )
@@ -138,23 +152,60 @@ class PublicFeedbackTest(unittest.TestCase):
         self.assertIn("rust-harness", unknown["rust"])
         self.assertIn("workflow-security", unknown["policy"])
         self.assertIn("source-patch-provenance", unknown["policy"])
-        self.assertIn("binding-fixtures", unknown["android_compile"])
+        self.assertEqual({"android-lint"}, unknown["android_lint"])
+        self.assertEqual({"android-apk"}, unknown["android_apk"])
+        self.assertEqual({"binding-fixtures"}, unknown["binding_fixtures"])
         self.assertIn("kotlin-format", unknown["policy"])
         tools = public_feedback.lanes_for(
             self.plan("scripts/toolchain/install.py")
         )
         self.assertTrue(all(tools.values()))
 
-    def test_public_assembly_requires_a_complete_native_packaging_and_device_compile_receipt(
-        self,
-    ):
+    def test_public_lint_requires_a_complete_device_compile_receipt(self):
         tasks = {
-            ":app:assembleDebug",
-            ":app:packageDebug",
-            ":ffi:rustJniLibsDebug",
             ":app:compileCoverageAndroidTestKotlin",
             ":core:keyvault:compileCoverageAndroidTestKotlin",
             ":core:secrets:compileCoverageAndroidTestKotlin",
+        }
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            receipt = directory / "gradle-lint.json"
+            for missing in sorted(tasks):
+                for outcome in ("SKIPPED", "NO-SOURCE", "PLANNED", None):
+                    with self.subTest(missing=missing, outcome=outcome):
+                        results = dict.fromkeys(tasks, "UP-TO-DATE")
+                        if outcome is None:
+                            del results[missing]
+                        else:
+                            results[missing] = outcome
+                        receipt.write_text(
+                            json.dumps({"complete": True, "tasks": results})
+                        )
+                        with self.assertRaisesRegex(ValueError, missing):
+                            public_feedback.require_android_lint(directory)
+            for complete in (False, True):
+                receipt.write_text(
+                    json.dumps(
+                        {
+                            "complete": complete,
+                            "tasks": dict.fromkeys(tasks, "FROM-CACHE"),
+                        }
+                    )
+                )
+                if complete:
+                    public_feedback.require_android_lint(directory)
+                else:
+                    with self.assertRaises(ValueError):
+                        public_feedback.require_android_lint(directory)
+
+    def test_public_assembly_requires_a_complete_native_packaging_and_isolation_receipt(
+        self,
+    ):
+        tasks = {
+            ":app:checkCoverageIsolation",
+            ":app:assembleDebug",
+            ":app:packageDebug",
+            ":ffi:rustJniLibsDebug",
         }
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
@@ -198,7 +249,9 @@ class PublicFeedbackTest(unittest.TestCase):
                 "policy": "success",
                 "rust": "skipped",
                 "android_host": "skipped",
-                "android_compile": "skipped",
+                "android_lint": "skipped",
+                "android_apk": "skipped",
+                "binding_fixtures": "skipped",
                 "android_r8": "skipped",
             }.items()
         }
@@ -217,21 +270,38 @@ class PublicFeedbackTest(unittest.TestCase):
         jobs = test_measure.workflow_jobs(
             (feedback.ROOT / ".github/workflows/ci.yml").read_text()
         )
-        for name in ("rust", "android_host", "android_compile", "android_r8"):
+        for name in (
+            "rust",
+            "android_host",
+            "android_lint",
+            "android_apk",
+            "binding_fixtures",
+            "android_r8",
+        ):
             with self.subTest(job=name):
                 self.assertIn("needs: [select]\n", jobs[name])
                 self.assertNotIn("policy", jobs[name].splitlines()[1])
         self.assertIn(
-            "needs: [select, policy, rust, android_host, android_compile, android_r8]\n",
+            "needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]\n",
             jobs["ci"],
         )
         plan = self.plan(
             "android/app/build.gradle.kts",
             "crates/tntmux-core/src/transport/russh/handshake.rs",
         )
+        lanes = public_feedback.lanes_for(plan)
         results = {
-            name: {"result": "failure" if name == "policy" else "success"}
-            for name in (*public_feedback.LANES, "select")
+            "select": {"result": "success"},
+            **{
+                name: {
+                    "result": (
+                        "failure"
+                        if name == "policy"
+                        else ("success" if phases else "skipped")
+                    )
+                }
+                for name, phases in lanes.items()
+            },
         }
         self.assertEqual(
             ["policy: expected success, got failure"],
@@ -255,7 +325,8 @@ class PublicFeedbackTest(unittest.TestCase):
         ci_jobs = test_measure.workflow_jobs((workflows / "ci.yml").read_text())
         for job, lane in (
             ("android_host", "host"),
-            ("android_compile", "compile"),
+            ("android_lint", "lint"),
+            ("android_apk", "apk"),
             ("android_r8", "r8"),
         ):
             with self.subTest(job=job):
@@ -266,6 +337,21 @@ class PublicFeedbackTest(unittest.TestCase):
                 self.assertIn(f"gradle-build-cache-v1-{lane}-\n", ci_jobs[job])
                 self.assertIn(f"key: {host_key}\n", ci_jobs[job])
                 self.assertNotIn("actions/cache@", ci_jobs[job])
+        self.assertIn(
+            "install.py --github-env jdk rust sdk\n", ci_jobs["android_lint"]
+        )
+        self.assertNotIn("cargo-android-v1-", ci_jobs["android_lint"])
+        self.assertIn(
+            "install.py --github-env jdk rust sdk cargo-ndk",
+            ci_jobs["android_apk"],
+        )
+        self.assertIn(
+            "install.py --github-env jdk sdk-minimal\n",
+            ci_jobs["binding_fixtures"],
+        )
+        self.assertNotIn("cargo-host-v1-", ci_jobs["binding_fixtures"])
+        self.assertNotIn("actions/cache@", ci_jobs["binding_fixtures"])
+        self.assertNotIn("actions/cache/save@", ci_jobs["binding_fixtures"])
         # ci.yml rust runs with line-tables-only debuginfo, so it uses its own cache key.
         self.assertIn(f"key: {rust_ci_key}\n", ci_jobs["rust"])
         self.assertNotIn("cargo-host-v1-", ci_jobs["rust"])
@@ -278,7 +364,7 @@ class PublicFeedbackTest(unittest.TestCase):
         self.assertIn(
             "prune_cargo_cache.py target/aarch64-linux-android/release "
             "target/x86_64-linux-android/release target/release",
-            ci_jobs["android_compile"],
+            ci_jobs["android_apk"],
         )
         self.assertNotIn("actions/cache@", ci_jobs["rust"])
         acc_jobs = test_measure.workflow_jobs(
@@ -290,7 +376,20 @@ class PublicFeedbackTest(unittest.TestCase):
             "if: github.ref == 'refs/heads/main' && steps.cargo-host-cache.outputs.cache-hit != 'true'",
             acc_jobs["rust"],
         )
-        self.assertIn(f"key: {host_key}\n", acc_jobs["jvm"])
+        self.assertIn(
+            "install.py --github-env jdk shellcheck rust sdk-minimal\n",
+            acc_jobs["jvm-policy-canaries"],
+        )
+        self.assertNotIn("actions/cache@", acc_jobs["jvm-policy-canaries"])
+        for job in ("jvm-host-coverage", "jvm-lint", "jvm-keyboard-seeds"):
+            with self.subTest(acceptance_job=job):
+                self.assertIn(f"key: {host_key}\n", acc_jobs[job])
+                self.assertIn(
+                    "install.py --github-env jdk rust sdk\n", acc_jobs[job]
+                )
+        self.assertIn("actions/cache@", acc_jobs["jvm-host-coverage"])
+        self.assertNotIn("actions/cache@", acc_jobs["jvm-lint"])
+        self.assertNotIn("actions/cache@", acc_jobs["jvm-keyboard-seeds"])
         self.assertIn(f"key: {host_key}\n", acc_jobs["assembly"])
         self.assertIn(
             "prune_cargo_cache.py target/aarch64-linux-android/release "
@@ -301,9 +400,21 @@ class PublicFeedbackTest(unittest.TestCase):
             "if: github.ref == 'refs/heads/main' && steps.cargo-android-cache.outputs.cache-hit != 'true'",
             acc_jobs["assembly"],
         )
+        self.assertIn(
+            "install.py --github-env jdk sdk-minimal emulator-36\n",
+            acc_jobs["device"],
+        )
+        self.assertIn(
+            "install.py --github-env jdk sdk-minimal emulator-37\n",
+            acc_jobs["keystore"],
+        )
         gboard = (workflows / "gboard-live.yml").read_text()
         self.assertIn(f"key: {host_key}\n", gboard)
         self.assertIn("cargo-android-v1-", gboard)
+        self.assertIn(
+            "install.py --github-env jdk rust cargo-ndk sdk emulator-36\n",
+            gboard,
+        )
         self.assertNotIn("actions/cache/save@", gboard)
         self.assertNotIn("actions/cache@", gboard)
 
@@ -312,9 +423,13 @@ class PublicFeedbackTest(unittest.TestCase):
             "android/app/build.gradle.kts",
             "crates/tntmux-core/src/transport/russh/handshake.rs",
         )
+        lanes = public_feedback.lanes_for(plan)
         results = {
-            name: {"result": "success"}
-            for name in (*public_feedback.LANES, "select")
+            "select": {"result": "success"},
+            **{
+                name: {"result": "success" if phases else "skipped"}
+                for name, phases in lanes.items()
+            },
         }
         with patch.object(public_feedback.os, "execv") as execute:
             public_feedback.gate(plan, results, Path("evidence"))
@@ -349,31 +464,69 @@ class PublicFeedbackTest(unittest.TestCase):
                     )
                 ],
                 False,
+                False,
             ),
             (
-                "android_compile",
+                "android_lint",
                 ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
                 [
                     (
                         "android-lint",
-                        ["bash", "scripts/android/run-lint.sh", "--assemble"],
+                        ["bash", "scripts/android/run-lint.sh"],
                     )
                 ],
+                True,
+                False,
+            ),
+            (
+                "android_apk",
+                ("android/app/src/main/kotlin/com/tntmux/AppNavigation.kt",),
+                [
+                    (
+                        "android-apk",
+                        [
+                            "bash",
+                            "scripts/android/run-lint.sh",
+                            "--assemble-only",
+                        ],
+                    )
+                ],
+                False,
                 True,
             ),
             (
-                "android_compile",
+                "android_apk",
                 ("crates/tntmux-core/src/client/actor.rs",),
                 [
                     (
-                        "android-lint",
-                        ["bash", "scripts/android/run-lint.sh", "--assemble"],
+                        "android-apk",
+                        [
+                            "bash",
+                            "scripts/android/run-lint.sh",
+                            "--assemble-only",
+                        ],
                     )
                 ],
+                False,
                 True,
             ),
+            (
+                "binding_fixtures",
+                ("scripts/dev/check-binding-fixture.py",),
+                [
+                    (
+                        "binding-fixtures",
+                        [
+                            sys.executable,
+                            "scripts/dev/check-binding-fixture.py",
+                        ],
+                    )
+                ],
+                False,
+                False,
+            ),
         )
-        for lane, paths, expected_calls, checks_assembly in cases:
+        for lane, paths, expected_calls, checks_lint, checks_assembly in cases:
             with (
                 self.subTest(lane=lane, paths=paths),
                 tempfile.TemporaryDirectory() as scratch,
@@ -405,6 +558,9 @@ class PublicFeedbackTest(unittest.TestCase):
                         side_effect=fake_run_phase,
                     ),
                     patch.object(
+                        public_feedback, "require_android_lint"
+                    ) as lint_check,
+                    patch.object(
                         public_feedback, "require_android_assembly"
                     ) as assembly_check,
                     patch.object(
@@ -419,6 +575,7 @@ class PublicFeedbackTest(unittest.TestCase):
                     )
                 self.assertEqual(0, result)
                 self.assertEqual(expected_calls, executed)
+                self.assertEqual(checks_lint, lint_check.called)
                 self.assertEqual(checks_assembly, assembly_check.called)
 
     def test_run_lane_sets_line_tables_only_debuginfo_only_for_rust_lane(self):

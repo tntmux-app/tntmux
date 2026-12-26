@@ -218,9 +218,131 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-  jvm:
+  jvm-policy-canaries:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
+          df -h /
+
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk shellcheck rust sdk-minimal
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      - name: Initialize measurements (this job's phases)
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm-policy-canaries
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      - name: Verify patched crate provenance
+        run: exec python3 scripts/ci/measure.py run source-patch-provenance -- python3 scripts/ci/source_patches.py verify
+
+      - name: CI telemetry and coverage adversarial fixtures
+        run: exec python3 scripts/ci/measure.py run ci-fixtures -- python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
+
+      - name: Repo policy
+        run: exec python3 scripts/ci/measure.py run policy -- scripts/check-repo-policy.py
+
+      - name: Audit workflow security
+        run: exec python3 scripts/ci/measure.py run workflow-security -- scripts/ci/check-workflows.sh
+
+      - name: Check Kotlin format
+        run: exec python3 scripts/ci/measure.py run kotlin-format -- python3 scripts/ci/kotlin_format.py
+
+      - name: Repo policy self-test (adversarial fixtures)
+        run: exec python3 scripts/ci/measure.py run policy-fixtures -- scripts/test-repo-policy.py
+
+      - name: Shellcheck
+        run: exec python3 scripts/ci/measure.py run shellcheck -- shellcheck scripts/*.sh scripts/harness/*.sh scripts/jvm/*.sh scripts/android/*.sh scripts/ci/*.sh scripts/dev/*.sh scripts/toolchain/*.sh
+
+      - name: Android emulator ownership self-tests
+        run: exec python3 scripts/ci/measure.py run emulator-lock-fixtures -- scripts/android/test-emulator-lock.py
+
+      - name: Android emulator lifecycle self-tests
+        run: exec python3 scripts/ci/measure.py run emulator-lifecycle-fixtures -- scripts/android/test-emulator-lifecycle.py
+
+      - name: JVM compiler cache self-test
+        run: exec python3 scripts/ci/measure.py run kotlinc-cache-fixtures -- scripts/jvm/test-compiler-cache.sh
+
+      - name: Designated paste faults (shared JVM assertions)
+        run: exec python3 scripts/ci/measure.py run paste-contract-faults -- bash scripts/jvm/run-paste-faults.sh
+
+      - name: Binding consumer integration fixtures
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run binding-fixtures -- python3 scripts/dev/check-binding-fixture.py
+
+      - name: Dependency analysis canary
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run dependency-analysis-canary -- python3 scripts/dev/check-dependency-analysis-fixture.py
+
+      - name: Offline API 37 Robolectric from a JVM module
+        timeout-minutes: 10
+        run: exec python3 scripts/ci/measure.py run jvm-robolectric -- python3 scripts/ci/jvm_robolectric.py
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-policy-canaries-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  jvm-host-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -273,75 +395,17 @@ jobs:
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
         run: |
-          scripts/toolchain/install.py --github-env jdk shellcheck rust sdk
+          scripts/toolchain/install.py --github-env jdk rust sdk
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
 
       - name: Initialize measurements (this job's phases)
-        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm-host-coverage
 
       - name: Keep build state outside checkout cleanup
         run: python3 scripts/ci/build_cache.py --github-env
 
-      # Every Gradle build of the job keeps one task history, so none recompiles what an earlier one built.
-      - name: One Gradle task history for the job
-        run: |
-          dir=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_cache; print(build_cache.gradle_project_cache())' scripts/ci)
-          echo "TNTMUX_GRADLE_PROJECT_CACHE_DIR=$dir" >> "$GITHUB_ENV"
-
-      - name: Verify patched crate provenance
-        run: exec python3 scripts/ci/measure.py run source-patch-provenance -- python3 scripts/ci/source_patches.py verify
-
-      - name: CI telemetry and coverage adversarial fixtures
-        run: exec python3 scripts/ci/measure.py run ci-fixtures -- python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
-
-      - name: Repo policy
-        run: exec python3 scripts/ci/measure.py run policy -- scripts/check-repo-policy.py
-
-      - name: Audit workflow security
-        run: exec python3 scripts/ci/measure.py run workflow-security -- scripts/ci/check-workflows.sh
-
-      - name: Check Kotlin format
-        run: exec python3 scripts/ci/measure.py run kotlin-format -- python3 scripts/ci/kotlin_format.py
-
-      - name: Repo policy self-test (adversarial fixtures)
-        run: exec python3 scripts/ci/measure.py run policy-fixtures -- scripts/test-repo-policy.py
-
-      - name: Shellcheck
-        run: exec python3 scripts/ci/measure.py run shellcheck -- shellcheck scripts/*.sh scripts/harness/*.sh scripts/jvm/*.sh scripts/android/*.sh scripts/ci/*.sh scripts/dev/*.sh scripts/toolchain/*.sh
-
-      - name: Android emulator ownership self-tests
-        run: exec python3 scripts/ci/measure.py run emulator-lock-fixtures -- scripts/android/test-emulator-lock.py
-
-      - name: Android emulator lifecycle self-tests
-        run: exec python3 scripts/ci/measure.py run emulator-lifecycle-fixtures -- scripts/android/test-emulator-lifecycle.py
-
-      - name: JVM compiler cache self-test
-        run: exec python3 scripts/ci/measure.py run kotlinc-cache-fixtures -- scripts/jvm/test-compiler-cache.sh
-
-      - name: Designated paste faults (shared JVM assertions)
-        run: exec python3 scripts/ci/measure.py run paste-contract-faults -- bash scripts/jvm/run-paste-faults.sh
-
-      - name: Binding consumer integration fixtures
-        timeout-minutes: 10
-        run: exec python3 scripts/ci/measure.py run binding-fixtures -- python3 scripts/dev/check-binding-fixture.py
-
-      - name: Dependency analysis canary
-        timeout-minutes: 10
-        run: exec python3 scripts/ci/measure.py run dependency-analysis-canary -- python3 scripts/dev/check-dependency-analysis-fixture.py
-
-      - name: Offline API 37 Robolectric from a JVM module
-        timeout-minutes: 10
-        run: exec python3 scripts/ci/measure.py run jvm-robolectric -- python3 scripts/ci/jvm_robolectric.py
-
-      # The keyboard model's adversarial sequences with fresh seeds (docs/keyboard.md, "Model tiers"), on a
-      # single-use Gradle; every pull request runs fixed ones. A failure names its seed, and
-      # TNTMUX_KEYBOARD_SEEDS=<seed> scripts/dev/test.py KeyboardModelTiersTest replays it.
-      - name: Keyboard model, fresh adversarial seeds
-        timeout-minutes: 30
-        run: exec python3 scripts/ci/measure.py run keyboard-seeds -- scripts/android/run-keyboard-seeds.sh
-
-      - name: Fresh host tests under JaCoCo, lint and binding checks
-        run: exec python3 scripts/ci/measure.py run host-lint-coverage -- scripts/android/run-coverage.sh host --lint
+      - name: Fresh host tests under JaCoCo
+        run: exec python3 scripts/ci/measure.py run fresh-host-coverage -- scripts/android/run-coverage.sh host
 
       - name: Remove this run's harness containers
         if: always()
@@ -355,7 +419,182 @@ jobs:
         if: always() && env.TNTMUX_CI_RUN_DIR != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jvm-evidence-${{ github.run_attempt }}
+          name: jvm-host-coverage-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  jvm-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
+          df -h /
+
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust sdk
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      - name: Initialize measurements (this job's phases)
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm-lint
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      - name: Android Lint, dependency analysis, and binding checks
+        run: exec python3 scripts/ci/measure.py run host-lint -- scripts/android/run-lint.sh --debug-lint
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-lint-evidence-${{ github.run_attempt }}
+          path: ${{ env.TNTMUX_CI_RUN_DIR }}
+          if-no-files-found: warn
+          # The evidence is under ~/.local, a hidden directory.
+          include-hidden-files: true
+          retention-days: 14
+
+  jvm-keyboard-seeds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Free the disk the image's own toolchains hold
+        run: |
+          if [ "$(df -Pk / | awk 'NR==2{print $4}')" -lt 35000000 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+              "$HOME/.cargo" "$HOME/.rustup"
+          fi
+          df -h /
+
+      - name: Restore cargo's tools and registry, and the pinned kotlinc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-ndk
+            ~/.cache/tntmux/build-v1/toolchain/cargo/bin/cargo-deny
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates.toml
+            ~/.cache/tntmux/build-v1/toolchain/cargo/.crates2.json
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+            ~/.cache/tntmux/build-v1/downloads/jvm
+          key: rust-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py', 'scripts/jvm/pins.sh', 'android/gradle/libs.versions.toml') }}
+          restore-keys: rust-
+      - name: Restore Cargo host dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: cargo-host-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: cargo-host-v1-
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/**/*.lockfile', 'android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-
+      - name: Restore the pinned Gradle distribution
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/ci/gradle/wrapper/dists
+          key: wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Pinned toolchains
+        env:
+          TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
+        run: |
+          scripts/toolchain/install.py --github-env jdk rust sdk
+          rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
+
+      - name: Initialize measurements (this job's phases)
+        run: python3 scripts/ci/measure.py init --inventory scripts/ci/phases.json --job jvm-keyboard-seeds
+
+      - name: Keep build state outside checkout cleanup
+        run: python3 scripts/ci/build_cache.py --github-env
+
+      # The keyboard model's adversarial sequences with fresh seeds (docs/keyboard.md, "Model tiers"), on a
+      # single-use Gradle; every pull request runs fixed ones. A failure names its seed, and
+      # TNTMUX_KEYBOARD_SEEDS=<seed> scripts/dev/test.py KeyboardModelTiersTest replays it.
+      - name: Keyboard model, fresh adversarial seeds
+        run: exec python3 scripts/ci/measure.py run keyboard-seeds -- scripts/android/run-keyboard-seeds.sh
+
+      - name: Remove this run's harness containers
+        if: always()
+        run: scripts/harness/sweep.sh "$TNTMUX_HARNESS_RUN_ID"
+
+      - name: Validate measurements and publish summary
+        if: always()
+        run: python3 scripts/ci/measure.py summarize
+
+      - name: Keep the job's evidence
+        if: always() && env.TNTMUX_CI_RUN_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-keyboard-seeds-evidence-${{ github.run_attempt }}
           path: ${{ env.TNTMUX_CI_RUN_DIR }}
           if-no-files-found: warn
           # The evidence is under ~/.local, a hidden directory.
@@ -525,7 +764,7 @@ jobs:
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
         run: |
-          scripts/toolchain/install.py --github-env jdk sdk emulator
+          scripts/toolchain/install.py --github-env jdk sdk-minimal emulator-36
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
 
       # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
@@ -622,7 +861,7 @@ jobs:
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
         run: |
-          scripts/toolchain/install.py --github-env jdk sdk emulator
+          scripts/toolchain/install.py --github-env jdk sdk-minimal emulator-37
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
 
       # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
@@ -660,7 +899,7 @@ jobs:
 
   acceptance:
     name: full-acceptance
-    needs: [rust, jvm, assembly, device, keystore]
+    needs: [rust, jvm-policy-canaries, jvm-host-coverage, jvm-lint, jvm-keyboard-seeds, assembly, device, keystore]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

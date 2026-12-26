@@ -194,7 +194,6 @@ def main(argv=None):
     receipt = []
     if acceptance_dir is not None:
         test_tasks = [
-            ":app:lintDebug",
             ":app:assembleDebugAndroidTest",
             ":core:keyvault:assembleDebugAndroidTest",
             ":core:secrets:assembleDebugAndroidTest",

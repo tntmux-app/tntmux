@@ -97,7 +97,7 @@ jobs:
         env:
           TNTMUX_TOOLCHAIN_DOWNLOADS: ${{ runner.temp }}/toolchain-downloads
         run: |
-          scripts/toolchain/install.py --github-env jdk rust crates sdk emulator
+          scripts/toolchain/install.py --github-env jdk rust cargo-ndk sdk emulator-36
           rm -rf "$TNTMUX_TOOLCHAIN_DOWNLOADS"
 
       # The emulator opens /dev/kvm itself when it can (scripts/android/emulator-lifecycle.sh), as this
