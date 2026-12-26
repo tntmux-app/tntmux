@@ -2,21 +2,24 @@
 """Build the TNTmux Android APK end to end.
 
 1. android/gradlew fetches and verifies the pinned Gradle distribution.
-2. Gradle :app:assembleDebug (or assembleRelease) runs under committed
-   dependency locking and SHA-256 verification metadata with no --write-*
-   flags, so any drift from the committed pins fails the build. It
+2. Gradle :app:assembleDebug (or assembleMinified / assembleRelease) runs under
+   committed dependency locking and SHA-256 verification metadata with no
+   --write-* flags, so any drift from the committed pins fails the build. It
    cross-builds libtntmux_ffi.so with cargo-ndk (arm64-v8a, x86_64, --locked)
    and generates the uniffi Kotlin bindings (android/build-logic).
 
---release builds the optimized APK on demand: shrunk and optimized by R8, and
-not debuggable, but profileable from the shell (AndroidManifest.xml). It is
-signed with this machine's debug key so it installs over (and back under) a
-debug build signed by the same machine.
+The default debug build and --release both use the `com.tntmux.dev` package ID
+("TNTmux Dev") and sign with this machine's debug key, so they install
+alongside the production `com.tntmux` release and over each other.
 
---distribution builds the unsigned release APK (docs/releasing.md) at
-version.properties' version and a code from main's history
-(scripts/android/version.sh). It requires a clean tree on origin/main's
-first-parent history and prints the APK's version and SHA-256 before its path.
+--release builds the `minified` variant on demand: shrunk and optimized by R8,
+not debuggable, but profileable from the shell (AndroidManifest.xml).
+
+--distribution builds the unsigned `release` APK (`com.tntmux`,
+docs/releasing.md) at version.properties' version and a code from main's
+history (scripts/android/version.sh). It requires a clean tree on
+origin/main's first-parent history and prints the APK's version and SHA-256
+before its path.
 
 Usage:
   scripts/android/build-apk.py [--acceptance <apk-dir> | --release | --distribution]
@@ -110,7 +113,7 @@ def main(argv=None):
             die("--acceptance needs an output directory", code=2)
         acceptance_dir = Path(args[1])
     elif args == ["--release"]:
-        variant = "release"
+        variant = "minified"
     elif args == ["--distribution"]:
         variant = "release"
         distribution = True
@@ -170,23 +173,9 @@ def main(argv=None):
         signing = [
             f"-PtntmuxDistributionVersion={dist_version_code}:{dist_version_name}"
         ]
-    elif variant == "release":
-        # AGP's command-line signing properties keep key material uncommitted.
-        android_user_home = Path(
-            os.environ.get("ANDROID_USER_HOME") or str(Path.home() / ".android")
-        )
-        keystore = android_user_home / "debug.keystore"
-        if not keystore.is_file():
-            die(
-                f"no debug keystore at {keystore}; build a debug APK on this machine first"
-            )
-        task = ":app:assembleRelease"
-        signing = [
-            f"-Pandroid.injected.signing.store.file={keystore}",
-            "-Pandroid.injected.signing.store.password=android",
-            "-Pandroid.injected.signing.key.alias=androiddebugkey",
-            "-Pandroid.injected.signing.key.password=android",
-        ]
+    elif variant == "minified":
+        task = ":app:assembleMinified"
+        signing = []
 
     # Acceptance installs these APKs on two emulators: the debug app and its
     # device tests, the Keystore suites, and the minified app with its smoke.
@@ -279,9 +268,10 @@ def main(argv=None):
             file=sys.stderr,
         )
         print(sha256_file(apk), file=sys.stderr)
-    elif variant == "release":
+    elif variant == "minified":
         print(
-            f"{PROG}: install over the current build with: adb install -r {apk}",
+            f"{PROG}: installs as com.tntmux.dev alongside production com.tntmux: "
+            f"adb install -r {apk}",
             file=sys.stderr,
         )
 

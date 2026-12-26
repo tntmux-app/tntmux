@@ -719,6 +719,153 @@ class Statistics(unittest.TestCase):
         self.assertEqual(bench.parse_failures("ok 3\nfailures 2\n"), 2)
         self.assertIsNone(bench.parse_failures(""))
 
+    def test_prepare_build_verifies_the_installed_apk_matches_the_target_package(
+        self,
+    ):
+        class InstallingPhone:
+            def __init__(self, shas, pkg=bench.PKG):
+                self.shas = list(shas)
+                self.pkg = pkg
+                self.commands = []
+
+            def installed_sha(self):
+                return self.shas.pop(0) if len(self.shas) > 1 else self.shas[0]
+
+            def run(self, *args, **kwargs):
+                self.commands.append(("run", *args))
+                return ""
+
+            def shell(self, command, check=False, timeout=None):
+                self.commands.append(("shell", command))
+                return (
+                    "Success"
+                    if command.startswith("cmd package compile")
+                    else ""
+                )
+
+            def bench(self, *args):
+                return (
+                    "ok 1\nfailures 0\n"
+                    if args[0] == "status"
+                    else "queued 1\n"
+                )
+
+            def bench_raw(self, *args):
+                return self.bench(*args)
+
+        host = mock.Mock(session="perf")
+        matched = InstallingPhone(["old", "new-sha"])
+        with mock.patch.object(bench.time, "sleep"):
+            bench.prepare_build(
+                matched, host, Path("app.apk"), "new-sha", "test-host"
+            )
+        self.assertIn(("run", "install", "-r", "app.apk"), matched.commands)
+        self.assertIn(
+            (
+                "shell",
+                "am start -W --activity-clear-task -n com.tntmux.dev/com.tntmux.MainActivity",
+            ),
+            matched.commands,
+        )
+        # Installing a com.tntmux APK when targeting com.tntmux.dev leaves com.tntmux.dev unchanged.
+        mismatched = InstallingPhone(["old", "old"])
+        with self.assertRaisesRegex(
+            RuntimeError, r"installed APK does not match com\.tntmux\.dev"
+        ):
+            bench.prepare_build(
+                mismatched, host, Path("release.apk"), "new-sha", "test-host"
+            )
+        # Targeting com.tntmux explicitly uses its shorthand activity component.
+        prod = InstallingPhone(["prod-sha"], pkg="com.tntmux")
+        with mock.patch.object(bench.time, "sleep"):
+            bench.prepare_build(
+                prod, host, Path("release.apk"), "prod-sha", "test-host"
+            )
+        self.assertIn(
+            (
+                "shell",
+                "am start -W --activity-clear-task -n com.tntmux/.MainActivity",
+            ),
+            prod.commands,
+        )
+
+    def test_measure_forwards_the_target_package_to_profile_app(self):
+        captured = {}
+
+        class FakeProc:
+            returncode = 0
+
+            def poll(self):
+                return 0
+
+            def communicate(self, timeout=None):
+                return "", ""
+
+        def fake_popen(cmd, **kwargs):
+            captured["cmd"] = cmd
+            ready = Path(cmd[cmd.index("--ready-file") + 1])
+            ready.touch()
+            out = Path(cmd[cmd.index("-o") + 1])
+            (out / "result.json").write_text(json.dumps(result()))
+            return FakeProc()
+
+        adb = mock.Mock(serial="SER", pkg="com.tntmux.dev")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(
+                bench.subprocess, "Popen", side_effect=fake_popen
+            ),
+        ):
+            bench.measure(adb, "lbl", Path(tmp) / "out", 5, lambda: None)
+        self.assertIn("--package", captured["cmd"])
+        self.assertEqual(
+            captured["cmd"][captured["cmd"].index("--package") + 1],
+            "com.tntmux.dev",
+        )
+
+    def test_components_and_package_flag_defaults_and_overrides(self):
+        self.assertEqual(
+            bench.service_component("com.tntmux"),
+            "com.tntmux/.WorkspaceService",
+        )
+        self.assertEqual(
+            bench.service_component("com.tntmux.dev"),
+            "com.tntmux.dev/com.tntmux.WorkspaceService",
+        )
+        self.assertEqual(
+            bench.activity_component("com.tntmux"),
+            "com.tntmux/.MainActivity",
+        )
+        self.assertEqual(
+            bench.activity_component("com.tntmux.dev"),
+            "com.tntmux.dev/com.tntmux.MainActivity",
+        )
+        for argv in (
+            [
+                "run",
+                "--build",
+                "A=a",
+                "--suite",
+                "smoke",
+                "--host",
+                "h",
+                "--app-host",
+                "h",
+            ],
+            ["doctor", "--host", "h"],
+            ["proofs", "--host", "h", "--app-host", "h"],
+            ["soak", "--host", "h", "--app-host", "h"],
+        ):
+            self.assertEqual(
+                bench.parser().parse_args(argv).package, "com.tntmux.dev"
+            )
+            self.assertEqual(
+                bench.parser()
+                .parse_args([*argv, "--package", "com.tntmux"])
+                .package,
+                "com.tntmux",
+            )
+
     def test_the_desktop_must_hold_exactly_the_slot_tiles_and_is_seeded_again_otherwise(
         self,
     ):
@@ -1127,8 +1274,9 @@ class Run(unittest.TestCase):
             answers = True
             started = 0
 
-            def __init__(self, serial):
+            def __init__(self, serial, pkg=bench.PKG):
                 self.serial = serial
+                self.pkg = pkg
 
             def model(self):
                 return "Pixel 5"
@@ -1295,8 +1443,9 @@ class Run(unittest.TestCase):
         measured = []
 
         class FakeAdb:
-            def __init__(self, serial):
+            def __init__(self, serial, pkg=bench.PKG):
                 self.serial = serial
+                self.pkg = pkg
 
             def model(self):
                 return "Pixel 5"
@@ -1316,7 +1465,7 @@ class Run(unittest.TestCase):
                 resumed = (
                     "com.android.settings/.Settings$AppNotificationSettingsActivity"
                     if measured[-1] in covered
-                    else "com.tntmux/.MainActivity"
+                    else bench.activity_component(self.pkg)
                 )
                 return f"    topResumedActivity=ActivityRecord{{1eab871 u0 {resumed} t736}}\n"
 
@@ -2051,17 +2200,17 @@ class Soak(unittest.TestCase):
         )
         self.assertIsNone(bench.pss_kb("No process found"))
         crash = (
-            "FATAL EXCEPTION: main\nProcess: com.tntmux, PID: 7\n"
-            "FATAL EXCEPTION: main\nProcess: com.other.app, PID: 8\n"
+            "FATAL EXCEPTION: main\nProcess: com.tntmux.dev, PID: 7\n"
+            "FATAL EXCEPTION: main\nProcess: com.tntmux, PID: 8\n"
+            "FATAL EXCEPTION: main\nProcess: com.other.app, PID: 9\n"
         )
-        self.assertEqual(
-            2,
-            bench.crash_reports(
-                crash,
-                "ANR in com.tntmux (com.tntmux/.MainActivity)\n"
-                "ANR in com.other.app\n",
-            ),
+        anrs = (
+            "ANR in com.tntmux.dev (com.tntmux.dev/com.tntmux.MainActivity)\n"
+            "ANR in com.tntmux (com.tntmux/.MainActivity)\n"
+            "ANR in com.other.app\n"
         )
+        self.assertEqual(2, bench.crash_reports(crash, anrs))
+        self.assertEqual(2, bench.crash_reports(crash, anrs, pkg="com.tntmux"))
         self.assertEqual(0, bench.crash_reports("", ""))
         # The process-wide bench-failure count, read before and after a step: a cut-short read knows nothing.
         self.assertEqual(2, bench.new_failures(3, 5))
@@ -2076,7 +2225,9 @@ class Soak(unittest.TestCase):
         self.assertEqual(
             0,
             bench.crash_reports(
-                "", "ANR in com.tntmuxer\nANR in com.tntmux.other\n"
+                "",
+                "ANR in com.tntmuxer\nANR in com.tntmux.other\nANR in com.tntmux.dev\n",
+                pkg="com.tntmux",
             ),
         )
 
@@ -2214,12 +2365,16 @@ class Soak(unittest.TestCase):
         self,
     ):
         calls = []
-        front = "  ResumedActivity: ActivityRecord{159db1f u0 com.tntmux/.MainActivity t377}\n"
+        front = "  ResumedActivity: ActivityRecord{159db1f u0 com.tntmux.dev/com.tntmux.MainActivity t377}\n"
         launcher = "  ResumedActivity: ActivityRecord{a06ceff u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}\n"
 
         class FakeAdb:
-            def __init__(self, activities, meminfo_error=None):
-                self.activities, self.meminfo_error = activities, meminfo_error
+            def __init__(self, activities, meminfo_error=None, pkg=bench.PKG):
+                self.activities, self.meminfo_error, self.pkg = (
+                    activities,
+                    meminfo_error,
+                    pkg,
+                )
 
             def shell(self, command, timeout=None):
                 calls.append(command)
@@ -2262,14 +2417,30 @@ class Soak(unittest.TestCase):
         self.assertTrue(
             bench.app_in_front(
                 FakeAdb(
-                    "    topResumedActivity=ActivityRecord{1 u0 com.tntmux/.MainActivity t3}\n"
+                    "    topResumedActivity=ActivityRecord{1 u0 com.tntmux.dev/com.tntmux.MainActivity t3}\n"
                 )
             )
         )
         self.assertFalse(
             bench.app_in_front(
                 FakeAdb(
-                    "    mLastPausedActivity: ActivityRecord{1 u0 com.tntmux/.MainActivity t3}\n"
+                    "    topResumedActivity=ActivityRecord{1 u0 com.tntmux/.MainActivity t3}\n"
+                )
+            ),
+            "production package does not count as dev in front",
+        )
+        self.assertTrue(
+            bench.app_in_front(
+                FakeAdb(
+                    "    topResumedActivity=ActivityRecord{1 u0 com.tntmux/.MainActivity t3}\n",
+                    pkg="com.tntmux",
+                )
+            )
+        )
+        self.assertFalse(
+            bench.app_in_front(
+                FakeAdb(
+                    "    mLastPausedActivity: ActivityRecord{1 u0 com.tntmux.dev/com.tntmux.MainActivity t3}\n"
                 )
             )
         )
@@ -2278,7 +2449,7 @@ class Soak(unittest.TestCase):
             bench.app_in_front(
                 FakeAdb(
                     "    topResumedActivity=ActivityRecord{1eab871 u0 com.android.settings/.Settings$AppNotificationSettingsActivity t736}\n"
-                    "    mLastPausedActivity: ActivityRecord{1a05389 u0 com.tntmux/.MainActivity t736}\n"
+                    "    mLastPausedActivity: ActivityRecord{1a05389 u0 com.tntmux.dev/com.tntmux.MainActivity t736}\n"
                 )
             )
         )
@@ -2323,8 +2494,8 @@ class Soak(unittest.TestCase):
         restored = []
 
         class FakeAdb:
-            def __init__(self, serial):
-                pass
+            def __init__(self, serial, pkg=bench.PKG):
+                self.pkg = pkg
 
             def bench(self, *args):
                 return "failures 0"

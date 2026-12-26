@@ -237,10 +237,11 @@ The **Show frame-rate classes** switch outlines each tile in its class color. To
 compare runs on one build, switch the rule off and on:
 
 ```sh
-adb shell dumpsys activity service com.tntmux/.WorkspaceService --tile-rates off
+adb shell dumpsys activity service com.tntmux.dev/com.tntmux.WorkspaceService --tile-rates off
 ```
 
-The desktop applies the change during its next layout or camera move.
+Use `com.tntmux/.WorkspaceService` for a production release build. The desktop
+applies the change during its next layout or camera move.
 
 ## Row heights
 

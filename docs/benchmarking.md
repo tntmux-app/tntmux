@@ -30,14 +30,18 @@ on the host.
 ## Builds to measure
 
 - Measure the optimized build. `scripts/android/build-apk.py --release` builds
-  the release variant, shrunk and optimized by R8 as releases are. It isn't
-  debuggable but is profileable, and it's signed with your machine's debug key,
-  so it installs over your debug build and back and keeps the app's data. A
+  the `minified` variant (`com.tntmux.dev`), which R8 shrinks and optimizes just
+  like a release. It isn't debuggable but is profileable, and it's signed with
+  your machine's debug key, so it installs alongside a production `com.tntmux`
+  release and over your debug build and back while keeping dev app data. A
   debuggable build overstates the UI thread with CheckJNI and the debug JIT.
+- `bench.py` defaults to `--package com.tntmux.dev`; pass `--package com.tntmux`
+  to target a production release build.
 - Cycle counts need a debuggable or profileable build.
 - After an install, ART compiles the app in the background over the following
   hours. `bench.py run` compiles each build fully before it measures. Before a
-  profile by hand, run `adb shell cmd package compile -m speed -f com.tntmux`.
+  profile by hand, run `adb shell cmd package compile -m speed -f
+  com.tntmux.dev` (or `com.tntmux` for a release build).
 - The optimized build isn't debuggable, so `energy-check.py` can't read its
   saved readout. Take the readout while the service runs.
 - To measure a build whose service component or bench commands differ from the
@@ -233,8 +237,10 @@ states what the commands may do. The code is in
 `android/core/workspace/src/main/kotlin/com/tntmux/core/workspace/BenchCommands.kt`.
 
 ```sh
-adb shell dumpsys activity service com.tntmux/.WorkspaceService --bench tiles
+adb shell dumpsys activity service com.tntmux.dev/com.tntmux.WorkspaceService --bench tiles
 ```
+
+Use `com.tntmux/.WorkspaceService` for a production release build.
 
 | Command                               | Reply or action                                                                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -265,8 +271,11 @@ defaults for a capture, and keep the reply with it.
 `profile_app.py` measures one window, for the runner or by hand:
 
 ```sh
-scripts/energy/profile_app.py [-s SERIAL] [-o DIR] [--seconds N] [--perf] [--symbols DIR] LABEL
+scripts/energy/profile_app.py [-s SERIAL] [-o DIR] [--package PKG] [--seconds N] [--perf] [--symbols DIR] LABEL
 ```
+
+`--package` defaults to `com.tntmux`; pass `--package com.tntmux.dev` for local
+development builds.
 
 - Before and after the window (30 s by default), it reads the app's per-thread
   CPU from `/proc`, SurfaceFlinger's and the display composer's CPU, and
@@ -287,7 +296,7 @@ scripts/energy/profile_app.py [-s SERIAL] [-o DIR] [--seconds N] [--perf] [--sym
 - With `--symbols DIR`, the NDK's simpleperf makes the reports on your machine,
   and they name Rust functions too. Without an NDK, the phone makes them. Pass
   the unstripped libraries:
-  `android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/arm64-v8a`.
+  `android/app/build/intermediates/merged_native_libs/minified/mergeMinifiedNativeLibs/out/lib/arm64-v8a`.
   The Rust libraries carry a GNU build ID (`.cargo/config.toml`), so simpleperf
   can match them to the stripped copies on the phone.
 - Output goes to `-o DIR`, or by default to

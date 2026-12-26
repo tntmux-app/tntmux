@@ -80,8 +80,9 @@ is set, so a misspelled switch can't pass without running its proof.
   `emulator`. Without it, the run uses the phone that
   `TNTMUX_ANDROID_DEFAULT_SERIAL` names whenever adb lists it, except in
   coverage mode. API 37 and the live Gboard run always use the emulator.
-- **On a phone,** the run replaces any other build of the app and clears its
-  data, so it refuses a phone that `TNTMUX_ANDROID_PROTECTED_SERIALS` lists. It
+- **On a phone,** the run installs and clears the development package
+  (`com.tntmux.dev`), leaving a production `com.tntmux` release untouched, and
+  still refuses a phone that `TNTMUX_ANDROID_PROTECTED_SERIALS` lists. It
   reaches the harness through `adb reverse`, or through
   `scripts/android/adb-relay.py` when the adb server is on another machine.
 - **Settings** come from the environment, or else from the settings file that
@@ -159,10 +160,11 @@ command prints the `<UTC>-proofs` folder that holds its results.
 
 `bench.py proofs` tests whatever build is already installed and doesn't start
 it: after `adb install -r`, stop the app, speed-compile it (`cmd package compile
--m speed -f com.tntmux`), and launch it before running proofs. Hidden tiles
-still report `Live` in `--bench tiles`, so judge background recovery from the
-energy ledger's return entries and total `recovery/attempts`. Recovery medians
-quantize in roughly 0.45 s polling steps (`ssh` plus `dumpsys`).
+-m speed -f com.tntmux.dev`), and launch it before running proofs (pass
+`--package com.tntmux` to target a release build). Hidden tiles still report
+`Live` in `--bench tiles`, so judge background recovery from the energy ledger's
+return entries and total `recovery/attempts`. Recovery medians quantize in
+roughly 0.45 s polling steps (`ssh` plus `dumpsys`).
 
 ## Soak
 

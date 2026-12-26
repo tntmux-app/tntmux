@@ -756,7 +756,7 @@ case "$*" in
         esac ;;
     "shell dumpsys activity service "*--reset*)
         if [ "${!#}" = "${FAKE_ADB_TOKEN:-tok}" ]; then echo "energy: counters reset"; else echo "energy: reset refused"; fi ;;
-    "shell run-as com.tntmux "*)
+    "shell run-as com.tntmux "*|"shell run-as com.tntmux.dev "*)
         [ "$FAKE_ADB_MODE" = saved ] || exit 1
         echo '{"schema": 1, "salt": "5ec7e7", "totals": {}}' ;;
     "shell date"*) echo +0100 ;;
@@ -841,6 +841,35 @@ class Script(unittest.TestCase):
         self.assertIn("stayed busy", busy.stderr)
         self.assertEqual(log.count("--json"), 3)
         self.assertLess(busy_seconds, 1, "the test sets no retry delay")
+
+    def test_package_option_uses_explicit_component_and_dev_package(self):
+        result, capture, log = self.run_script(
+            "live", "--package", "com.tntmux.dev", "--reset"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((capture / "summary.json").exists())
+        self.assertIn(
+            "dumpsys activity service com.tntmux.dev/com.tntmux.WorkspaceService --json",
+            log,
+        )
+        self.assertIn(
+            "dumpsys activity service com.tntmux.dev/com.tntmux.WorkspaceService --reset tok",
+            log,
+        )
+        self.assertIn("dumpsys batterystats com.tntmux.dev", log)
+
+        saved, _, saved_log = self.run_script(
+            "saved", "--package", "com.tntmux.dev"
+        )
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        self.assertIn(
+            "shell run-as com.tntmux.dev cat files/diagnostics/energy.json",
+            saved_log,
+        )
+
+        bad, _, _ = self.run_script("live", "--package", "com.tntmux/bad")
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("invalid --package value", bad.stderr)
 
 
 if __name__ == "__main__":

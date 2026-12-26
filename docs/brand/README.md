@@ -27,6 +27,10 @@ In the app, `android/app/src/main/res/` has:
   `ic_launcher_round.xml`. Its layers are `drawable/ic_launcher_background.xml`,
   `ic_launcher_foreground.xml`, and `ic_launcher_monochrome.xml`, the last for
   themed icons on Android 13 and later;
+- per-build-type dev backgrounds in
+  `android/app/src/{debug,coverage,minified}/res/drawable/ic_launcher_background.xml`
+  using a deep emerald radial field (`#1B5E3A` to `#0B2918`) so local builds
+  stand apart from production `com.tntmux`;
 - the notification's status bar icon, `drawable/ic_stat_tntmux.xml`.
 
 A README can switch logos with the reader's theme:

@@ -4,15 +4,16 @@
 See docs/benchmarking.md, "The benchmark suite".
 
 Usage:
-  bench.py doctor --host TARGET [-s SERIAL] [--session NAME]
+  bench.py doctor --host TARGET [-s SERIAL] [--package PKG] [--session NAME]
   bench.py run --build NAME=APK [--build NAME=APK] --suite NAME --host TARGET --app-host NAME
-               [--rounds N] [-s SERIAL] [--name RUN] [--resume RUN_DIR] [--scenario NAME …]
-               [--session NAME] [--host-dir DIR]
+               [--rounds N] [-s SERIAL] [--package PKG] [--name RUN] [--resume RUN_DIR]
+               [--scenario NAME …] [--session NAME] [--host-dir DIR]
   bench.py compare RUN_DIR [--all] [--noise A_A_RUN_DIR]
   bench.py scenarios [--suite NAME]
-  bench.py proofs --host TARGET --app-host NAME [-s SERIAL] [--session NAME] [--hold SECONDS] [--cycles N]
-  bench.py soak --host TARGET --app-host NAME [-s SERIAL] [--session NAME] [--minutes N] [--step SECONDS]
-                [--subset NAME]
+  bench.py proofs --host TARGET --app-host NAME [-s SERIAL] [--package PKG] [--session NAME]
+                  [--hold SECONDS] [--cycles N]
+  bench.py soak --host TARGET --app-host NAME [-s SERIAL] [--package PKG] [--session NAME]
+                [--minutes N] [--step SECONDS] [--subset NAME]
 
 `proofs` runs the targeted lifecycle proofs on the phone (docs/device-and-phone-tests.md,
 "Phone proofs"): a background hold with the screen off and the phone forced idle, airplane mode
@@ -69,9 +70,31 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-PKG = "com.tntmux"
-SERVICE = f"{PKG}/.WorkspaceService"
-ACTIVITY = f"{PKG}/.MainActivity"
+PROD_PKG = "com.tntmux"
+PKG = "com.tntmux.dev"
+PACKAGE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
+
+
+def service_component(pkg: str = PKG) -> str:
+    """The workspace service component for [pkg] (explicit class when suffixed)."""
+    return (
+        f"{pkg}/.WorkspaceService"
+        if pkg == PROD_PKG
+        else f"{pkg}/com.tntmux.WorkspaceService"
+    )
+
+
+def activity_component(pkg: str = PKG) -> str:
+    """The launcher activity component for [pkg] (explicit class when suffixed)."""
+    return (
+        f"{pkg}/.MainActivity"
+        if pkg == PROD_PKG
+        else f"{pkg}/com.tntmux.MainActivity"
+    )
+
+
+SERVICE = service_component(PKG)
+ACTIVITY = activity_component(PKG)
 # The test host's tmux session a phone uses unless given its own (--session), and the names allowed.
 SESSION = "perf"
 SESSION_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -701,7 +724,7 @@ SETTLE_S = 2
 
 
 class Adb:
-    def __init__(self, serial: str | None):
+    def __init__(self, serial: str | None, pkg: str = PKG):
         adb = os.environ.get("ADB") or (
             str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / "adb")
             if os.environ.get("ANDROID_HOME")
@@ -712,6 +735,9 @@ class Adb:
                 "bench: adb not found (set ADB or ANDROID_HOME)"
             )
         self.serial = serial
+        self.pkg = pkg
+        self.service = service_component(pkg)
+        self.activity = activity_component(pkg)
         self.base = [adb] + (["-s", serial] if serial else [])
 
     def run(
@@ -754,7 +780,7 @@ class Adb:
     def bench_raw(self, *args: str) -> str:
         """dumpsys's whole reply, header lines included."""
         return self.shell(
-            f"dumpsys activity service {SERVICE} --bench "
+            f"dumpsys activity service {self.service} --bench "
             + " ".join(shlex.quote(a) for a in args)
         )
 
@@ -767,7 +793,9 @@ class Adb:
         return self.shell("getprop ro.product.model").strip()
 
     def installed_sha(self) -> str | None:
-        path = self.shell(f"pm path {PKG}").strip().removeprefix("package:")
+        path = (
+            self.shell(f"pm path {self.pkg}").strip().removeprefix("package:")
+        )
         return self.shell(f"sha256sum {path}").split()[0] if path else None
 
 
@@ -937,7 +965,9 @@ def restore_whole_pixel(adb: Adb, value: bool, timeout: float = 90) -> None:
     desktop's camera and focus."""
     try:
         if parse_failures(adb.bench("status")) is None:
-            adb.shell(f"am start -W -n {ACTIVITY}")
+            adb.shell(
+                f"am start -W -n {activity_component(getattr(adb, 'pkg', PKG))}"
+            )
             wait_for(
                 lambda: parse_failures(adb.bench("status")) is not None, timeout
             )
@@ -979,9 +1009,10 @@ def parse_failures(status: str) -> int | None:
 
 def app_in_front(adb: Adb) -> bool:
     """Whether the app's activity is the resumed one."""
+    pkg = getattr(adb, "pkg", PKG)
     return bool(
         re.search(
-            rf"^\s*(?:topResumedActivity=|ResumedActivity: )ActivityRecord\{{\S+ \S+ {re.escape(PKG)}/",
+            rf"^\s*(?:topResumedActivity=|ResumedActivity: )ActivityRecord\{{\S+ \S+ {re.escape(pkg)}/",
             adb.shell("dumpsys activity activities"),
             re.M,
         )
@@ -1136,7 +1167,10 @@ class Interaction(threading.Thread):
             self.stopping.wait(action.get("after", 5))
             self.adb.run("shell", "input keyevent HOME")
             self.stopping.wait(action.get("background_s", 90))
-            self.adb.run("shell", f"am start -W -n {ACTIVITY}")
+            self.adb.run(
+                "shell",
+                f"am start -W -n {activity_component(getattr(self.adb, 'pkg', PKG))}",
+            )
             return
         size = self.size
         index = 0
@@ -1214,16 +1248,22 @@ def prepare_build(
 ) -> None:
     """The same start for every build's turn: installed if needed, compiled fully, started
     fresh in a cleared task, then seeded so the desktop holds exactly the perf session's five tiles."""
+    pkg = getattr(adb, "pkg", PKG)
+    activity = activity_component(pkg)
     if adb.installed_sha() != digest:
         adb.run("install", "-r", str(apk), timeout=300)
-    adb.shell(f"am force-stop {PKG}")
+        if adb.installed_sha() != digest:
+            raise RuntimeError(
+                f"installed APK does not match {pkg} (check --package)"
+            )
+    adb.shell(f"am force-stop {pkg}")
     if "Success" not in adb.shell(
-        f"cmd package compile -m speed -f {PKG}", timeout=600
+        f"cmd package compile -m speed -f {pkg}", timeout=600
     ):
         raise RuntimeError("compiling the build failed")
     # A stop leaves any other app's screen that the app opened in its task, such as the
     # notification settings, and a plain start brings that screen back instead of the app.
-    adb.shell(f"am start -W --activity-clear-task -n {ACTIVITY}")
+    adb.shell(f"am start -W --activity-clear-task -n {activity}")
     # The service starts once the restored tiles' sessions open.
     if not wait_for(
         lambda: parse_failures(adb.bench("status")) is not None, timeout
@@ -1429,6 +1469,8 @@ def measure(adb: Adb, label: str, out: Path, seconds: float, on_open) -> dict:
             sys.executable,
             str(PROFILE),
             *(["-s", adb.serial] if adb.serial else []),
+            "--package",
+            getattr(adb, "pkg", PKG),
             "-o",
             str(out),
             "--seconds",
@@ -1628,7 +1670,10 @@ def command_run(args: argparse.Namespace) -> int:
             "bench: an odd number of rounds leaves the build order unbalanced",
             file=sys.stderr,
         )
-    adb, host = Adb(args.serial), Host(args.host, args.host_dir, args.session)
+    adb, host = (
+        Adb(args.serial, args.package),
+        Host(args.host, args.host_dir, args.session),
+    )
     meta = {
         "version": 1,
         "suite": args.suite,
@@ -1886,9 +1931,12 @@ class Phone:
 
     def __init__(self, adb: Adb):
         self.adb = adb
+        self.pkg = getattr(adb, "pkg", PKG)
+        self.service = service_component(self.pkg)
+        self.activity = activity_component(self.pkg)
 
     def pid(self) -> str:
-        return self.adb.shell(f"pidof {PKG}").strip()
+        return self.adb.shell(f"pidof {self.pkg}").strip()
 
     def clock_ms(self) -> int:
         """The phone's own clock, which its energy ledger stamps."""
@@ -1896,7 +1944,7 @@ class Phone:
 
     def service_foreground(self) -> bool:
         return "isForeground=true" in self.adb.shell(
-            f"dumpsys activity services {PKG}"
+            f"dumpsys activity services {self.pkg}"
         )
 
     def screen_on(self) -> bool:
@@ -1904,7 +1952,7 @@ class Phone:
 
     def energy(self) -> dict:
         return energy_doc(
-            self.adb.shell(f"dumpsys activity service {SERVICE} --json")
+            self.adb.shell(f"dumpsys activity service {self.service} --json")
         )
 
     def online(self) -> bool:
@@ -1962,7 +2010,7 @@ class Phone:
                 pass
 
     def open_app(self) -> None:
-        self.adb.shell(f"am start -W -n {ACTIVITY}")
+        self.adb.shell(f"am start -W -n {self.activity}")
 
 
 def host_clients(host: Host) -> set[int]:
@@ -2207,7 +2255,7 @@ def prove_churn(
 
 
 def command_proofs(args: argparse.Namespace) -> int:
-    adb = Adb(args.serial)
+    adb = Adb(args.serial, args.package)
     phone = Phone(adb)
     host = Host(args.host, args.host_dir, args.session)
     host.prepare()
@@ -2283,15 +2331,15 @@ def memory_parts(meminfo: str) -> dict:
     return parts
 
 
-def crash_reports(crash_log: str, system_log: str) -> int:
+def crash_reports(crash_log: str, system_log: str, pkg: str = PKG) -> int:
     """Crash and ANR reports of the app in `logcat -d -b crash` and `-b system`."""
     # Each crash names its process on a "Process: <package>, PID: …" line.
     return sum(
-        1 for line in crash_log.splitlines() if f"Process: {PKG}," in line
+        1 for line in crash_log.splitlines() if f"Process: {pkg}," in line
     ) + sum(
         1
         for line in system_log.splitlines()
-        if re.search(rf"ANR in {re.escape(PKG)}\b(?![.\w])", line)
+        if re.search(rf"ANR in {re.escape(pkg)}\b(?![.\w])", line)
     )
 
 
@@ -2391,10 +2439,11 @@ def soak_verdict(
 def soak_checkpoint(adb: Adb, phone: Phone, settle: float) -> dict:
     """The memory the app keeps: home for [settle] seconds, which releases its GPU caches (Graphics falls
     under 1 MB on a Pixel 5), then its memory, then back to the app; a failed read is recorded, not raised."""
+    pkg = getattr(adb, "pkg", PKG)
     try:
         adb.shell("input keyevent HOME")
         time.sleep(settle)
-        parts = memory_parts(adb.shell(f"dumpsys meminfo {PKG}", timeout=60))
+        parts = memory_parts(adb.shell(f"dumpsys meminfo {pkg}", timeout=60))
     except (RuntimeError, subprocess.SubprocessError, OSError) as error:
         parts = {"error": describe(error)}
     try:
@@ -2502,11 +2551,12 @@ def soak_step(
         )
 
     # Hidden tiles report Live too, so the app must be in front; a failed read is recorded, not raised.
+    pkg = getattr(adb, "pkg", PKG)
     try:
         step["live"] = wait_for(live, args.live_timeout, step=0.5)
         step["foreground"] = app_in_front(adb)
-        step["pid"] = adb.shell(f"pidof {PKG}").strip()
-        step["pss_kb"] = pss_kb(adb.shell(f"dumpsys meminfo {PKG}", timeout=60))
+        step["pid"] = adb.shell(f"pidof {pkg}").strip()
+        step["pss_kb"] = pss_kb(adb.shell(f"dumpsys meminfo {pkg}", timeout=60))
     except (RuntimeError, subprocess.SubprocessError, OSError) as error:
         step.setdefault("error", describe(error))
         step.setdefault("live", False)
@@ -2515,7 +2565,7 @@ def soak_step(
 
 
 def command_soak(args: argparse.Namespace) -> int:
-    adb = Adb(args.serial)
+    adb = Adb(args.serial, args.package)
     host = Host(args.host, args.host_dir, args.session)
     suite = load_suite()
     names = suite["subsets"][args.subset]
@@ -2529,7 +2579,7 @@ def command_soak(args: argparse.Namespace) -> int:
     whole_pixel = whole_pixel_state(adb)
     adb.run("logcat", "-b", "crash", "-b", "system", "-c")
     phone = Phone(adb)
-    pid, since = adb.shell(f"pidof {PKG}").strip(), phone.clock_ms() - 1000
+    pid, since = adb.shell(f"pidof {adb.pkg}").strip(), phone.clock_ms() - 1000
     folder = results_root() / (
         dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-soak"
     )
@@ -2606,7 +2656,7 @@ def command_soak(args: argparse.Namespace) -> int:
         ),
         None,
     )
-    crashes = crash_reports(*logs) if logs is not None else 0
+    crashes = crash_reports(*logs, pkg=adb.pkg) if logs is not None else 0
     problems = soak_verdict(steps, checkpoints, pid, crashes)
     if logs is None:
         problems.append("logcat couldn't be read for crashes and ANRs")
@@ -2651,10 +2701,16 @@ def command_soak(args: argparse.Namespace) -> int:
 
 
 def command_doctor(args: argparse.Namespace) -> int:
-    adb, host = Adb(args.serial), Host(args.host, args.host_dir, args.session)
+    adb, host = (
+        Adb(args.serial, args.package),
+        Host(args.host, args.host_dir, args.session),
+    )
     checks = [
         ("adb device", lambda: "device" in adb.run("get-state", check=False)),
-        ("app running", lambda: adb.shell(f"pidof {PKG}").strip().isdigit()),
+        (
+            "app running",
+            lambda: adb.shell(f"pidof {adb.pkg}").strip().isdigit(),
+        ),
         (
             "bench commands",
             lambda: parse_failures(adb.bench("status")) is not None,
@@ -2710,6 +2766,13 @@ def session_name(text: str) -> str:
     return text
 
 
+def package_name(text: str) -> str:
+    """An argparse type for an Android package ID."""
+    if not PACKAGE_NAME.fullmatch(text):
+        raise argparse.ArgumentTypeError("invalid Android package ID")
+    return text
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
         prog="bench.py", description=__doc__.splitlines()[0]
@@ -2748,6 +2811,12 @@ def parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--rounds", type=int, default=4)
     run.add_argument("-s", dest="serial")
+    run.add_argument(
+        "--package",
+        default=PKG,
+        type=package_name,
+        help="Android package ID (default com.tntmux.dev; use com.tntmux for release builds)",
+    )
     run.add_argument("--name")
     run.add_argument("--resume")
     run.add_argument("--seconds", type=float, default=40)
@@ -2776,6 +2845,12 @@ def parser() -> argparse.ArgumentParser:
     doctor.add_argument("--host-dir")
     doctor.add_argument("--session", default=SESSION, type=session_name)
     doctor.add_argument("-s", dest="serial")
+    doctor.add_argument(
+        "--package",
+        default=PKG,
+        type=package_name,
+        help="Android package ID (default com.tntmux.dev; use com.tntmux for release builds)",
+    )
     scenarios = commands.add_parser("scenarios")
     scenarios.add_argument("--suite")
     proofs = commands.add_parser("proofs")
@@ -2795,6 +2870,12 @@ def parser() -> argparse.ArgumentParser:
         help="the test host's name or address as saved in the app",
     )
     proofs.add_argument("-s", dest="serial")
+    proofs.add_argument(
+        "--package",
+        default=PKG,
+        type=package_name,
+        help="Android package ID (default com.tntmux.dev; use com.tntmux for release builds)",
+    )
     proofs.add_argument(
         "--hold", type=float, default=600, help="seconds in the background"
     )
@@ -2825,6 +2906,12 @@ def parser() -> argparse.ArgumentParser:
         help="the test host's name or address as saved in the app",
     )
     soak.add_argument("-s", dest="serial")
+    soak.add_argument(
+        "--package",
+        default=PKG,
+        type=package_name,
+        help="Android package ID (default com.tntmux.dev; use com.tntmux for release builds)",
+    )
     soak.add_argument(
         "--minutes",
         type=float,

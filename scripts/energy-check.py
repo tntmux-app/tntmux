@@ -16,11 +16,13 @@ Collect before plugging the phone in (charging can reset batterystats);
 wireless adb avoids this.
 
 Usage:
-  scripts/energy-check.py [-s SERIAL] [-o DIR] [--reset]
-    -s SERIAL  adb device (default: the only attached device)
-    -o DIR     capture directory (default:
-               ${XDG_STATE_HOME:-~/.local/state}/tntmux/energy/<UTC time>)
-    --reset    after saving the readout, clear the app's counters
+  scripts/energy-check.py [-s SERIAL] [-o DIR] [--package PKG] [--reset]
+    -s SERIAL      adb device (default: the only attached device)
+    -o DIR         capture directory (default:
+                   ${XDG_STATE_HOME:-~/.local/state}/tntmux/energy/<UTC time>)
+    --package PKG  Android package ID (default: com.tntmux; pass
+                   com.tntmux.dev for local development builds)
+    --reset        after saving the readout, clear the app's counters
   ENERGY_CHECK_RETRY_SECONDS (default 2) is the pause between busy retries.
 """
 
@@ -28,6 +30,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -36,7 +39,19 @@ import time
 PROG = Path(sys.argv[0]).name
 ROOT = Path(__file__).resolve().parents[1]
 PKG = "com.tntmux"
-SERVICE = f"{PKG}/.WorkspaceService"
+PACKAGE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
+
+
+def service_component(pkg=PKG):
+    """Returns the workspace service component for pkg (explicit class when suffixed)."""
+    return (
+        f"{pkg}/.WorkspaceService"
+        if pkg == PKG
+        else f"{pkg}/com.tntmux.WorkspaceService"
+    )
+
+
+SERVICE = service_component(PKG)
 
 
 def die(message):
@@ -84,6 +99,7 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     serial = ""
     out_arg = ""
+    pkg = PKG
     reset = False
 
     i = 0
@@ -99,6 +115,13 @@ def main(argv=None):
                 die("-o needs a directory")
             out_arg = args[i + 1]
             i += 2
+        elif arg == "--package":
+            if i + 1 >= len(args):
+                die("--package needs a package name")
+            pkg = args[i + 1]
+            if not PACKAGE_NAME.fullmatch(pkg):
+                die(f"invalid --package value: {pkg}")
+            i += 2
         elif arg == "--reset":
             reset = True
             i += 1
@@ -108,6 +131,8 @@ def main(argv=None):
         else:
             print(__doc__.strip(), file=sys.stderr)
             return 2
+
+    service = service_component(pkg)
 
     adb_bin = resolve_adb()
     if (
@@ -141,7 +166,7 @@ def main(argv=None):
             "dumpsys",
             "activity",
             "service",
-            SERVICE,
+            service,
             "--json",
         )
         dump_path.write_text(result.stdout, encoding="utf-8")
@@ -164,7 +189,7 @@ def main(argv=None):
                 "dumpsys",
                 "activity",
                 "service",
-                SERVICE,
+                service,
                 "--reset",
                 token,
             ).stdout
@@ -176,7 +201,7 @@ def main(argv=None):
             serial,
             "shell",
             "run-as",
-            PKG,
+            pkg,
             "cat",
             "files/diagnostics/energy.json",
             check=False,
@@ -222,7 +247,7 @@ def main(argv=None):
             "batterystats-history.txt",
             ("shell", "dumpsys", "batterystats", "--history"),
         ),
-        ("batterystats.txt", ("shell", "dumpsys", "batterystats", PKG)),
+        ("batterystats.txt", ("shell", "dumpsys", "batterystats", pkg)),
         ("netstats.txt", ("shell", "dumpsys", "netstats", "detail")),
         ("alarm.txt", ("shell", "dumpsys", "alarm")),
         ("jobscheduler.txt", ("shell", "dumpsys", "jobscheduler")),

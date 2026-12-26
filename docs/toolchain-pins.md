@@ -67,8 +67,9 @@ wrapper file hashes in `scripts/android/pins.sh` in the same change. Run
 Studio so the wrapper verifies the distribution first.
 
 - **Compatibility choices:** `targetSdk`, `minSdk`, `applicationId`
-  (`com.tntmux`), and the API 36 device-test runtime fixture are compatibility
-  choices, not library dependencies.
+  (`com.tntmux` for releases, `com.tntmux.dev` for local development builds),
+  and the API 36 device-test runtime fixture are compatibility choices, not
+  library dependencies.
 - **Formatting build:** root `build.gradle.kts` runs Spotless and ktfmt in an
   isolated build with its own buildscript lock and verification metadata.
 - **JNA and JUnit Platform:** JNA is dual LGPL-2.1/Apache-2.0 and is used under

@@ -315,6 +315,30 @@ class Surface(unittest.TestCase):
         )
         self.assertEqual((both["render_hz"], both["vsync_hz"]), (60.0, 120.0))
 
+    def test_surface_vote_distinguishes_production_and_dev_packages(self):
+        dev_only = (
+            " │  ├─ VRI-com.tntmux.dev/com.tntmux.MainActivity#7905 "
+            "requestedFrameRate: {60.00 Hz FrameRateCompatibility::Default} "
+            "pid=28214 uid=10518\n"
+        )
+        # com.tntmux must not substring-match com.tntmux.dev.
+        self.assertIsNone(
+            profile.parse_surface(dev_only, "10517", "com.tntmux")["vote"]
+        )
+        self.assertIn(
+            "60.00 Hz",
+            profile.parse_surface(dev_only, "10518", "com.tntmux.dev")["vote"],
+        )
+        both = dev_only + SURFACE
+        self.assertIn(
+            "120.00 Hz",
+            profile.parse_surface(both, "10517", "com.tntmux")["vote"],
+        )
+        self.assertIn(
+            "60.00 Hz",
+            profile.parse_surface(both, "10518", "com.tntmux.dev")["vote"],
+        )
+
 
 STAT = """Performance counter statistics:
 
@@ -448,16 +472,53 @@ class Report(unittest.TestCase):
 
 
 class Arguments(unittest.TestCase):
+    def test_service_component_uses_explicit_class_for_suffixed_packages(self):
+        self.assertEqual(
+            profile.service_component("com.tntmux"),
+            "com.tntmux/.WorkspaceService",
+        )
+        self.assertEqual(
+            profile.service_component("com.tntmux.dev"),
+            "com.tntmux.dev/com.tntmux.WorkspaceService",
+        )
+
+    def test_device_state_queries_the_selected_package_component(self):
+        commands = []
+
+        class FakeDevice:
+            def shell(self, command, check=True, timeout=120):
+                commands.append(command)
+                return ""
+
+        profile.device_state(FakeDevice(), "com.tntmux.dev")
+        self.assertIn(
+            "dumpsys activity service com.tntmux.dev/com.tntmux.WorkspaceService --json",
+            commands,
+        )
+
     def test_rejects_labels_that_are_not_plain_names_and_bad_options(self):
         for argv in (
             ["../x"],
             ["L1", "--seconds", "0.5"],
             ["L1", "--symbols", "/nonexistent/libs"],
+            ["L1", "--package", "com.tntmux/bad"],
         ):
             errors = io.StringIO()
             with redirect_stderr(errors), self.assertRaises(SystemExit):
                 profile.main(argv)
             self.assertIn("profile_app.py: error", errors.getvalue())
+
+    def test_accepts_package_option_and_passes_it_to_measure(self):
+        seen = []
+        original = profile.measure
+        try:
+            profile.measure = lambda args: seen.append(args.package) or 0
+            self.assertEqual(
+                profile.main(["L1", "--package", "com.tntmux.dev"]), 0
+            )
+            self.assertEqual(seen, ["com.tntmux.dev"])
+        finally:
+            profile.measure = original
 
 
 if __name__ == "__main__":

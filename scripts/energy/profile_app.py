@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure TNTmux's foreground CPU on an attached phone for one scripted load.
 
-Usage: profile_app.py [-s SERIAL] [-o DIR] [--seconds N] [--perf] [--symbols DIR] LABEL
+Usage: profile_app.py [-s SERIAL] [-o DIR] [--package PKG] [--seconds N] [--perf] [--symbols DIR] LABEL
 
 Reads the app's per-thread CPU (/proc/<pid>/task/*/stat) and frame counts
 (dumpsys gfxinfo) before and after a window of N seconds (default 30, at least 1), samples
@@ -27,9 +27,11 @@ the phone and keeps only the call chain, so the file holds thread names,
 library paths and symbols, not stack memory or terminal content. Reports are
 symbolized on the phone, which names Kotlin and system code; with --symbols
 DIR (the unstripped libraries, e.g.
-android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/arm64-v8a)
+android/app/build/intermediates/merged_native_libs/minified/mergeMinifiedNativeLibs/out/lib/arm64-v8a)
 the reports are made on this machine with the NDK's simpleperf, which also
 names Rust functions when the library carries a build ID (.cargo/config.toml).
+--package defaults to com.tntmux; pass --package com.tntmux.dev for local
+development builds.
 
 DIR defaults to ${XDG_STATE_HOME:-~/.local/state}/tntmux/profile/<UTC time>-LABEL.
 adb comes from $ADB, $ANDROID_HOME/platform-tools or PATH; ANDROID_ADB_SERVER_PORT
@@ -51,6 +53,7 @@ import time
 from pathlib import Path
 
 PKG = "com.tntmux"
+PACKAGE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 # One name per run, so an interrupted recording that lands late is never read
 # as a later run's; each run first removes any left behind.
 DEVICE_PERF_GLOB = "/data/local/tmp/tntmux-profile-*.data"
@@ -58,7 +61,18 @@ DEVICE_PERF_GLOB = "/data/local/tmp/tntmux-profile-*.data"
 DEVICE_STAT_GLOB = "/data/local/tmp/tntmux-stat-*.txt"
 CLOCK_TICKS = 100  # USER_HZ on Android kernels.
 RESULT_VERSION = 1
-READOUT = "com.tntmux/.WorkspaceService"
+
+
+def service_component(pkg: str = PKG) -> str:
+    """The workspace service component for [pkg] (explicit class when suffixed)."""
+    return (
+        f"{pkg}/.WorkspaceService"
+        if pkg == PKG
+        else f"{pkg}/com.tntmux.WorkspaceService"
+    )
+
+
+READOUT = service_component(PKG)
 # The readout totals a run compares; host-keyed totals are never copied.
 READOUT_PREFIXES = ("frames/", "display/", "output/")
 PERCENTILES = (50, 90, 99)
@@ -246,7 +260,7 @@ def frame_percentiles(before: dict, after: dict) -> dict[int, int]:
     return result
 
 
-def parse_surface(text: str, uid: str) -> dict:
+def parse_surface(text: str, uid: str, pkg: str = PKG) -> dict:
     """SurfaceFlinger's render rate, the app's frame-rate override and its window's vote."""
     render = re.search(r"renderRate=([\d.]+) Hz", text)
     vsync = re.search(r"activeMode=\{[^}]*vsyncRate=([\d.]+) Hz", text)
@@ -257,7 +271,7 @@ def parse_surface(text: str, uid: str) -> dict:
     )
     vote = None
     for line in text.splitlines():
-        if PKG in line and "requestedFrameRate" in line:
+        if f"{pkg}/" in line and "requestedFrameRate" in line:
             found = re.search(r"requestedFrameRate: \{([^}]*)\}", line)
             vote = found.group(1) if found else None
             break
@@ -485,11 +499,15 @@ def ndk_simpleperf() -> tuple[Path, Path] | None:
 
 
 def perf_reports(
-    device: Device, out: Path, remote: str, symbols: Path | None
+    device: Device,
+    out: Path,
+    remote: str,
+    symbols: Path | None,
+    pkg: str = PKG,
 ) -> None:
     """Thread/library split and each busy thread's top functions, which are saved and printed in brief."""
     queries = {"by-thread-library": "--sort comm,dso --percent-limit 0.5"}
-    for thread in ("RenderThread", PKG, "tntmux-core", "terminal-state"):
+    for thread in ("RenderThread", pkg, "tntmux-core", "terminal-state"):
         queries["self-" + thread] = (
             f"--comms {thread} --sort symbol --percent-limit 0.8"
         )
@@ -583,7 +601,7 @@ def parse_system(text: str, pids: dict[str, list[str]]) -> dict[str, int]:
     return ticks
 
 
-def device_state(device: Device) -> dict:
+def device_state(device: Device, pkg: str = PKG) -> dict:
     """Temperatures and the app's readout counters, read outside the measured window."""
     return {
         "battery_c": parse_battery_temperature(
@@ -594,13 +612,15 @@ def device_state(device: Device) -> dict:
         ),
         "readout": readout_totals(
             device.shell(
-                f"dumpsys activity service {READOUT} --json", check=False
+                f"dumpsys activity service {service_component(pkg)} --json",
+                check=False,
             )
         ),
     }
 
 
 def measure(args: argparse.Namespace) -> int:
+    pkg = args.package
     device = Device(args.serial)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = Path(
@@ -613,13 +633,13 @@ def measure(args: argparse.Namespace) -> int:
         / f"{stamp}-{args.label}"
     ).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    pid = device.shell(f"pidof {PKG}", check=False).strip()
+    pid = device.shell(f"pidof {pkg}", check=False).strip()
     if not pid.isdigit():
         sys.exit(
-            f"profile_app: {PKG} is not running (or runs more than one process)"
+            f"profile_app: {pkg} is not running (or runs more than one process)"
         )
     uid = re.search(
-        r"appId=(\d+)", device.shell(f"dumpsys package {PKG}")
+        r"appId=(\d+)", device.shell(f"dumpsys package {pkg}")
     ).group(1)
 
     pids = system_pids(device)
@@ -632,7 +652,7 @@ def measure(args: argparse.Namespace) -> int:
             f"echo {SYSTEM_MARK}; cat {others} 2>/dev/null"
         ).partition(SYSTEM_MARK + "\n")
         process, _, threads = app.partition("\n")
-        gfx = device.shell(f"dumpsys gfxinfo {PKG}")
+        gfx = device.shell(f"dumpsys gfxinfo {pkg}")
         uptime = float(device.shell("cat /proc/uptime").split()[0])
         (out / f"threads-{tag}.txt").write_text(threads)
         (out / f"gfxinfo-{tag}.txt").write_text(gfx)
@@ -644,7 +664,7 @@ def measure(args: argparse.Namespace) -> int:
             parse_system(system, pids),
         )
 
-    state0 = device_state(device)
+    state0 = device_state(device, pkg)
     threads0, process0, gfx0, up0, system0 = snapshot("before")
     recorder = None
     remote = (DEVICE_PERF_GLOB if args.perf else DEVICE_STAT_GLOB).replace(
@@ -654,14 +674,14 @@ def measure(args: argparse.Namespace) -> int:
     if args.perf:
         device.shell(f"rm -f {DEVICE_PERF_GLOB}")
         recorder = device.popen_shell(
-            f"simpleperf record --app {PKG} --call-graph dwarf -f 1000 "
+            f"simpleperf record --app {pkg} --call-graph dwarf -f 1000 "
             f"--duration {args.seconds:g} -o {remote}",
             log,
         )
     else:
         # Counting, not sampling: cycles per thread cost the app nothing measurable.
         recorder = device.popen_shell(
-            f"simpleperf stat --app {PKG} -e cpu-cycles,instructions,task-clock --per-thread "
+            f"simpleperf stat --app {pkg} -e cpu-cycles,instructions,task-clock --per-thread "
             f"--duration {args.seconds:g} -o {remote}",
             log,
         )
@@ -683,7 +703,7 @@ def measure(args: argparse.Namespace) -> int:
             )
             text = device.shell("dumpsys SurfaceFlinger")
             (out / f"surfaceflinger-{index}.txt").write_text(text)
-            surfaces.append(parse_surface(text, uid))
+            surfaces.append(parse_surface(text, uid, pkg))
         time.sleep(max(0.0, end - time.monotonic()))
         if recorder:
             try:
@@ -696,7 +716,7 @@ def measure(args: argparse.Namespace) -> int:
                     + log.read_text()[-2000:]
                 )
         threads1, process1, gfx1, up1, system1 = snapshot("after")
-        state1 = device_state(device)
+        state1 = device_state(device, pkg)
 
         stat = None
         if not args.perf:
@@ -765,6 +785,7 @@ def measure(args: argparse.Namespace) -> int:
                 out,
                 remote,
                 Path(args.symbols).resolve() if args.symbols else None,
+                pkg,
             )
     finally:
         if recorder:
@@ -785,6 +806,11 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("-s", dest="serial", help="adb device serial")
     parser.add_argument("-o", dest="out", help="output directory")
+    parser.add_argument(
+        "--package",
+        default=PKG,
+        help="Android package ID (default com.tntmux; use com.tntmux.dev for dev builds)",
+    )
     parser.add_argument("--seconds", type=float, default=30.0)
     parser.add_argument(
         "--perf", action="store_true", help="also record simpleperf (adds load)"
@@ -799,6 +825,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[\w.-]+", args.label):
         parser.error("LABEL may use letters, digits, '.', '_' and '-'")
+    if not PACKAGE_NAME.fullmatch(args.package):
+        parser.error(f"invalid --package value: {args.package}")
     if args.seconds < 1:
         parser.error("--seconds must be at least 1")
     if args.symbols and not Path(args.symbols).is_dir():
