@@ -41,6 +41,8 @@ REPO_RE = re.compile(
     r"(?!\.{1,2}\Z)[A-Za-z0-9._][A-Za-z0-9._-]*\Z"
 )
 ELF_MAGIC = b"\x7fELF"
+DEFAULT_SENTRY_ORG = "tntmux"
+DEFAULT_SENTRY_PROJECT = "tntmux"
 
 
 def die(message, code=1):
@@ -407,6 +409,17 @@ def _validate_slug(value, flag):
     return cleaned
 
 
+def resolve_slug(explicit, env_name, flag, default, env=None):
+    """Resolves a Sentry slug from flag, environment variable, or default."""
+    if explicit is not None:
+        return _validate_slug(explicit, flag)
+    source = os.environ if env is None else env
+    env_val = source.get(env_name)
+    if env_val is not None and env_val.strip():
+        return _validate_slug(env_val, env_name)
+    return default
+
+
 def build_parser():
     """Creates the command-line argument parser."""
     parser = argparse.ArgumentParser(
@@ -434,12 +447,18 @@ def build_parser():
     parser.add_argument(
         "--org",
         metavar="ORG",
-        help="Sentry organization slug (defaults to SENTRY_ORG or ~/.sentryclirc)",
+        help=(
+            "Sentry organization slug "
+            f"(defaults to SENTRY_ORG or '{DEFAULT_SENTRY_ORG}')"
+        ),
     )
     parser.add_argument(
         "--project",
         metavar="PROJECT",
-        help="Sentry project slug (defaults to SENTRY_PROJECT or ~/.sentryclirc)",
+        help=(
+            "Sentry project slug "
+            f"(defaults to SENTRY_PROJECT or '{DEFAULT_SENTRY_PROJECT}')"
+        ),
     )
     parser.add_argument(
         "--repo",
@@ -502,11 +521,9 @@ def main(argv=None):
     if args.file_path is not None and args.repo is not None:
         parser.error("--repo cannot be used with --file")
 
-    org = _validate_slug(args.org, "--org") if args.org is not None else None
-    project = (
-        _validate_slug(args.project, "--project")
-        if args.project is not None
-        else None
+    org = resolve_slug(args.org, "SENTRY_ORG", "--org", DEFAULT_SENTRY_ORG)
+    project = resolve_slug(
+        args.project, "SENTRY_PROJECT", "--project", DEFAULT_SENTRY_PROJECT
     )
     repo = None
     if args.repo is not None:

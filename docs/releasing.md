@@ -193,9 +193,10 @@ with `gh` (or reads a local archive with `--file`), validates every expected
 `ABI` and `.so.dbg` entry against `android/ffi/rust-library.properties`, checks
 authentication via `sentry-cli info`, and runs `sentry-cli debug-files upload`
 (`--no-upload` for `--dry-run`, `--wait` for live uploads). Configure
-`sentry-cli` with `SENTRY_AUTH_TOKEN` (or `sentry-cli login` / `~/.sentryclirc`)
-and pass `--org` and `--project` or set `SENTRY_ORG` and `SENTRY_PROJECT` (or
-defaults in `~/.sentryclirc`). You can also pass `--upload-sentry` to
+`sentry-cli` with `SENTRY_AUTH_TOKEN` (or `sentry-cli login` /
+`~/.sentryclirc`). `--org` and `--project` default to `SENTRY_ORG` and
+`SENTRY_PROJECT`, or `tntmux` when unset (forks can override either flag or
+environment variable). You can also pass `--upload-sentry` to
 `scripts/android/draft-release.py` to upload symbols immediately after drafting.
 Keep `tntmux-X.Y.Z-mapping.txt` for offline `retrace` (the release build already
 keeps Kotlin and Java class and method names via `-dontobfuscate`).
