@@ -289,11 +289,23 @@ class UploadSentrySymbolsTests(unittest.TestCase):
         sentry_calls = self.read_sentry_calls()
         self.assertEqual(2, len(sentry_calls))
         self.assertEqual(["info"], sentry_calls[0]["argv"])
+        self.assertEqual("tntmux", sentry_calls[0]["org"])
+        self.assertEqual("tntmux", sentry_calls[0]["project"])
         upload_argv = sentry_calls[1]["argv"]
         self.assertEqual(
-            ["debug-files", "upload", "--wait", "--"], upload_argv[:4]
+            [
+                "debug-files",
+                "upload",
+                "--org",
+                "tntmux",
+                "--project",
+                "tntmux",
+                "--wait",
+                "--",
+            ],
+            upload_argv[:8],
         )
-        self.assertTrue(upload_argv[4].endswith(ASSET))
+        self.assertTrue(upload_argv[8].endswith(ASSET))
         self.assertNotIn("--no-upload", upload_argv)
         self.assertIn("validated 6 native debug symbol files", res.stderr)
         self.assertIn("uploaded and verified native debug symbols", res.stderr)
@@ -328,10 +340,16 @@ class UploadSentrySymbolsTests(unittest.TestCase):
         sentry_calls = self.read_sentry_calls()
         self.assertEqual(2, len(sentry_calls))
         self.assertEqual(["info"], sentry_calls[0]["argv"])
+        self.assertEqual("tntmux", sentry_calls[0]["org"])
+        self.assertEqual("tntmux", sentry_calls[0]["project"])
         self.assertEqual(
             [
                 "debug-files",
                 "upload",
+                "--org",
+                "tntmux",
+                "--project",
+                "tntmux",
                 "--wait",
                 "--",
                 os.path.abspath(str(self.valid_zip)),
@@ -351,6 +369,10 @@ class UploadSentrySymbolsTests(unittest.TestCase):
             [
                 "debug-files",
                 "upload",
+                "--org",
+                "tntmux",
+                "--project",
+                "tntmux",
                 "--wait",
                 "--",
                 os.path.abspath(str(link)),
@@ -403,6 +425,94 @@ class UploadSentrySymbolsTests(unittest.TestCase):
             ],
             upload_argv[:-1],
         )
+
+    def test_org_and_project_env_override_and_cli_precedence(self):
+        # Environment variables override the default `tntmux` slugs.
+        env = self.make_env(
+            extra={"SENTRY_ORG": "env-org", "SENTRY_PROJECT": "env-proj"}
+        )
+        res = self.run_upload("--file", str(self.valid_zip), env=env)
+        self.assertEqual(0, res.returncode, res.stderr)
+        sentry_calls = self.read_sentry_calls()
+        self.assertEqual("env-org", sentry_calls[0]["org"])
+        self.assertEqual("env-proj", sentry_calls[0]["project"])
+        self.assertEqual(
+            [
+                "debug-files",
+                "upload",
+                "--org",
+                "env-org",
+                "--project",
+                "env-proj",
+                "--wait",
+                "--",
+                os.path.abspath(str(self.valid_zip)),
+            ],
+            sentry_calls[1]["argv"],
+        )
+
+        # Explicit flags override environment variables.
+        (self.state / "sentry_calls.log").unlink()
+        res = self.run_upload(
+            "--org",
+            "cli-org",
+            "--project",
+            "cli-proj",
+            "--file",
+            str(self.valid_zip),
+            env=env,
+        )
+        self.assertEqual(0, res.returncode, res.stderr)
+        sentry_calls = self.read_sentry_calls()
+        self.assertEqual("cli-org", sentry_calls[0]["org"])
+        self.assertEqual("cli-proj", sentry_calls[0]["project"])
+        self.assertEqual(
+            [
+                "debug-files",
+                "upload",
+                "--org",
+                "cli-org",
+                "--project",
+                "cli-proj",
+                "--wait",
+                "--",
+                os.path.abspath(str(self.valid_zip)),
+            ],
+            sentry_calls[1]["argv"],
+        )
+
+        # Blank environment values fall back to the `tntmux` defaults.
+        (self.state / "sentry_calls.log").unlink()
+        blank_env = self.make_env(
+            extra={"SENTRY_ORG": "   ", "SENTRY_PROJECT": ""}
+        )
+        res = self.run_upload("--file", str(self.valid_zip), env=blank_env)
+        self.assertEqual(0, res.returncode, res.stderr)
+        sentry_calls = self.read_sentry_calls()
+        self.assertEqual("tntmux", sentry_calls[0]["org"])
+        self.assertEqual("tntmux", sentry_calls[0]["project"])
+        self.assertEqual(
+            [
+                "debug-files",
+                "upload",
+                "--org",
+                "tntmux",
+                "--project",
+                "tntmux",
+                "--wait",
+                "--",
+                os.path.abspath(str(self.valid_zip)),
+            ],
+            sentry_calls[1]["argv"],
+        )
+
+        # Flag-shaped environment values are rejected with exit code 2 before calling sentry-cli.
+        (self.state / "sentry_calls.log").unlink()
+        bad_env = self.make_env(extra={"SENTRY_ORG": "--bad"})
+        res = self.run_upload("--file", str(self.valid_zip), env=bad_env)
+        self.assertEqual(2, res.returncode)
+        self.assertIn("invalid SENTRY_ORG value", res.stderr)
+        self.assertEqual([], self.read_sentry_calls())
 
     def test_rejects_bad_tag_format_and_invalid_cli_combinations(self):
         for bad_args in (
@@ -799,9 +909,19 @@ esac
         _, _, _, upload_argv = sentry_lines[1].split("\t", 3)
         upload_parts = upload_argv.split()
         self.assertEqual(
-            ["debug-files", "upload", "--wait", "--"], upload_parts[:4]
+            [
+                "debug-files",
+                "upload",
+                "--org",
+                "env-org",
+                "--project",
+                "env-project",
+                "--wait",
+                "--",
+            ],
+            upload_parts[:8],
         )
-        self.assertTrue(upload_parts[4].endswith(ASSET))
+        self.assertTrue(upload_parts[8].endswith(ASSET))
         self.assertNotIn("upload native debug symbols to Sentry:", res.stderr)
 
         # 2. DSN set, --upload-sentry omitted: prints copy-paste reminder.
