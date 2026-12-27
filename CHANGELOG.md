@@ -7,6 +7,28 @@ TNTmux follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- Non-secret **Backup & restore** under **Settings** to export and import hosts,
+  preferences (including extra keys, macros, and hardware shortcuts), and the
+  full open workspace tile layout (positions, sizes, z-order, grids, text sizes,
+  labels, colors, camera, and focus) as JSON, with **Merge with existing** and
+  **Replace existing** modes and a pre-apply summary. Passwords, SSH keys,
+  Tailscale tokens, and host-key pins stay excluded by design.
+- Side-by-side `com.tntmux.dev` (**TNTmux Dev**) package ID and emerald launcher
+  icon for local debug, coverage, and minified builds, allowing local builds to
+  install alongside the signed `com.tntmux` release.
+- Automated Sentry native debug-symbol upload helper
+  (`scripts/android/upload-sentry-symbols.py` and `draft-release.py
+  --upload-sentry`) for DSN-configured releases.
+
+### Changed
+
+- Upgraded core and Android dependencies, including `russh` 0.67.1, `ssh-key`
+  0.7.1, `tokio` 1.55.0, `uniffi` 0.33.0, and `androidx.activity` 1.13.1.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
