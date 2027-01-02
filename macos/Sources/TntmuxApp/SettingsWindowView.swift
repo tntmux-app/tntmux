@@ -317,15 +317,11 @@ struct SettingsWindowView: View {
                     viewModel.commitPreferences()
                 }
 
-                Stepper(
-                    "Release grace: \(viewModel.preferences.releaseGraceSeconds) s",
-                    value: $viewModel.preferences.releaseGraceSeconds,
-                    in: 0...600,
-                    step: 5
+                Text(
+                    "Hovering or focusing a window resizes tmux to fit it. Leaving the window keeps its size without blocking other sessions from resizing it."
                 )
-                .onChange(of: viewModel.preferences.releaseGraceSeconds) { _, _ in
-                    viewModel.commitPreferences()
-                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Section("Energy & Rendering") {

@@ -28,14 +28,16 @@ focus, independently of whether TNTmux is the frontmost app:
   menu, or sheet) and waits through a short debounce (default 200 ms) before
   sending `resize-window`, so sweeping the pointer across a window does not
   steal size from another client.
-- **Hold while hovered or focused.** A window holds its pin while the pointer
-  remains inside it or while it is macOS's key window.
-- **Graceful and immediate release.** Once a window is neither hovered nor
-  focused, it releases back to `window-size latest` after a configurable grace
-  delay (default 10 s). Returning hover or focus within the grace cancels the
-  release with zero tmux traffic. Minimizing, full occlusion, switching to
-  another Space, display sleep, screen lock, system sleep, closing the window,
-  or quitting releases the pin immediately and cancels all timers.
+- **Hold while hovered or focused, yield without releasing.** A window holds
+  active sizing while the pointer stays inside it or while it is macOS's key
+  window. Once neither holds—or when the window minimizes, becomes occluded,
+  enters display sleep, or locks the screen—it cancels any pending hover timer
+  and yields to passive `Following` without sending `window-size latest`. When
+  no other session is active, tmux keeps the window's size and avoids redraws;
+  when another session resizes the window, the macOS window accepts the new size
+  without fighting back and resizes tmux back to its own grid on the next hover
+  or focus. Explicit **Follow window size**, system sleep, closing the window,
+  and quitting release back to `window-size latest`.
 - **Passive edit ownership and user controls.** While a window is passively
   following tmux's size, it claims edit ownership through
   `SessionHandle::claim_window` without calling `resize-window`, so pane edits

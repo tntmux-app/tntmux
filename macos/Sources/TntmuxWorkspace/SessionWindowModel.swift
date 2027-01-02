@@ -74,8 +74,15 @@ public final class SessionWindowModel {
     private var connectTask: Task<Void, Never>?
     private var resyncInFlight: Bool = false
     private var resyncPending: Bool = false
+    private enum DesiredWindowSizeOp {
+        case resize(grid: WindowGrid, acquire: Bool)
+        case release
+    }
+
     private var pendingResizeTask: Task<Void, Never>?
-    private var pendingGrid: WindowGrid?
+    private var resizeGeneration: UInt64 = 0
+    private var windowSizeRpcInFlight: Bool = false
+    private var desiredWindowSizeOp: DesiredWindowSizeOp?
     private var dividerResizeInFlight: Bool = false
     private var pendingDividerMove: (dividerId: UInt32, cells: Int32)?
     private var outputVisibilityInFlight: Bool = false
@@ -207,8 +214,7 @@ public final class SessionWindowModel {
     public func disconnect() {
         connectTask?.cancel()
         connectTask = nil
-        pendingResizeTask?.cancel()
-        pendingResizeTask = nil
+        cancelPendingWindowResize()
         detachCurrentHandle()
         connectionState = .disconnected
         delegate?.sessionWindowModelDidUpdateState(self)
@@ -286,55 +292,121 @@ public final class SessionWindowModel {
         }
     }
 
+    /// Cancels any pending debounced resize timer (for example, when a window yields sizing).
+    public func cancelPendingWindowResize() {
+        resizeGeneration &+= 1
+        pendingResizeTask?.cancel()
+        pendingResizeTask = nil
+    }
+
     /// Schedules a debounced (250 ms) or immediate `size_window` request.
+    ///
+    /// Skips redundant remote resizes when this lease already owns the window, no resize, resync,
+    /// or occlusion resume is in flight, and tmux's live window grid already matches `grid`.
     public func requestWindowSize(
         _ grid: WindowGrid,
         acquire: Bool,
         debounced: Bool = true
     ) {
-        guard grid.columns >= 2, grid.rows >= 2 else { return }
-        pendingGrid = grid
-        pendingResizeTask?.cancel()
+        guard grid.columns >= 2, grid.rows >= 2, let handle = sessionHandle else { return }
+        if holdsWindowSize,
+            pendingResizeTask == nil,
+            !windowSizeRpcInFlight,
+            desiredWindowSizeOp == nil,
+            !resyncInFlight,
+            !resyncPending,
+            !isOutputPausedForOcclusion,
+            !outputVisibilityInFlight,
+            let layout = windowLayout,
+            layout.width == grid.columns,
+            layout.height == grid.rows
+        {
+            return
+        }
+        cancelPendingWindowResize()
+        if !debounced {
+            enqueueWindowSizeOp(.resize(grid: grid, acquire: acquire), for: handle)
+            return
+        }
+        let activeResizeGen = resizeGeneration
         pendingResizeTask = Task { [weak self] in
-            if debounced {
-                try? await Task.sleep(nanoseconds: 250_000_000)
-            }
-            guard let self, !Task.isCancelled, let handle = self.sessionHandle else { return }
-            let targetWindow = self.windowId
-            let targetGrid = self.pendingGrid ?? grid
-            let shouldAcquire = acquire || !self.holdsWindowSize
-            let result: Result<WindowGrid, TntmuxError> = await Task.detached(
-                priority: .userInitiated
-            ) {
-                do {
-                    return .success(
-                        try handle.sizeWindow(
-                            windowId: targetWindow,
-                            grid: targetGrid,
-                            acquire: shouldAcquire
-                        )
-                    )
-                } catch let error as TntmuxError {
-                    return .failure(error)
-                } catch {
-                    return .failure(.Internal(retry: .transient))
-                }
-            }.value
-            guard !Task.isCancelled, self.sessionHandle === handle else { return }
-            if case .success = result {
-                self.holdsWindowSize = true
-            }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard let self, !Task.isCancelled, self.resizeGeneration == activeResizeGen,
+                let currentHandle = self.sessionHandle, currentHandle === handle
+            else { return }
+            self.pendingResizeTask = nil
+            self.enqueueWindowSizeOp(.resize(grid: grid, acquire: acquire), for: currentHandle)
         }
     }
 
-    /// Releases this window's tmux size pin (`window-size latest`).
+    /// Releases this window's tmux size pin (`window-size latest`), serialized behind any
+    /// in-flight `size_window` RPC so tmux never rejects the release with `Busy(Sizing)`.
     public func releaseWindowSize() {
-        pendingResizeTask?.cancel()
-        guard holdsWindowSize, let handle = sessionHandle else { return }
-        holdsWindowSize = false
-        let targetWindow = windowId
-        Task.detached(priority: .userInitiated) {
-            _ = try? handle.sizeWindow(windowId: targetWindow, grid: nil, acquire: false)
+        cancelPendingWindowResize()
+        guard let handle = sessionHandle, holdsWindowSize || windowSizeRpcInFlight else { return }
+        enqueueWindowSizeOp(.release, for: handle)
+    }
+
+    private func enqueueWindowSizeOp(_ op: DesiredWindowSizeOp, for handle: SessionHandle) {
+        guard sessionHandle === handle else { return }
+        desiredWindowSizeOp = op
+        if windowSizeRpcInFlight {
+            return
+        }
+        drainNextWindowSizeOp(for: handle)
+    }
+
+    private func drainNextWindowSizeOp(for handle: SessionHandle) {
+        guard sessionHandle === handle, let op = desiredWindowSizeOp else { return }
+        desiredWindowSizeOp = nil
+        switch op {
+        case .resize(let grid, let acquire):
+            let targetWindow = windowId
+            let shouldAcquire = acquire || !holdsWindowSize
+            windowSizeRpcInFlight = true
+            Task { [weak self] in
+                let result: Result<WindowGrid, TntmuxError> = await Task.detached(
+                    priority: .userInitiated
+                ) {
+                    do {
+                        return .success(
+                            try handle.sizeWindow(
+                                windowId: targetWindow,
+                                grid: grid,
+                                acquire: shouldAcquire
+                            )
+                        )
+                    } catch let error as TntmuxError {
+                        return .failure(error)
+                    } catch {
+                        return .failure(.Internal(retry: .transient))
+                    }
+                }.value
+                guard let self, self.sessionHandle === handle else { return }
+                self.windowSizeRpcInFlight = false
+                if case .success = result {
+                    self.holdsWindowSize = true
+                }
+                if self.desiredWindowSizeOp != nil {
+                    self.drainNextWindowSizeOp(for: handle)
+                }
+            }
+
+        case .release:
+            guard holdsWindowSize else { return }
+            holdsWindowSize = false
+            let targetWindow = windowId
+            windowSizeRpcInFlight = true
+            Task { [weak self] in
+                _ = await Task.detached(priority: .userInitiated) {
+                    try? handle.sizeWindow(windowId: targetWindow, grid: nil, acquire: false)
+                }.value
+                guard let self, self.sessionHandle === handle else { return }
+                self.windowSizeRpcInFlight = false
+                if self.desiredWindowSizeOp != nil {
+                    self.drainNextWindowSizeOp(for: handle)
+                }
+            }
         }
     }
 
@@ -707,8 +779,9 @@ public final class SessionWindowModel {
         resyncPending = false
         dividerResizeInFlight = false
         pendingDividerMove = nil
-        pendingResizeTask?.cancel()
-        pendingResizeTask = nil
+        cancelPendingWindowResize()
+        windowSizeRpcInFlight = false
+        desiredWindowSizeOp = nil
         switch reason {
         case .detached:
             connectionState = .disconnected
@@ -847,6 +920,9 @@ public final class SessionWindowModel {
         resyncPending = false
         dividerResizeInFlight = false
         pendingDividerMove = nil
+        cancelPendingWindowResize()
+        windowSizeRpcInFlight = false
+        desiredWindowSizeOp = nil
         outputVisibilityInFlight = false
         desiredOutputPaused = nil
         isOutputPausedForOcclusion = false

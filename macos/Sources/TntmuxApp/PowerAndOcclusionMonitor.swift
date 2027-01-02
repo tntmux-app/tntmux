@@ -30,8 +30,8 @@ private final class ObserverBag: @unchecked Sendable {
 }
 
 /// Observes macOS display sleep, screen lock, and system sleep/wake notifications so TNTmux
-/// releases tmux size pins immediately, suspends SSH connections on sleep, and reconnects visible
-/// windows quickly after wake (ADR 0007, ADR 0010).
+/// yields active sizing on display sleep/screen lock, releases pins and suspends SSH connections
+/// on system sleep, and reconnects visible windows quickly after wake (ADR 0007, ADR 0010).
 @MainActor
 final class PowerAndOcclusionMonitor {
     struct Handlers {

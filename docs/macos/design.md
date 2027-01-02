@@ -167,10 +167,10 @@ a pure state machine in `TntmuxWorkspace`
 
 ```text
 Following ──(top-most hover + 200 ms)──▶ PinnedByHover
-    │                                         │
+    ▲                                         │
     ├──(window becomes key)────────────▶ PinnedByFocus ◀──(becomes key)──┘
     │                                         │
-    │◀──(grace expires / hidden / sleep)── ReleaseGrace ◀──(neither hovered nor key)
+    └────(leave / hide / sleep / close)───────┘
 ```
 
 - **Hover claims size only, with occlusion checks.** Background hover triggers
@@ -186,12 +186,14 @@ Following ──(top-most hover + 200 ms)──▶ PinnedByHover
   window calls `SessionHandle::claim_window` without `resize-window` so pane
   edits, divider drags, and renames remain allowed
   ([window sizing](../control-mode.md#window-sizing)).
-- **Hold, grace, and immediate release.** A window holds its pin while hovered
-  or key-focused. Once neither holds, it enters a configurable release grace
-  (default 10 s) before sending `window-size latest`. Minimizing, full window
-  occlusion, switching to another Space, display sleep, screen lock, system
-  sleep, closing the window, or quitting releases the pin immediately and
-  cancels all timers.
+- **Yield without releasing.** Leaving hover, resigning key, minimizing,
+  occlusion, display sleep, and screen lock yield back to `Following` and cancel
+  any pending hover timer without sending `window-size latest`. If no other
+  session resizes the window, tmux keeps its size and returning hover skips
+  redundant `resize-window` commands; if another session resizes the window, the
+  next hover or focus resizes tmux back to fit. Explicit **Follow window size**,
+  system sleep, closing the window, and quitting release back to `window-size
+  latest`.
 - **Policy modes and overrides.** Settings offer **Hover and focus** (default),
   **Focus only**, and **Always pinned while visible**. Each window's View menu
   also provides **Fit to window** and **Follow window size** overrides.
@@ -280,10 +282,11 @@ All performance and battery rules in
   reports a window invisible (minimized, fully covered, or on another Space),
   output pauses after the same 5-second grace as Android (`refresh-client -A
   %pane:pause`, and `no-output` with tmux 3.2a–3.6 safe pre-pause when all
-  leases on a session go dormant). `NSWorkspace.screensDidSleepNotification`,
-  `com.apple.screenIsLocked`, and `NSWorkspace.willSleepNotification` release
-  pins immediately; system sleep suspends every lease immediately, and
-  `didWakeNotification` reconnects visible windows within a 2-second target.
+  leases on a session go dormant). `NSWorkspace.screensDidSleepNotification` and
+  `com.apple.screenIsLocked` cancel hover timers and yield active sizing without
+  releasing remote window size; `NSWorkspace.willSleepNotification` releases
+  pins and suspends every lease immediately, and `didWakeNotification`
+  reconnects visible windows within a 2-second target.
 - **Measurement.** Combine `tntmux-core`'s always-on energy counters with
   `os_signpost` frame intervals, headless Rust `tntmux-vt` throughput
   benchmarks, and macOS `powermetrics` / Instruments Energy Log profiles before
