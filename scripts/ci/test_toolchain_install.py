@@ -818,6 +818,50 @@ class ToolchainInstallParallelTests(unittest.TestCase):
         self.assertEqual(["log-a", "log-b"], logs)
         self.assertNotIn("c", started)
 
+    def test_rustup_archive_name_selects_platform_pin(self):
+        from unittest.mock import patch
+
+        with patch.object(
+            install_mod, "host_platform", return_value="Linux-x86_64"
+        ):
+            self.assertEqual("rustup-init", install_mod.rustup_archive_name())
+        with patch.object(
+            install_mod, "host_platform", return_value="Darwin-arm64"
+        ):
+            self.assertEqual(
+                "rustup-init-mac", install_mod.rustup_archive_name()
+            )
+        with patch.object(
+            install_mod, "host_platform", return_value="Darwin-x86_64"
+        ):
+            with self.assertRaises(SystemExit):
+                install_mod.rustup_archive_name()
+
+    def test_darwin_arm64_installs_rustup_init_mac(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = FakeToolchainRepo(tmp)
+            mac_init = (fixture.serve / "rustup-init-1.29.2").read_bytes()
+            (fixture.serve / "rustup-init-mac-1.29.2").write_bytes(mac_init)
+            fixture.pins["rustup-init-mac"] = {
+                "url": "https://downloads.example/rustup-init-mac-1.29.2",
+                "sha256": sha256_bytes(mac_init),
+                "file": "rustup-init-mac-1.29.2",
+                "version": "1.29.2",
+            }
+            fixture.write_pins()
+            (fixture.bin_dir / "uname").write_text(
+                '#!/usr/bin/env bash\ncase "${1:-}" in\n  -s) echo Darwin ;;\n  -m) echo arm64 ;;\n  *) echo Darwin ;;\nesac\n',
+                encoding="utf-8",
+            )
+            (fixture.bin_dir / "uname").chmod(0o755)
+            result = fixture.run("--env", "rust")
+            self.assertEqual(0, result.returncode, result.stderr)
+            fetched = (
+                (fixture.serve / "log").read_text(encoding="utf-8").splitlines()
+            )
+            self.assertIn("rustup-init-mac-1.29.2", fetched)
+            self.assertNotIn("rustup-init-1.29.2", fetched)
+
 
 if __name__ == "__main__":
     unittest.main()

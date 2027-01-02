@@ -24,6 +24,7 @@ class PruneCargoCacheTests(unittest.TestCase):
                     "tntmux-ffi",
                     "tntmux-harness",
                     "tntmux-testkit",
+                    "tntmux-vt",
                 }
             ),
             targets.packages,
@@ -35,6 +36,7 @@ class PruneCargoCacheTests(unittest.TestCase):
                     "tntmux_ffi",
                     "tntmux_harness",
                     "tntmux_testkit",
+                    "tntmux_vt",
                 }
             ),
             targets.libs,

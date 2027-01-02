@@ -13,12 +13,13 @@ import posixpath
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-# tntmux-ffi enables transport-russh across the workspace. Opt the host tests into desktop-tools too.
+# tntmux-ffi enables transport-russh across the workspace. Opt the host tests into desktop-tools
+# and tntmux-ffi's desktop feature too so macOS FFI code compiles and counts toward coverage.
 COVERAGE_CARGO_ARGS = (
     "--locked",
     "--workspace",
     "--features",
-    "tntmux-core/desktop-tools",
+    "tntmux-core/desktop-tools,tntmux-ffi/desktop",
 )
 # The JVM FFI proof enables `tntmux-ffi/bindgen` in the same workspace build so
 # it reuses the instrumented library and `uniffi-bindgen` without recompiling.
@@ -26,7 +27,7 @@ COVERAGE_JVM_CARGO_ARGS = (
     "--locked",
     "--workspace",
     "--features",
-    "tntmux-core/desktop-tools,tntmux-ffi/bindgen",
+    "tntmux-core/desktop-tools,tntmux-ffi/desktop,tntmux-ffi/bindgen",
 )
 # Package → its targets.
 HARNESS = {

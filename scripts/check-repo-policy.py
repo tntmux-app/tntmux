@@ -5,7 +5,7 @@ Checks AGENTS.md, docs/practices/dependencies.md, and docs/ci.md. Runs in CI
 and should pass before any merge.
 
 Enforced here:
-  CI runners: every workflow job runs on a GitHub-hosted ubuntu-24.04 runner
+  CI runners: every workflow job runs on a GitHub-hosted ubuntu-24.04 or macos-15 runner
   the Gboard trace build's logging (scripts/android/gboard-trace.py) is never committed
   dependencies: workflow container images and Docker actions are pinned by digest (zizmor's
           unpinned-uses, in scripts/ci/check-workflows.sh, pins every other action by commit)
@@ -304,18 +304,21 @@ def main():
     # --- workflows -----------------------------------------------------------
     wf = workflows(".github/workflows")
     if wf:
-        # CI runners: every runs-on is exactly ubuntu-24.04, a GitHub-hosted
-        # runner: no self-hosted runner, and no floating label such as ubuntu-latest
+        # CI runners: every runs-on is pinned ubuntu-24.04 or macos-15 (GitHub-hosted):
+        # no self-hosted runner, and no floating label such as ubuntu-latest or macos-latest.
         bad_runners = find_bad_lines(
             wf,
             r"^\s*runs-on:",
             lambda line: (
-                not re.match(r"^\s*runs-on:\s*ubuntu-24\.04\s*(#.*)?$", line)
+                not re.match(
+                    r"^\s*runs-on:\s*(?:ubuntu-24\.04|macos-15)\s*(#.*)?$",
+                    line,
+                )
             ),
         )
         if bad_runners:
             err(
-                "jobs must use runs-on: ubuntu-24.04 (docs/ci.md):\n"
+                "jobs must use runs-on: ubuntu-24.04 or macos-15 (docs/ci.md):\n"
                 + "\n".join(bad_runners)
             )
 
@@ -1065,6 +1068,101 @@ done
                 'wakeup/scheduling APIs are forbidden (docs/energy.md, "Constraints"):\n'
                 + "\n".join(bad_wake)
             )
+
+    # --- macOS energy: no idle display links or power assertions -------------
+    mac_wake_proc = run_git("ls-files", ":(glob)macos/Sources/**/*.swift")
+    mac_wake_files = [
+        Path(p)
+        for p in mac_wake_proc.stdout.decode(
+            "utf-8", errors="replace"
+        ).splitlines()
+        if p and (ROOT / p).is_file()
+    ]
+    if mac_wake_files:
+        bad_mac_wake = find_bad_lines(
+            mac_wake_files,
+            r"\b(?:CVDisplayLink|CADisplayLink|IOPMAssertionCreate\w*)\b",
+            lambda _l: True,
+        )
+        if bad_mac_wake:
+            err(
+                "macOS wakeup/display-link APIs are forbidden (docs/macos/design.md):\n"
+                + "\n".join(bad_mac_wake)
+            )
+
+    # --- SwiftPM lockfile pins (when any external Swift packages exist) ------
+    pkg_swift = ROOT / "macos/Package.swift"
+    pkg_resolved = ROOT / "macos/Package.resolved"
+    if pkg_swift.is_file():
+        swift_text = pkg_swift.read_text("utf-8", errors="replace")
+        has_remote_pkg = bool(
+            re.search(r"\.package\s*\([^)]*\burl\s*:", swift_text, re.S)
+        )
+        if has_remote_pkg and not pkg_resolved.is_file():
+            err(
+                "macos/Package.swift declares a remote package without a"
+                " committed macos/Package.resolved"
+            )
+    if pkg_resolved.is_file():
+        import json as _json
+
+        if not git_tracked("macos/Package.resolved"):
+            err(
+                "macos/Package.resolved exists but is not tracked in git"
+                " (docs/practices/dependencies.md)"
+            )
+        try:
+            resolved_data = _json.loads(pkg_resolved.read_text("utf-8"))
+        except (OSError, ValueError) as exc:
+            err(f"macos/Package.resolved is not valid JSON: {exc}")
+        else:
+            if not isinstance(resolved_data, dict):
+                err("macos/Package.resolved must be a JSON object")
+            elif resolved_data.get("version") not in (2, 3) or not isinstance(
+                resolved_data.get("pins"), list
+            ):
+                err(
+                    "macos/Package.resolved must use schema version 2 or 3"
+                    " with a pins array"
+                )
+            else:
+                for pin in resolved_data["pins"]:
+                    if not isinstance(pin, dict):
+                        err(
+                            "macos/Package.resolved: pin entry must be an object"
+                        )
+                        continue
+                    identity = pin.get("identity", "unknown")
+                    location = pin.get("location", "")
+                    if (
+                        isinstance(location, str)
+                        and location
+                        and not location.startswith("https://")
+                    ):
+                        err(
+                            "macos/Package.resolved: pin location must use"
+                            f" https:// ({identity})"
+                        )
+                    state = pin.get("state")
+                    if not isinstance(state, dict):
+                        err(
+                            "macos/Package.resolved: pin state must be an"
+                            f" object ({identity})"
+                        )
+                        continue
+                    rev = state.get("revision", "")
+                    if not isinstance(rev, str) or not re.fullmatch(
+                        r"[0-9a-f]{40}", rev
+                    ):
+                        err(
+                            "macos/Package.resolved: every pin must lock a"
+                            f" 40-char revision ({identity})"
+                        )
+                    if state.get("branch"):
+                        err(
+                            "macos/Package.resolved: branch pins are forbidden"
+                            f" ({identity})"
+                        )
 
     energy_proc = run_git(
         "ls-files",

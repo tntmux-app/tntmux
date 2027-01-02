@@ -178,6 +178,7 @@ class PublicFeedbackTest(unittest.TestCase):
                 pr_out = public_feedback.plan_outputs(pr)
                 self.assertTrue(pr_out["android_host"])
                 self.assertTrue(pr_out["android_lint"])
+                self.assertFalse(pr_out["macos"])
                 self.assertFalse(pr["android_lint_compile_only"])
                 self.assertFalse(pr_out["android_apk"])
                 self.assertEqual("none", pr_out["android_apk_mode"])
@@ -186,6 +187,82 @@ class PublicFeedbackTest(unittest.TestCase):
                 main_out = public_feedback.plan_outputs(main)
                 self.assertTrue(main_out["android_apk"])
                 self.assertEqual("full", main_out["android_apk_mode"])
+
+        # macOS-only PRs select only policy and macOS (neither Android nor Rust).
+        for path in (
+            "macos/Package.swift",
+            "macos/Sources/TntmuxApp/App.swift",
+            "scripts/macos/ci-test.py",
+        ):
+            with self.subTest(macos_only=path):
+                pr = self.plan(path, pull_request=True)
+                pr_out = public_feedback.plan_outputs(pr)
+                self.assertTrue(pr_out["policy"])
+                self.assertTrue(pr_out["macos"])
+                self.assertFalse(pr_out["rust"])
+                self.assertFalse(pr_out["android_host"])
+                self.assertFalse(pr_out["android_lint"])
+                self.assertFalse(pr_out["android_apk"])
+                self.assertEqual("none", pr_out["android_apk_mode"])
+
+        # crates/tntmux-vt PRs select Rust and macOS without triggering Android lint or APK.
+        for path in (
+            "crates/tntmux-vt/src/vterm_sys.rs",
+            "crates/tntmux-vt/tests/vt_integration.rs",
+        ):
+            with self.subTest(vt_path=path):
+                vt_pr = self.plan(path, pull_request=True)
+                vt_out = public_feedback.plan_outputs(vt_pr)
+                self.assertTrue(vt_out["rust"])
+                self.assertTrue(vt_out["macos"])
+                self.assertFalse(vt_out["android_lint"])
+                self.assertFalse(vt_out["android_apk"])
+                self.assertEqual("none", vt_out["android_apk_mode"])
+
+        # termlib/libvterm patch changes trigger Rust and macOS alongside Android.
+        for path in (
+            "third_party/termlib",
+            "android/termlib/patches/0020-record-pre-shift-history-soft-wrap.patch",
+            "scripts/ci/termlib_sources.py",
+        ):
+            with self.subTest(termlib_path=path):
+                tl_pr = self.plan(path, pull_request=True)
+                tl_out = public_feedback.plan_outputs(tl_pr)
+                self.assertTrue(tl_out["rust"])
+                self.assertTrue(tl_out["macos"])
+                self.assertTrue(tl_out["android_host"])
+
+        # Non-Linux platforms without os.sched_getaffinity run allocation.scope and measure cleanly.
+        import allocation
+        import measure
+
+        saved_get = getattr(os, "sched_getaffinity", None)
+        saved_set = getattr(os, "sched_setaffinity", None)
+        try:
+            if saved_get is not None:
+                delattr(os, "sched_getaffinity")
+            if saved_set is not None:
+                delattr(os, "sched_setaffinity")
+            with allocation.scope() as alloc:
+                self.assertTrue(alloc["cpus"])
+                with (
+                    tempfile.TemporaryDirectory() as tmp,
+                    patch.object(measure, "state_root", return_value=Path(tmp)),
+                ):
+                    d = measure.initialize(None)
+                    rc = measure.run_phase(
+                        d, "macos-test", [sys.executable, "-c", "pass"]
+                    )
+                    self.assertEqual(0, rc)
+                    phase_files = list((d / "phases").glob("*.json"))
+                    self.assertEqual(1, len(phase_files))
+                    rec = json.loads(phase_files[0].read_text())
+                    self.assertEqual(alloc["cpus"], rec["affinity_cpus"])
+        finally:
+            if saved_get is not None:
+                os.sched_getaffinity = saved_get
+            if saved_set is not None:
+                os.sched_setaffinity = saved_set
 
         # Instrumented test-only PRs run full lint and skip APK until main.
         device_test = "android/app/src/androidTest/kotlin/com/tntmux/TerminalInstrumentationTest.kt"
@@ -409,6 +486,7 @@ class PublicFeedbackTest(unittest.TestCase):
                 "select": "success",
                 "policy": "success",
                 "rust": "skipped",
+                "macos": "skipped",
                 "android_host": "skipped",
                 "android_lint": "skipped",
                 "android_apk": "skipped",
@@ -433,6 +511,7 @@ class PublicFeedbackTest(unittest.TestCase):
         )
         for name in (
             "rust",
+            "macos",
             "android_host",
             "android_lint",
             "android_apk",
@@ -443,7 +522,7 @@ class PublicFeedbackTest(unittest.TestCase):
                 self.assertIn("needs: [select]\n", jobs[name])
                 self.assertNotIn("policy", jobs[name].splitlines()[1])
         self.assertIn(
-            "needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]\n",
+            "needs: [select, policy, rust, macos, android_host, android_lint, android_apk, binding_fixtures, android_r8]\n",
             jobs["ci"],
         )
         plan = self.plan(

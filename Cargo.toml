@@ -6,6 +6,7 @@ members = [
     "crates/tntmux-ffi",
     "crates/tntmux-harness",
     "crates/tntmux-testkit",
+    "crates/tntmux-vt",
 ]
 
 [workspace.package]

@@ -298,6 +298,8 @@ def category(path):
     # The pinned installs a machine with no toolchains builds with (CI's hosted runners).
     if path.startswith("scripts/toolchain/"):
         return "toolchain"
+    if path.startswith(("macos/", "scripts/macos/")):
+        return "macos"
     if path.startswith("android/"):
         return "kotlin"
     if path == "deny.toml":
@@ -397,15 +399,32 @@ def plan_for(
     if using_pins is None:
         using_pins = bool(os.environ.get("TNTMUX_TOOLCHAIN_ROOT"))
     rebuild = unknown or ("toolchain" in categories and using_pins)
+    termlib_native_input = any(
+        path in {"third_party/termlib", "scripts/ci/termlib_sources.py"}
+        or path.startswith(("third_party/termlib/", "android/termlib/patches/"))
+        for path in paths
+    )
     harness_input = pins_changed or harness_change(paths)
-    crates = "rust" in categories or rebuild or harness_input
+    crates = (
+        "rust" in categories or rebuild or harness_input or termlib_native_input
+    )
     rust_production = any(
         category(path) == "rust" and not rust_test_only(path) for path in paths
     )
-    rust_lint = "rust" in categories and (
-        not pull_request or rebuild or rust_production
+    vt_input = termlib_native_input or any(
+        path.startswith("crates/tntmux-vt/") and not documentation_path(path)
+        for path in paths
     )
-    if "rust" in categories or rebuild:
+    android_rust_production = any(
+        category(path) == "rust"
+        and not rust_test_only(path)
+        and not path.startswith("crates/tntmux-vt/")
+        for path in paths
+    )
+    rust_lint = "rust" in categories and (
+        not pull_request or rebuild or android_rust_production
+    )
+    if "rust" in categories or rebuild or termlib_native_input:
         # The core without the russh transport, which the workspace's own build (rust-coverage's) always turns on.
         selected += ["logic-clippy", "logic-default", "deny"]
     elif "dependencies" in categories:
@@ -458,6 +477,8 @@ def plan_for(
     # R8's list of the code nothing in the app uses, after the host lane: a second Gradle run, of the release build.
     if unknown or rebuild or any(map(r8_input, paths)):
         selected += ["r8-unused"]
+    if "macos" in categories or rust_production or vt_input or rebuild:
+        selected += ["macos-test"]
     # Every Rust test with the Docker harness, or the plain ones: alone, after the Gradle phases, for memory.
     harness = crates and (not pull_request or rebuild or harness_input)
     if crates:
@@ -627,6 +648,7 @@ def commands(
             sys.executable,
             "scripts/dev/check-binding-fixture.py",
         ],
+        "macos-test": [sys.executable, "scripts/macos/ci-test.py"],
         # The change's own lines, and the totals and critical modules against their floors (docs/coverage.md).
         "coverage": [
             sys.executable,

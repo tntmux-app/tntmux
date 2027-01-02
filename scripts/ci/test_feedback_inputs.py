@@ -387,6 +387,7 @@ class FeedbackInputTests(unittest.TestCase):
         keys = "crates/tntmux-core/src/keys.rs"
         self.write(keys, "fn first() {}\n")
         self.write(reports.FFI, "fn ffi() {}\n")
+        self.write(reports.VT, "fn vt() {}\n")
         app = f"{reports.HOSTS}/Pins.kt"
         package = reports.PACKAGE.replace("/", ".")
         self.write(app, f"package {package}\nfun old() = 1\n")

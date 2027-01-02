@@ -40,6 +40,7 @@ def check_workflow_lanes(case, workflows):
             "select",
             "policy",
             "rust",
+            "macos",
             "android_host",
             "android_lint",
             "android_apk",
@@ -49,7 +50,7 @@ def check_workflow_lanes(case, workflows):
         ):
             case.assertIn(f"\n  {job}:\n", fast)
         case.assertIn(
-            "needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]",
+            "needs: [select, policy, rust, macos, android_host, android_lint, android_apk, binding_fixtures, android_r8]",
             fast,
         )
         case.assertIn("public_feedback.py gate", fast)
@@ -678,8 +679,8 @@ class FeedbackTests(unittest.TestCase):
             ),
             (
                 ["third_party/termlib", "scripts/android/pins.sh"],
-                {"host-coverage"},
-                {"logic-default"},
+                {"host-coverage", "rust-coverage", "macos-test"},
+                set(),
             ),
             # The Android build's own plugins and termlib's host build are the app's: the host lane.
             (
@@ -1637,7 +1638,7 @@ class FeedbackTests(unittest.TestCase):
             '"--workspace"',
             '"--all-targets"',
             '"--features"',
-            '"tntmux-core/desktop-tools"',
+            '"tntmux-core/desktop-tools,tntmux-ffi/desktop"',
             '"--locked"',
         ):
             self.assertIn(token, clippy)

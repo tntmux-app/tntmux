@@ -98,13 +98,13 @@ jobs:
         run: exec python3 scripts/ci/measure.py run fmt -- cargo fmt --all --check
 
       - name: Clippy
-        run: exec python3 scripts/ci/measure.py run clippy -- cargo clippy --workspace --all-targets --features tntmux-core/desktop-tools --locked -- -D warnings
+        run: exec python3 scripts/ci/measure.py run clippy -- cargo clippy --workspace --all-targets --features tntmux-core/desktop-tools,tntmux-ffi/desktop --locked -- -D warnings
 
       - name: Build
         run: exec python3 scripts/ci/measure.py run build -- cargo build --workspace --locked
 
       - name: Test
-        run: exec python3 scripts/ci/measure.py run test -- cargo test --workspace --features tntmux-core/desktop-tools --locked
+        run: exec python3 scripts/ci/measure.py run test -- cargo test --workspace --features tntmux-core/desktop-tools,tntmux-ffi/desktop --locked
 
       # The tests that drive the pinned tmux installed above: ignored by a plain
       # `cargo test`, as the harness's are.

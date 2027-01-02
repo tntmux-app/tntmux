@@ -9,9 +9,9 @@ repository.workspace = true
 publish = false
 
 [lib]
-# cdylib for Android (.so via cargo-ndk) + desktop JVM tests; rlib so the
-# workspace can unit-test the crate normally.
-crate-type = ["cdylib", "rlib"]
+# cdylib for Android (.so via cargo-ndk) + desktop JVM tests; staticlib for
+# macOS SwiftPM linking; rlib so the workspace can unit-test the crate normally.
+crate-type = ["cdylib", "rlib", "staticlib"]
 
 [[bin]]
 # uniffi-bindgen must be built against the exact uniffi version the
@@ -23,10 +23,12 @@ required-features = ["bindgen"]
 
 [features]
 bindgen = ["uniffi/cli"]
+desktop = ["tntmux-core/desktop-tools", "dep:tntmux-vt"]
 
 [dependencies]
 log = { workspace = true }
 tntmux-core = { path = "../tntmux-core", features = ["transport-russh"] }
+tntmux-vt = { path = "../tntmux-vt", optional = true }
 tokio = { workspace = true }
 uniffi = { workspace = true }
 
