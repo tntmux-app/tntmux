@@ -48,6 +48,7 @@ LANES = {
     "android_apk": {"android-apk"},
     "binding_fixtures": {"binding-fixtures"},
     "android_r8": {"r8-unused"},
+    "macos": {"macos-test"},
 }
 RUST_DEBUGINFO_ENV = ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG")
 RUST_LIBRARY_PROPERTIES = "android/ffi/rust-library.properties"
@@ -81,6 +82,7 @@ def _full_apk_input(path):
         or path.startswith(FULL_APK_PREFIXES)
         or (
             path.startswith("crates/")
+            and not path.startswith("crates/tntmux-vt/")
             and PurePosixPath(path).name in {"Cargo.toml", "build.rs"}
         )
         or path in FULL_APK_FILES
@@ -102,7 +104,9 @@ def apk_mode(plan):
     ):
         return "full"
     if any(
-        feedback.category(path) == "rust" and not feedback.rust_test_only(path)
+        feedback.category(path) == "rust"
+        and not feedback.rust_test_only(path)
+        and not path.startswith("crates/tntmux-vt/")
         for path in paths
     ):
         return "cross-check"

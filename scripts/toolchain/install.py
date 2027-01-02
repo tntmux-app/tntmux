@@ -206,6 +206,17 @@ def require_linux_x86_64(tool):
         die(f"{tool} has a pin for Linux x86-64")
 
 
+def rustup_archive_name():
+    platform = host_platform()
+    if platform == "Linux-x86_64":
+        return "rustup-init"
+    if platform == "Darwin-arm64":
+        return "rustup-init-mac"
+    die(
+        f"rustup-init has pins for Linux x86-64 and macOS arm64, not {platform}"
+    )
+
+
 def archive_entries(archive):
     name = str(archive)
     if name.endswith((".zip", ".whl")):
@@ -443,7 +454,14 @@ def run_logged_command(cmd, env, log, failure_message):
 
 
 def install_rust_toolchain(
-    pins, downloads, cargo_home, channel, rustup_ver, env, log=None
+    pins,
+    downloads,
+    cargo_home,
+    channel,
+    rustup_ver,
+    env,
+    log=None,
+    rustup_key="rustup-init",
 ):
     emit = _default_log if log is None else log
     rustup_bin = cargo_home / "bin/rustup"
@@ -455,7 +473,7 @@ def install_rust_toolchain(
     if not any(
         line.startswith(f"rustup {rustup_ver} ") for line in have_rustup
     ):
-        init_bin = fetch_archive("rustup-init", pins, downloads, log=emit)
+        init_bin = fetch_archive(rustup_key, pins, downloads, log=emit)
         init_bin.chmod(init_bin.stat().st_mode | 0o111)
         run_logged_command(
             [
@@ -640,9 +658,11 @@ def main(argv=None):
 
     channel = ""
     rustup_ver = ""
+    rustup_key = "rustup-init"
     if needs_rust:
         channel = read_rust_channel()
-        rustup_ver = pins["archives"]["rustup-init"]["version"]
+        rustup_key = rustup_archive_name()
+        rustup_ver = pins["archives"][rustup_key]["version"]
 
     cache_root = Path(
         os.environ.get("TNTMUX_BUILD_CACHE")
@@ -782,6 +802,7 @@ def main(argv=None):
                         rustup_ver,
                         rust_env,
                         log=log,
+                        rustup_key=rustup_key,
                     ),
                 )
             )

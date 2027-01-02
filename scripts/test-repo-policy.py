@@ -389,6 +389,97 @@ def main():
         )
         r.expect_pass("ubuntu-24.04 with a comment")
 
+        r.new_fixture()
+        r.make_clean()
+        r.replace(
+            ".github/workflows/ci.yml",
+            r"runs-on: .*",
+            "runs-on: macos-15",
+            regex=True,
+        )
+        r.expect_pass("pinned macos-15 runner")
+
+        r.new_fixture()
+        r.make_clean()
+        r.replace(
+            ".github/workflows/ci.yml",
+            r"runs-on: .*",
+            "runs-on: macos-latest",
+            regex=True,
+        )
+        r.expect_fail("floating macos-latest runner", "runs-on: ubuntu-24.04")
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Sources/TntmuxRenderer/Link.swift",
+            "let link: CVDisplayLink? = nil\n",
+        )
+        r.git("add", "macos/Sources/TntmuxRenderer/Link.swift")
+        r.expect_fail("CVDisplayLink in macOS Swift sources", "macOS wakeup")
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Package.resolved",
+            '{"version":2,"pins":[{"identity":"x","location":"https://example.com/x.git","state":{"revision":"0123456789abcdef0123456789abcdef01234567"}}]}\n',
+        )
+        r.git("add", "macos/Package.resolved")
+        r.expect_pass("pinned macOS Package.resolved")
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Package.resolved",
+            '{"version":2,"pins":[{"identity":"x","location":"https://example.com/x.git","state":{"branch":"main","revision":"0123456789abcdef0123456789abcdef01234567"}}]}\n',
+        )
+        r.git("add", "macos/Package.resolved")
+        r.expect_fail("branch pin in macOS Package.resolved", "branch pins")
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Package.resolved",
+            '{"version":2,"pins":[{"identity":"x","location":"http://example.com/x.git","state":{"revision":"0123456789abcdef0123456789abcdef01234567"}}]}\n',
+        )
+        r.git("add", "macos/Package.resolved")
+        r.expect_fail("http pin in macOS Package.resolved", "https://")
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Package.resolved",
+            '{"object":{"pins":[]},"version":1}\n',
+        )
+        r.git("add", "macos/Package.resolved")
+        r.expect_fail(
+            "legacy v1 macOS Package.resolved", "schema version 2 or 3"
+        )
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Package.swift",
+            'let package = Package(dependencies: [.package(url: "https://example.com/x.git", exact: "1.0.0")])\n',
+        )
+        r.git("add", "macos/Package.swift")
+        r.expect_fail(
+            "remote Swift package without Package.resolved",
+            "committed macos/Package.resolved",
+        )
+
+        r.new_fixture()
+        r.make_clean()
+        r.write(
+            "macos/Sources/TntmuxWorkspace/Power.swift",
+            "IOPMAssertionCreateWithProperties(props, &id)\n",
+        )
+        r.git("add", "macos/Sources/TntmuxWorkspace/Power.swift")
+        r.expect_fail(
+            "IOPMAssertionCreateWithProperties in macOS Swift sources",
+            "macOS wakeup",
+        )
+
         # --- dependencies: images pinned by digest ---------------------------
         zeros = "0" * 64
         r.new_fixture()

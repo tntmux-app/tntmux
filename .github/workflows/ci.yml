@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       rust: ${{ steps.select.outputs.rust }}
+      macos: ${{ steps.select.outputs.macos }}
       android_host: ${{ steps.select.outputs.android_host }}
       android_lint: ${{ steps.select.outputs.android_lint }}
       android_apk: ${{ steps.select.outputs.android_apk }}
@@ -623,8 +624,58 @@ jobs:
             ~/.cache/tntmux/build-v1/ci/gradle/caches/build-cache-1
           key: gradle-build-cache-v1-r8-${{ github.sha }}
 
+  macos:
+    name: macOS
+    needs: [select]
+    if: needs.select.outputs.macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: true
+      - name: Restore macOS cargo registry
+        id: cargo-macos-registry
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+          key: macos-cargo-registry-v1-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py') }}
+          restore-keys: macos-cargo-registry-v1-
+      - name: Restore macOS Cargo build cache
+        id: cargo-macos-build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: macos-cargo-target-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+          restore-keys: macos-cargo-target-v1-
+      - name: Install pinned Rust
+        run: scripts/toolchain/install.py --github-env rust
+      - name: Run macOS checks
+        run: exec python3 scripts/ci/public_feedback.py run --lane macos
+      - name: Save macOS cargo registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-macos-registry.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/index
+            ~/.cache/tntmux/build-v1/toolchain/cargo/registry/cache
+          key: macos-cargo-registry-v1-${{ hashFiles('Cargo.lock', 'scripts/toolchain/pins.py') }}
+      - name: Prune workspace artifacts from macOS Cargo build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-macos-build.outputs.cache-hit != 'true'
+        run: python3 scripts/ci/prune_cargo_cache.py target/debug
+      - name: Save macOS Cargo build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-macos-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: macos-cargo-target-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'patches/manifest.json', 'third_party/crates/**') }}
+
   ci:
-    needs: [select, policy, rust, android_host, android_lint, android_apk, binding_fixtures, android_r8]
+    needs: [select, policy, rust, macos, android_host, android_lint, android_apk, binding_fixtures, android_r8]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

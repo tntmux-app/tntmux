@@ -252,7 +252,24 @@ def run_phase(
         "test_counts_reason": "no case-level collector for this command",
         "retry_count": 0,
         "retry_scope": "wrapper only; subprocess retries unknown",
-        "affinity_cpus": sorted(os.sched_getaffinity(0)),
+        "affinity_cpus": (
+            sorted(os.sched_getaffinity(0))
+            if hasattr(os, "sched_getaffinity")
+            else list(
+                range(
+                    min(
+                        os.cpu_count() or 1,
+                        max(
+                            1,
+                            int(
+                                os.environ.get("TNTMUX_CI_WORKERS")
+                                or (os.cpu_count() or 1)
+                            ),
+                        ),
+                    )
+                )
+            )
+        ),
         "required_environment": list(requires),
         "host_samples": [],
         "resources": None,

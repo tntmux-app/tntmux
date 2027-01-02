@@ -60,13 +60,14 @@ def floors(patch_percent=90, total=None, critical=None):
 
 CORE = "crates/tntmux-core/src"
 FFI = "crates/tntmux-ffi/src/lib.rs"
+VT = "crates/tntmux-vt/src/lib.rs"
 
 
 def rust_report(files, harness=False, jvm=None):
-    """rust_coverage.py's report: {path: (hit lines, missed lines, (region covered, total))}, with the FFI crate's
-    one covered line besides (every measured crate must be in it). The plain tests' unless harness: every test's."""
+    """rust_coverage.py's report: {path: (hit lines, missed lines, (region covered, total))}. Adds one
+    covered line each for FFI and VT so every measured crate appears. The plain tests' unless harness."""
     jvm = harness if jvm is None else jvm
-    files = {FFI: ([1], [], (1, 1)), **files}
+    files = {FFI: ([1], [], (1, 1)), VT: ([1], [], (1, 1)), **files}
     return {
         "schema_version": 2,
         "compiler": "1.99.0",
@@ -1107,6 +1108,8 @@ class GateTests(unittest.TestCase):
     def crate_source(self, name, lines):
         (self.repo.root / FFI).parent.mkdir(parents=True, exist_ok=True)
         (self.repo.root / FFI).write_text("fn ffi() {}\n")
+        (self.repo.root / VT).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo.root / VT).write_text("fn vt() {}\n")
         path = self.repo.root / CORE / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(f"{text}\n" for text in lines))

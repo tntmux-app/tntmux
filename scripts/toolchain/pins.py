@@ -166,6 +166,7 @@ ARCHIVES = (
     "tmux",
     "gitleaks",
     "rustup-init",
+    "rustup-init-mac",
     "cmdline-tools",
     "platform-tools",
     "build-tools",
@@ -187,7 +188,9 @@ RAW_FILES = ("shfmt", "dprint-plugin-markdown")
 # instead, and `RAW_FILES` are installed directly): each has a top-level
 # directory and a path.
 UNPACKED = tuple(
-    name for name in ARCHIVES if name not in ("rustup-init", *RAW_FILES)
+    name
+    for name in ARCHIVES
+    if name not in ("rustup-init", "rustup-init-mac", *RAW_FILES)
 )
 
 # `install.py`'s sdk and emulator sets.
@@ -336,6 +339,12 @@ ARCHIVE_PINS = {
         "url": "https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init",
         "sha256": "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4",
         "file": "rustup-init-1.29.2",
+        "version": "1.29.2",
+    },
+    "rustup-init-mac": {
+        "url": "https://static.rust-lang.org/rustup/archive/1.29.2/aarch64-apple-darwin/rustup-init",
+        "sha256": "f7c7e11eb2e07f006e532a8aaac77b32f4527d305ac386c0c633ca6133d35ca9",
+        "file": "rustup-init-mac-1.29.2",
         "version": "1.29.2",
     },
     "cmdline-tools": {

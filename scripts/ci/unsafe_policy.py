@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""The workspace's one `unsafe` exception, held to its pinned size (docs/rendering.md,
-"The `unsafe` exception").
+"""The workspace's audited `unsafe` exceptions, held to their pinned sizes.
 
 Rust code is `unsafe_code = "deny"` everywhere (workspace lints, which every crate
-keeps). One module, crates/tntmux-ffi/src/raw_output.rs, may use `unsafe`, exactly
-UNSAFE_COUNT times: blocks, `unsafe fn`, `unsafe extern` and edition 2024's
+keeps). Only the modules listed in ALLOWED_MODULES may use `unsafe`, each for its
+exact pinned count: blocks, `unsafe fn`, `unsafe extern` and edition 2024's
 `#[unsafe(...)]` attributes all count, tests included. Comments, strings and character
 literals don't. No other source may name the `unsafe_code` lint, or pull in code the
 scan can't see (`include!`, `#[path]`).
 
-The module calls whatever address it is registered with, so registering is unsafe in
-all but name: only the app's RawPaneOutput, which passes its own callback, may call
+`raw_output.rs` calls whatever address it is registered with, so registering is unsafe
+in all but name: only the app's RawPaneOutput, which passes its own callback, may call
 `registerRawOutput`, and in Rust only the facade defines `register_raw_output`.
 
 Changing any of this is a reviewed change to this file.
@@ -23,6 +22,10 @@ import sys
 
 MODULE = "crates/tntmux-ffi/src/raw_output.rs"
 UNSAFE_COUNT = 4
+ALLOWED_MODULES = {
+    "crates/tntmux-ffi/src/raw_output.rs": 4,
+    "crates/tntmux-vt/src/vterm_sys.rs": 25,
+}
 FACADE = "crates/tntmux-ffi/src/core.rs"
 REGISTRAR = "android/ffi/src/main/kotlin/com/tntmux/ffi/RawPaneOutput.kt"
 # Any `include` (a renamed `include!` too; `include_str!`/`include_bytes!` are other words),
@@ -132,24 +135,25 @@ def check(root):
             raise ValueError(
                 f"{manifest} must keep the workspace lints ([lints] workspace = true)"
             )
-    found = 0
+    allowed_names = ", ".join(sorted(ALLOWED_MODULES))
+    found = {}
     for name in files("*.rs"):
         text = code((root / name).read_text())
-        uses = len(re.findall(r"\bunsafe\b", text))
-        if name == MODULE:
-            found = uses
-            continue
-        if uses:
-            raise ValueError(
-                f"unsafe is allowed only in {MODULE}: {name} has {uses}"
-            )
-        if re.search(r"\bunsafe_code\b", text):
-            raise ValueError(
-                f"only {MODULE} may name the unsafe_code lint: {name}"
-            )
         if HIDDEN_SOURCE.search(text):
             raise ValueError(
                 f"include! and #[path] would hide code from this check: {name}"
+            )
+        uses = len(re.findall(r"\bunsafe\b", text))
+        if name in ALLOWED_MODULES:
+            found[name] = uses
+            continue
+        if uses:
+            raise ValueError(
+                f"unsafe is allowed only in {allowed_names}: {name} has {uses}"
+            )
+        if re.search(r"\bunsafe_code\b", text):
+            raise ValueError(
+                f"only {allowed_names} may name the unsafe_code lint: {name}"
             )
         if name != FACADE and re.search(r"\bregister_raw_output\b", text):
             raise ValueError(
@@ -162,12 +166,13 @@ def check(root):
             raise ValueError(
                 f"only {REGISTRAR} may register raw output: {name}"
             )
-    # Without the module there is no exception at all, which is stricter still.
-    if (root / MODULE).is_file() and found != UNSAFE_COUNT:
-        raise ValueError(
-            f"{MODULE} must have exactly {UNSAFE_COUNT} unsafe uses (a reviewed change to "
-            f"scripts/ci/unsafe_policy.py), found {found}"
-        )
+    # Without an allowed module there is no exception for it, which is stricter still.
+    for module, expected in sorted(ALLOWED_MODULES.items()):
+        if (root / module).is_file() and found.get(module, 0) != expected:
+            raise ValueError(
+                f"{module} must have exactly {expected} unsafe uses (a reviewed change to "
+                f"scripts/ci/unsafe_policy.py), found {found.get(module, 0)}"
+            )
 
 
 if __name__ == "__main__":

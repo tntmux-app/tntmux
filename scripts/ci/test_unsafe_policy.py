@@ -157,6 +157,17 @@ class Fixtures(unittest.TestCase):
             "exactly",
         )
         self.refused({unsafe_policy.MODULE: "fn f() {}\n"}, "exactly")
+        # Every additional allowed module is held to its own pinned count too.
+        vt_module = "crates/tntmux-vt/src/vterm_sys.rs"
+        vt_count = unsafe_policy.ALLOWED_MODULES[vt_module]
+        vt_text = (
+            "#![allow(unsafe_code)]\n"
+            + "fn f() { unsafe { g() } }\n" * vt_count
+        )
+        unsafe_policy.check(self.repo({vt_module: vt_text}))
+        self.refused(
+            {vt_module: vt_text + "fn h() { unsafe { g() } }\n"}, "exactly"
+        )
         # Without the module there is no exception: stricter, so it passes, and its unsafe can't move.
         unsafe_policy.check(self.repo({unsafe_policy.MODULE: None}))
         self.refused(

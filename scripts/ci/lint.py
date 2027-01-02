@@ -455,7 +455,7 @@ def run_clippy():
             "--workspace",
             "--all-targets",
             "--features",
-            "tntmux-core/desktop-tools",
+            "tntmux-core/desktop-tools,tntmux-ffi/desktop",
             "--locked",
             "--message-format=json",
         ],
