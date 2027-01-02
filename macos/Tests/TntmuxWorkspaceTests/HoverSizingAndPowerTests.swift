@@ -5,12 +5,11 @@ import TntmuxWorkspace
 import XCTest
 
 final class HoverSizingAndPowerTests: XCTestCase {
-    func testBackgroundHoverTopMostDebouncePinHoldAndGraceRelease() {
+    func testBackgroundHoverTopMostDebounceYieldsWithoutReleasingAndReclaimsOnReturn() {
         var sm = HoverSizingStateMachine(
             policy: .hoverAndFocus,
             overrideMode: .followPolicy,
-            hoverDebounceMillis: 200,
-            releaseGraceSeconds: 10
+            hoverDebounceMillis: 200
         )
 
         // Covered background window never starts debounce or pins.
@@ -35,6 +34,7 @@ final class HoverSizingAndPowerTests: XCTestCase {
         XCTAssertEqual(sm.handle(.pointerExited, now: 1.1), [.cancelTimer])
         XCTAssertEqual(sm.state, .following)
         XCTAssertFalse(sm.isPinHeld)
+        XCTAssertFalse(sm.hasClaimedRemoteSize)
 
         // Sustained top-most hover acquires pin at t = 2.2s without stealing keyboard focus.
         XCTAssertEqual(
@@ -44,33 +44,32 @@ final class HoverSizingAndPowerTests: XCTestCase {
         XCTAssertEqual(sm.handle(.timerFired, now: 2.2), [.acquirePin])
         XCTAssertEqual(sm.state, .pinnedByHover)
         XCTAssertTrue(sm.isPinHeld)
+        XCTAssertTrue(sm.hasClaimedRemoteSize)
         XCTAssertFalse(sm.isKey)
 
-        // Leaving hover starts 10s release grace.
-        XCTAssertEqual(sm.handle(.pointerExited, now: 3.0), [.scheduleTimer(delaySeconds: 10.0)])
-        XCTAssertEqual(sm.state, .releaseGrace(deadlineSeconds: 13.0))
-
-        // Re-entering hover during grace cancels release with zero tmux commands.
-        XCTAssertEqual(
-            sm.handle(.pointerEntered(isTopMost: true, isInteractionSuppressed: false), now: 6.0),
-            [.cancelTimer]
-        )
-        XCTAssertEqual(sm.state, .pinnedByHover)
-        XCTAssertTrue(sm.isPinHeld)
-
-        // Exiting and letting 10s grace expire releases the pin cleanly.
-        XCTAssertEqual(sm.handle(.pointerExited, now: 7.0), [.scheduleTimer(delaySeconds: 10.0)])
-        XCTAssertEqual(sm.handle(.timerFired, now: 17.0), [.releasePin])
+        // Leaving hover yields immediately with ZERO timers and ZERO release commands so tmux
+        // keeps our size while still allowing another session to resize it.
+        XCTAssertEqual(sm.handle(.pointerExited, now: 3.0), [])
         XCTAssertEqual(sm.state, .following)
         XCTAssertFalse(sm.isPinHeld)
+        XCTAssertTrue(sm.hasClaimedRemoteSize)
+
+        // Returning hover later debounces and re-issues `.acquirePin` so any resize made by
+        // another session is reclaimed cleanly (while unchanged sizes are skipped by the model).
+        XCTAssertEqual(
+            sm.handle(.pointerEntered(isTopMost: true, isInteractionSuppressed: false), now: 15.0),
+            [.scheduleTimer(delaySeconds: 0.2)]
+        )
+        XCTAssertEqual(sm.handle(.timerFired, now: 15.2), [.acquirePin])
+        XCTAssertEqual(sm.state, .pinnedByHover)
+        XCTAssertTrue(sm.isPinHeld)
     }
 
-    func testHoverAndFocusHandoffPlusImmediateReleaseOnOcclusionSleepAndLock() {
+    func testHoverAndFocusHandoffYieldsOnHideAndReleasesOnSleepCloseOrQuit() {
         var sm = HoverSizingStateMachine(
             policy: .hoverAndFocus,
             overrideMode: .followPolicy,
-            hoverDebounceMillis: 200,
-            releaseGraceSeconds: 10
+            hoverDebounceMillis: 200
         )
 
         // Clicking window makes it key and pins immediately.
@@ -87,24 +86,41 @@ final class HoverSizingAndPowerTests: XCTestCase {
         XCTAssertEqual(sm.state, .pinnedByHover)
         XCTAssertTrue(sm.isPinHeld)
 
-        // Minimizing, occluding, display sleep, screen lock, system sleep, close, or quit
-        // release immediately with zero grace delay.
-        for immediateEvent in [
+        // Minimizing, occluding, display sleep, and screen lock yield without releasing remote
+        // tmux size (canceling any pending hover timer).
+        for yieldEvent in [
             HoverSizingEvent.windowMinimized,
             .windowOccluded,
             .displaySlept,
             .screenLocked,
-            .systemWillSleep,
+        ] {
+            var local = HoverSizingStateMachine(policy: .hoverAndFocus)
+            _ = local.handle(.windowBecameKey, now: 0)
+            XCTAssertTrue(local.isPinHeld)
+            XCTAssertTrue(local.hasClaimedRemoteSize)
+            XCTAssertEqual(local.handle(yieldEvent, now: 1), [], "Expected yield for \(yieldEvent)")
+            XCTAssertEqual(local.state, .following)
+            XCTAssertFalse(local.isPinHeld)
+            XCTAssertTrue(local.hasClaimedRemoteSize)
+        }
+
+        // System sleep, window close, and app quit release back to `window-size latest` even if
+        // the window had already yielded after hover/focus exited.
+        for releaseEvent in [
+            HoverSizingEvent.systemWillSleep,
             .windowClosed,
             .appWillTerminate,
         ] {
             var local = HoverSizingStateMachine(policy: .hoverAndFocus)
             _ = local.handle(.windowBecameKey, now: 0)
-            XCTAssertTrue(local.isPinHeld)
-            let cmds = local.handle(immediateEvent, now: 1)
-            XCTAssertEqual(cmds, [.releasePin], "Expected immediate release for \(immediateEvent)")
+            XCTAssertEqual(local.handle(.windowResignedKey, now: 1), [])
+            XCTAssertFalse(local.isPinHeld)
+            XCTAssertTrue(local.hasClaimedRemoteSize)
+            let cmds = local.handle(releaseEvent, now: 2)
+            XCTAssertEqual(cmds, [.releasePin], "Expected release for \(releaseEvent)")
             XCTAssertEqual(local.state, .following)
             XCTAssertFalse(local.isPinHeld)
+            XCTAssertFalse(local.hasClaimedRemoteSize)
         }
 
         // Occlusion exposed while pointer is already inside top-most window starts hover debounce.
@@ -122,6 +138,24 @@ final class HoverSizingAndPowerTests: XCTestCase {
             [.scheduleTimer(delaySeconds: 0.2)]
         )
         XCTAssertEqual(exposed.handle(.timerFired, now: 1.2), [.acquirePin])
+
+        // Waking while occluded with `isKey == true` re-acquires immediately once exposed.
+        var wakeExposed = HoverSizingStateMachine(policy: .hoverAndFocus, hoverDebounceMillis: 200)
+        XCTAssertEqual(wakeExposed.handle(.systemDidWake(isVisible: false, isKey: true), now: 0), [])
+        XCTAssertFalse(wakeExposed.isPinHeld)
+        XCTAssertEqual(
+            wakeExposed.handle(
+                .occlusionExposed(
+                    pointerInside: false,
+                    isTopMost: false,
+                    isInteractionSuppressed: false
+                ),
+                now: 1.0
+            ),
+            [.acquirePin]
+        )
+        XCTAssertEqual(wakeExposed.state, .pinnedByFocus)
+        XCTAssertTrue(wakeExposed.isPinHeld)
     }
 
     func testPolicyModesAndPerWindowOverrides() {
@@ -135,13 +169,15 @@ final class HoverSizingAndPowerTests: XCTestCase {
         XCTAssertEqual(focusOnly.handle(.windowBecameKey, now: 1), [.acquirePin])
         XCTAssertEqual(focusOnly.state, .pinnedByFocus)
 
-        // Always-pinned holds while visible, releases on occlusion, re-acquires when exposed.
+        // Always-pinned yields on occlusion without releasing, then re-acquires when exposed.
         var always = HoverSizingStateMachine(policy: .alwaysPinned)
         XCTAssertEqual(
             always.handle(.policyChanged(.alwaysPinned), now: 0),
             [.acquirePin]
         )
-        XCTAssertEqual(always.handle(.windowOccluded, now: 1), [.releasePin])
+        XCTAssertEqual(always.handle(.windowOccluded, now: 1), [])
+        XCTAssertFalse(always.isPinHeld)
+        XCTAssertTrue(always.hasClaimedRemoteSize)
         XCTAssertEqual(
             always.handle(
                 .occlusionExposed(
@@ -154,15 +190,21 @@ final class HoverSizingAndPowerTests: XCTestCase {
             [.acquirePin]
         )
 
-        // Per-window "Follow window size" override immediately releases and blocks key/hover pins.
+        // Per-window "Follow window size" override releases back to `window-size latest` and
+        // blocks key/hover pins, even when triggered after yielding.
+        XCTAssertEqual(always.handle(.windowOccluded, now: 2.5), [])
         XCTAssertEqual(always.handle(.overrideChanged(.followWindowSize), now: 3), [.releasePin])
+        XCTAssertFalse(always.hasClaimedRemoteSize)
         XCTAssertEqual(always.handle(.windowBecameKey, now: 4), [])
         XCTAssertFalse(always.isPinHeld)
 
-        // Per-window "Fit to window" override pins immediately even under Focus-only policy.
-        XCTAssertEqual(focusOnly.handle(.windowResignedKey, now: 2), [.scheduleTimer(delaySeconds: 10)])
-        XCTAssertEqual(focusOnly.handle(.timerFired, now: 12), [.releasePin])
-        XCTAssertEqual(focusOnly.handle(.overrideChanged(.fitToWindow), now: 13), [.acquirePin])
+        // Resigning key under Focus-only yields with zero timers/commands; "Fit to window"
+        // re-acquires immediately.
+        XCTAssertEqual(focusOnly.handle(.windowResignedKey, now: 2), [])
+        XCTAssertEqual(focusOnly.state, .following)
+        XCTAssertFalse(focusOnly.isPinHeld)
+        XCTAssertTrue(focusOnly.hasClaimedRemoteSize)
+        XCTAssertEqual(focusOnly.handle(.overrideChanged(.fitToWindow), now: 3), [.acquirePin])
         XCTAssertTrue(focusOnly.isPinHeld)
     }
 

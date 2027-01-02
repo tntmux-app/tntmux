@@ -75,8 +75,7 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         self.hoverSizing = HoverSizingStateMachine(
             policy: preferences.sizingPolicy,
             overrideMode: .followPolicy,
-            hoverDebounceMillis: preferences.hoverDebounceMillis,
-            releaseGraceSeconds: preferences.releaseGraceSeconds
+            hoverDebounceMillis: preferences.hoverDebounceMillis
         )
         self.model = SessionWindowModel(
             coreService: coreService,
@@ -209,7 +208,6 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     public func applyPreferences(_ preferences: AppPreferences) {
         terminalView.preferences = preferences
         hoverSizing.hoverDebounceSeconds = max(0, Double(preferences.hoverDebounceMillis) / 1000.0)
-        hoverSizing.releaseGraceSeconds = max(0, Double(preferences.releaseGraceSeconds))
         driveHoverSizing(.policyChanged(preferences.sizingPolicy))
         syncRendererPresentation()
     }
@@ -384,7 +382,11 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     }
 
     private func driveHoverSizing(_ event: HoverSizingEvent) {
+        let wasPinHeld = hoverSizing.isPinHeld
         let commands = hoverSizing.handle(event, now: CACurrentMediaTime())
+        if wasPinHeld && !hoverSizing.isPinHeld {
+            model.cancelPendingWindowResize()
+        }
         for command in commands {
             switch command {
             case .acquirePin:
@@ -531,9 +533,9 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     /// Reconciles live session pin and occlusion state once an async connect reaches `.live`,
     /// closing any window where hover/focus/occlusion changed while SSH connect was in flight.
     private func reconcileLiveStateWithMachines() {
-        if hoverSizing.isPinHeld && !model.holdsWindowSize {
+        if hoverSizing.isPinHeld {
             sendCurrentWindowGrid(acquire: true, debounced: false)
-        } else if !hoverSizing.isPinHeld && model.holdsWindowSize {
+        } else if !hoverSizing.hasClaimedRemoteSize && model.holdsWindowSize {
             model.releaseWindowSize()
         }
 

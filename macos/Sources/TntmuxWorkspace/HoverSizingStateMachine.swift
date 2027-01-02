@@ -13,11 +13,12 @@ public enum WindowSizingOverride: String, Sendable, Equatable, Codable, CaseIter
 
 /// Active state of [`HoverSizingStateMachine`] (ADR 0010).
 public enum HoverSizingState: Sendable, Equatable {
+    /// Passively showing tmux's current size without releasing any previously set size or
+    /// blocking another session from resizing the window.
     case following
     case hoverDebounce(deadlineSeconds: Double)
     case pinnedByHover
     case pinnedByFocus
-    case releaseGrace(deadlineSeconds: Double)
 }
 
 /// Inputs driving [`HoverSizingStateMachine`].
@@ -50,31 +51,35 @@ public enum HoverSizingCommand: Sendable, Equatable {
 
 /// Pure, deterministic ADR 0010 hover-and-focus window sizing state machine.
 ///
-/// Uses an injectable monotonic timestamp (`now: Double`) with zero real sleeps or timers inside
-/// so unit tests exercise every hover, hit-test, focus, occlusion, sleep, screen-lock, policy, and
-/// override transition deterministically.
+/// Hovering or focusing a window resizes tmux to fit the window. Leaving hover, resigning key,
+/// minimizing, occluding, display sleep, or screen lock yields active sizing without sending
+/// `window-size latest`, so the window keeps its size when no other session is active while
+/// allowing another session to resize it and reclaiming on the next hover or focus. Explicit
+/// **Follow window size**, system sleep, window close, and app quit release back to
+/// `window-size latest`.
 public struct HoverSizingStateMachine: Sendable, Equatable {
     public private(set) var state: HoverSizingState = .following
     public private(set) var policy: WindowSizingPolicy
     public private(set) var overrideMode: WindowSizingOverride
     public var hoverDebounceSeconds: Double
-    public var releaseGraceSeconds: Double
 
     public private(set) var isVisible: Bool = true
     public private(set) var isKey: Bool = false
     public private(set) var isHovered: Bool = false
+    /// Whether this window is currently actively driving tmux size (hovered, key, or always-pinned).
     public private(set) var isPinHeld: Bool = false
+    /// Whether this window has claimed remote tmux size and has not yet released it with
+    /// `window-size latest`.
+    public private(set) var hasClaimedRemoteSize: Bool = false
 
     public init(
         policy: WindowSizingPolicy = .hoverAndFocus,
         overrideMode: WindowSizingOverride = .followPolicy,
-        hoverDebounceMillis: Int = 200,
-        releaseGraceSeconds: Int = 10
+        hoverDebounceMillis: Int = 200
     ) {
         self.policy = policy
         self.overrideMode = overrideMode
         self.hoverDebounceSeconds = max(0, Double(hoverDebounceMillis) / 1000.0)
-        self.releaseGraceSeconds = max(0, Double(releaseGraceSeconds))
     }
 
     /// Processes `event` at monotonic timestamp `now` and returns ordered side-effect commands.
@@ -84,22 +89,23 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
             guard isVisible, isTopMost, !isInteractionSuppressed else {
                 let wasHovered = isHovered
                 isHovered = false
-                return wasHovered ? evaluateHoverExited(now: now) : []
+                return wasHovered ? evaluateHoverExited() : []
             }
             isHovered = true
             return evaluateHoverEntered(now: now)
 
         case .pointerExited:
             isHovered = false
-            return evaluateHoverExited(now: now)
+            return evaluateHoverExited()
 
         case .occlusionExposed(let pointerInside, let isTopMost, let isInteractionSuppressed):
             isVisible = true
-            if overrideMode == .fitToWindow || (overrideMode == .followPolicy && policy == .alwaysPinned) {
-                isHovered = pointerInside && isTopMost && !isInteractionSuppressed
+            let validHover = pointerInside && isTopMost && !isInteractionSuppressed
+            if overrideMode != .followWindowSize && (shouldAlwaysPinWhileVisible || isKey) {
+                isHovered = validHover
                 return pinImmediately(as: isKey ? .pinnedByFocus : .pinnedByHover)
             }
-            if pointerInside && isTopMost && !isInteractionSuppressed {
+            if validHover {
                 isHovered = true
                 return evaluateHoverEntered(now: now)
             }
@@ -114,15 +120,20 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
 
         case .windowResignedKey:
             isKey = false
-            return evaluateFocusLost(now: now)
+            return evaluateFocusLost()
 
         case .windowMinimized, .windowOccluded:
             isVisible = false
             isKey = false
             isHovered = false
-            return releaseImmediately()
+            return yieldWithoutReleasing()
 
-        case .displaySlept, .screenLocked, .systemWillSleep:
+        case .displaySlept, .screenLocked:
+            isKey = false
+            isHovered = false
+            return yieldWithoutReleasing()
+
+        case .systemWillSleep:
             isKey = false
             isHovered = false
             return releaseImmediately()
@@ -165,16 +176,6 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
                 }
                 return pinImmediately(as: .pinnedByHover, cancelPendingTimer: false)
 
-            case .releaseGrace(let deadline):
-                guard now >= deadline else {
-                    return [.scheduleTimer(delaySeconds: deadline - now)]
-                }
-                if shouldHoldPinNow {
-                    state = isKey ? .pinnedByFocus : .pinnedByHover
-                    return []
-                }
-                return releaseImmediately(cancelPendingTimer: false)
-
             case .following, .pinnedByHover, .pinnedByFocus:
                 return []
             }
@@ -216,10 +217,6 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
         switch state {
         case .pinnedByFocus, .pinnedByHover:
             return []
-        case .releaseGrace:
-            // Returning hover during grace cancels the release with zero tmux traffic.
-            state = .pinnedByHover
-            return [.cancelTimer]
         case .hoverDebounce:
             return []
         case .following:
@@ -231,7 +228,7 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
         }
     }
 
-    private mutating func evaluateHoverExited(now: Double) -> [HoverSizingCommand] {
+    private mutating func evaluateHoverExited() -> [HoverSizingCommand] {
         switch state {
         case .hoverDebounce:
             // Sweeping pointer away before debounce cancels locally with zero tmux traffic.
@@ -242,21 +239,21 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
                 if isKey { state = .pinnedByFocus }
                 return []
             }
-            return enterReleaseGrace(now: now)
-        case .pinnedByFocus, .releaseGrace, .following:
+            return yieldWithoutReleasing()
+        case .pinnedByFocus, .following:
             return []
         }
     }
 
-    private mutating func evaluateFocusLost(now: Double) -> [HoverSizingCommand] {
+    private mutating func evaluateFocusLost() -> [HoverSizingCommand] {
         switch state {
         case .pinnedByFocus:
             if shouldHoldPinNow {
                 state = .pinnedByHover
                 return []
             }
-            return enterReleaseGrace(now: now)
-        case .pinnedByHover, .hoverDebounce, .releaseGrace, .following:
+            return yieldWithoutReleasing()
+        case .pinnedByHover, .hoverDebounce, .following:
             return []
         }
     }
@@ -266,7 +263,7 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
             return releaseImmediately()
         }
         if !isVisible {
-            return releaseImmediately()
+            return yieldWithoutReleasing()
         }
         if shouldAlwaysPinWhileVisible {
             return pinImmediately(as: isKey ? .pinnedByFocus : .pinnedByHover)
@@ -278,23 +275,12 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
             switch state {
             case .pinnedByHover, .pinnedByFocus:
                 return []
-            case .releaseGrace:
-                state = .pinnedByHover
-                return [.cancelTimer]
             case .following, .hoverDebounce:
                 return evaluateHoverEntered(now: now)
             }
         }
-        // Neither key nor allowed hover holds the pin.
-        switch state {
-        case .hoverDebounce:
-            state = .following
-            return [.cancelTimer]
-        case .pinnedByHover, .pinnedByFocus:
-            return enterReleaseGrace(now: now)
-        case .releaseGrace, .following:
-            return []
-        }
+        // Neither key nor allowed hover holds active sizing; yield without releasing tmux's size.
+        return yieldWithoutReleasing()
     }
 
     private mutating func pinImmediately(
@@ -302,49 +288,41 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
         cancelPendingTimer: Bool = true
     ) -> [HoverSizingCommand] {
         var commands: [HoverSizingCommand] = []
-        if cancelPendingTimer {
-            switch state {
-            case .hoverDebounce, .releaseGrace:
-                commands.append(.cancelTimer)
-            default:
-                break
-            }
+        if cancelPendingTimer, case .hoverDebounce = state {
+            commands.append(.cancelTimer)
         }
         state = target
         if !isPinHeld {
             isPinHeld = true
+            hasClaimedRemoteSize = true
             commands.append(.acquirePin)
         }
         return commands
     }
 
-    private mutating func enterReleaseGrace(now: Double) -> [HoverSizingCommand] {
-        guard isPinHeld else {
-            state = .following
-            return []
+    private mutating func yieldWithoutReleasing() -> [HoverSizingCommand] {
+        let cancel: [HoverSizingCommand]
+        if case .hoverDebounce = state {
+            cancel = [.cancelTimer]
+        } else {
+            cancel = []
         }
-        if releaseGraceSeconds <= 0 {
-            return releaseImmediately()
-        }
-        state = .releaseGrace(deadlineSeconds: now + releaseGraceSeconds)
-        return [.scheduleTimer(delaySeconds: releaseGraceSeconds)]
+        state = .following
+        isPinHeld = false
+        return cancel
     }
 
     private mutating func releaseImmediately(cancelPendingTimer: Bool = true)
         -> [HoverSizingCommand]
     {
         var commands: [HoverSizingCommand] = []
-        if cancelPendingTimer {
-            switch state {
-            case .hoverDebounce, .releaseGrace:
-                commands.append(.cancelTimer)
-            default:
-                break
-            }
+        if cancelPendingTimer, case .hoverDebounce = state {
+            commands.append(.cancelTimer)
         }
         state = .following
-        if isPinHeld {
-            isPinHeld = false
+        isPinHeld = false
+        if hasClaimedRemoteSize {
+            hasClaimedRemoteSize = false
             commands.append(.releasePin)
         }
         return commands
