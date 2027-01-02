@@ -1,9 +1,10 @@
 # macOS milestone plan
 
-This plan breaks the [macOS app design](design.md) into small, testable
-milestones. Each milestone lands as one or more focused pull requests with
-automated proofs and no regression to Android build times, tests, or performance
-([ADR 0007](../adr/0007-preserve-performance.md)).
+This plan tracks the milestones for TNTmux's [macOS app design](design.md).
+Milestones 1 through 7 are implemented as an alpha macOS target in `macos/` with
+automated Rust, SwiftPM, Metal renderer, and bundle packaging checks on macOS
+CI. Interactive hardware energy profiling (`powermetrics` / Instruments) and
+Developer ID notarized distribution remain before removing the alpha label.
 
 ## Milestones
 

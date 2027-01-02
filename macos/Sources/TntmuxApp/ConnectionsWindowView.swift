@@ -112,6 +112,25 @@ final class ConnectionsManagerViewModel: ObservableObject {
         }
     }
 
+    /// Replaces the host catalog after a backup import, clearing stale selection and sheets when
+    /// requested or when the selected host no longer exists.
+    func applyImportedHosts(_ hosts: [SavedHost], resetSelection: Bool) {
+        savedHosts = hosts
+        if resetSelection || !hosts.contains(where: { $0.id == selectedHost?.id }) {
+            selectedHost = nil
+            sessions = []
+            isLoadingSessions = false
+            trustPrompt = nil
+            passwordPromptHost = nil
+            editingHost = nil
+            errorMessage = nil
+        } else if let currentId = selectedHost?.id,
+            let updated = hosts.first(where: { $0.id == currentId })
+        {
+            selectedHost = updated
+        }
+    }
+
     func createSession(named name: String) {
         guard let host = selectedHost else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -360,18 +360,20 @@ def main():
                 " run scripts/macos/gen-bindings.sh first"
             )
 
-    run(
-        [
-            "swift",
-            "build",
-            "--package-path",
-            "macos",
-            "-c",
-            swift_config,
-            "--product",
-            "TNTmux",
-        ]
-    )
+    build_swift_cmd = [
+        "swift",
+        "build",
+        "--package-path",
+        "macos",
+        "-c",
+        swift_config,
+        "--product",
+        "TNTmux",
+    ]
+    if release:
+        # Preserve DWARF line tables so dsymutil produces complete Swift + Rust .dSYM bundles.
+        build_swift_cmd.extend(["-Xswiftc", "-g"])
+    run(build_swift_cmd)
     bin_dir = Path(
         run(
             [

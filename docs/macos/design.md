@@ -1,9 +1,8 @@
 # macOS app design
 
-This document specifies the proposed architecture, behavior, performance
-invariants, and open source boundaries for TNTmux's macOS build target (not yet
-implemented in the repository). It accompanies
-[ADR 0009](../adr/0009-macos-app-architecture.md),
+This document specifies the architecture, behavior, performance invariants, and
+open source boundaries for TNTmux's alpha macOS build target implemented under
+`macos/`. It accompanies [ADR 0009](../adr/0009-macos-app-architecture.md),
 [ADR 0010](../adr/0010-macos-hover-window-sizing.md), and the
 [macOS milestone plan](plan.md).
 

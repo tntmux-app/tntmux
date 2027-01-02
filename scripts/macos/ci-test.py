@@ -17,6 +17,14 @@ def run(command):
 
 
 def main():
+    run(
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "scripts/macos/test_upload_sentry_symbols.py",
+        ]
+    )
     run(["cargo", "test", "--locked", "-p", "tntmux-vt"])
     run(
         [
@@ -62,6 +70,43 @@ def main():
                     raise SystemExit(
                         f"ci-test.py: missing bundle artifact {required}"
                     )
+
+            pkg_dir = ROOT / "target/macos-ci-pkg"
+            run(
+                [
+                    sys.executable,
+                    "scripts/macos/package-release.py",
+                    "--dev",
+                    "--skip-rust",
+                    "--skip-dmg",
+                    "--output-dir",
+                    pkg_dir,
+                ]
+            )
+            version = plist["CFBundleShortVersionString"]
+            dsym_zip = pkg_dir / f"tntmux-macos-dev-{version}-dsym.zip"
+            app_zip = pkg_dir / f"tntmux-macos-dev-{version}-arm64.zip"
+            sums = pkg_dir / "SHA256SUMS.txt"
+            for required in (dsym_zip, app_zip, sums):
+                if not required.is_file():
+                    raise SystemExit(
+                        f"ci-test.py: missing packaged artifact {required}"
+                    )
+            # Validate the real Mach-O dSYM zip using the Sentry symbol upload validator.
+            run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import importlib.util, sys; "
+                        "s = importlib.util.spec_from_file_location('m', 'scripts/macos/upload-sentry-symbols.py'); "
+                        "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+                        "res = m.validate_dsym_zip(sys.argv[1]); "
+                        "assert len(res) >= 1, res"
+                    ),
+                    dsym_zip,
+                ]
+            )
 
 
 if __name__ == "__main__":
