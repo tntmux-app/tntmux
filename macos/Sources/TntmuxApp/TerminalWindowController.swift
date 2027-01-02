@@ -93,6 +93,11 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
             fontSizePoints: resolvedFont
         )
         self.bannerHost = NSHostingView(rootView: TerminalBannerView.empty)
+        // Auto Layout constrains the banner to the window width and explicit height, so disable
+        // SwiftUI size propagation; otherwise EmptyView's zero max size collapses the window width
+        // to zero.
+        self.bannerHost.sizingOptions = []
+        self.bannerHost.isHidden = true
         self.bannerHeightConstraint = bannerHost.heightAnchor.constraint(equalToConstant: 0)
 
         let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -102,6 +107,10 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
             styleMask: styleMask,
             backing: .buffered,
             defer: false
+        )
+        window.minSize = NSSize(
+            width: ScreenFrameClamping.minWidth,
+            height: ScreenFrameClamping.minHeight
         )
         window.setFrame(frame, display: false)
         window.tabbingMode = .disallowed
@@ -171,6 +180,7 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     /// Pass `activateKey: false` when restoring background windows on launch so unfocused restored
     /// windows attach passively in `.following` without stealing tmux size from another client.
     public func showAndConnect(activateKey: Bool = true) {
+        window?.layoutIfNeeded()
         if activateKey {
             showWindow(nil)
             window?.makeKeyAndOrderFront(nil)
@@ -178,7 +188,6 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         } else {
             window?.orderFront(nil)
         }
-        window?.layoutIfNeeded()
 
         if !isCurrentlyVisible {
             driveHoverSizing(.windowOccluded)
@@ -542,80 +551,100 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         onWindowGeometryOrIdentityChanged?()
     }
 
+    private func setBanner(_ view: TerminalBannerView, height: CGFloat) {
+        let heightChanged = bannerHeightConstraint.constant != height
+        bannerHost.rootView = view
+        bannerHeightConstraint.constant = height
+        bannerHost.isHidden = height <= 0
+        if heightChanged {
+            window?.layoutIfNeeded()
+        }
+    }
+
     private func refreshBanner() {
         if model.hasPausedPanes {
-            bannerHost.rootView = TerminalBannerView(
-                kind: .throttled,
-                message: "Pane output throttled by tmux flow control",
-                primaryTitle: "Resume",
-                secondaryTitle: "Refresh",
-                onPrimary: { [weak self] in self?.model.resumePausedPanes() },
-                onSecondary: { [weak self] in self?.model.refreshPausedPanes() }
+            setBanner(
+                TerminalBannerView(
+                    kind: .throttled,
+                    message: "Pane output throttled by tmux flow control",
+                    primaryTitle: "Resume",
+                    secondaryTitle: "Refresh",
+                    onPrimary: { [weak self] in self?.model.resumePausedPanes() },
+                    onSecondary: { [weak self] in self?.model.refreshPausedPanes() }
+                ),
+                height: 32
             )
-            bannerHeightConstraint.constant = 32
             return
         }
 
         switch model.connectionState {
         case .live:
-            bannerHost.rootView = .empty
-            bannerHeightConstraint.constant = 0
+            setBanner(.empty, height: 0)
         case .connecting:
-            bannerHost.rootView = TerminalBannerView(
-                kind: .info,
-                message: "Connecting to \(model.host.displayName)…",
-                primaryTitle: nil,
-                secondaryTitle: nil,
-                onPrimary: nil,
-                onSecondary: nil
+            setBanner(
+                TerminalBannerView(
+                    kind: .info,
+                    message: "Connecting to \(model.host.displayName)…",
+                    primaryTitle: nil,
+                    secondaryTitle: nil,
+                    onPrimary: nil,
+                    onSecondary: nil
+                ),
+                height: 28
             )
-            bannerHeightConstraint.constant = 28
         case .error(let msg):
-            bannerHost.rootView = TerminalBannerView(
-                kind: .error,
-                message: msg,
-                primaryTitle: "Reconnect",
-                secondaryTitle: nil,
-                onPrimary: { [weak self] in self?.showAndConnect() },
-                onSecondary: nil
+            setBanner(
+                TerminalBannerView(
+                    kind: .error,
+                    message: msg,
+                    primaryTitle: "Reconnect",
+                    secondaryTitle: nil,
+                    onPrimary: { [weak self] in self?.showAndConnect() },
+                    onSecondary: nil
+                ),
+                height: 34
             )
-            bannerHeightConstraint.constant = 34
         case .closed(let msg):
-            bannerHost.rootView = TerminalBannerView(
-                kind: .info,
-                message: msg,
-                primaryTitle: "Reconnect",
-                secondaryTitle: nil,
-                onPrimary: { [weak self] in self?.showAndConnect() },
-                onSecondary: nil
+            setBanner(
+                TerminalBannerView(
+                    kind: .info,
+                    message: msg,
+                    primaryTitle: "Reconnect",
+                    secondaryTitle: nil,
+                    onPrimary: { [weak self] in self?.showAndConnect() },
+                    onSecondary: nil
+                ),
+                height: 34
             )
-            bannerHeightConstraint.constant = 34
         case .trustRequired:
-            bannerHost.rootView = TerminalBannerView(
-                kind: .error,
-                message: "SSH host key verification required",
-                primaryTitle: nil,
-                secondaryTitle: nil,
-                onPrimary: nil,
-                onSecondary: nil
+            setBanner(
+                TerminalBannerView(
+                    kind: .error,
+                    message: "SSH host key verification required",
+                    primaryTitle: nil,
+                    secondaryTitle: nil,
+                    onPrimary: nil,
+                    onSecondary: nil
+                ),
+                height: 32
             )
-            bannerHeightConstraint.constant = 32
         case .passwordRequired:
-            bannerHost.rootView = TerminalBannerView(
-                kind: .info,
-                message: "SSH password required",
-                primaryTitle: "Enter Password",
-                secondaryTitle: nil,
-                onPrimary: { [weak self] in
-                    guard let self else { return }
-                    self.presentPasswordSheet(for: self.model.host)
-                },
-                onSecondary: nil
+            setBanner(
+                TerminalBannerView(
+                    kind: .info,
+                    message: "SSH password required",
+                    primaryTitle: "Enter Password",
+                    secondaryTitle: nil,
+                    onPrimary: { [weak self] in
+                        guard let self else { return }
+                        self.presentPasswordSheet(for: self.model.host)
+                    },
+                    onSecondary: nil
+                ),
+                height: 32
             )
-            bannerHeightConstraint.constant = 32
         case .disconnected:
-            bannerHost.rootView = .empty
-            bannerHeightConstraint.constant = 0
+            setBanner(.empty, height: 0)
         }
     }
 
