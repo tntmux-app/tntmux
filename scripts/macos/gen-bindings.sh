@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gen-bindings.sh — builds desktop libtntmux_ffi.a and generates Swift UniFFI bindings under
-# target/uniffi-swift/ (untracked build products, never committed).
+# target/uniffi-swift/ and macos/Generated/ (both untracked build products, never committed).
 #
 # Usage: scripts/macos/gen-bindings.sh [--release] [--target <triple>]
 
@@ -38,6 +38,7 @@ done
 
 TARGET_DIR="${CARGO_TARGET_DIR:-$SRC_ROOT/target}"
 OUT_DIR="$SRC_ROOT/target/uniffi-swift"
+MACOS_GEN_DIR="$SRC_ROOT/macos/Generated"
 PROFILE_DIR="debug"
 if [ "$PROFILE" = "release" ]; then
   PROFILE_DIR="release"
@@ -74,8 +75,9 @@ mkdir -p "$OUT_DIR/include"
 # Stage the C header and standard module.modulemap name for SwiftPM C-target consumption.
 HEADERS=("$OUT_DIR"/*FFI.h)
 MODULEMAPS=("$OUT_DIR"/*FFI.modulemap)
-if [ "${#HEADERS[@]}" -eq 0 ] || [ "${#MODULEMAPS[@]}" -ne 1 ]; then
-  echo "gen-bindings.sh: expected FFI header(s) and 1 modulemap in $OUT_DIR" >&2
+SWIFT_FILES=("$OUT_DIR"/*.swift)
+if [ "${#HEADERS[@]}" -eq 0 ] || [ "${#MODULEMAPS[@]}" -ne 1 ] || [ "${#SWIFT_FILES[@]}" -eq 0 ]; then
+  echo "gen-bindings.sh: expected Swift sources, FFI header(s), and 1 modulemap in $OUT_DIR" >&2
   exit 1
 fi
 cp "${HEADERS[@]}" "$OUT_DIR/include/"
@@ -86,6 +88,23 @@ with open(sys.argv[1], "w", encoding="utf-8") as f:
     json.dump({"static_library": str(pathlib.Path(sys.argv[2]).resolve()), "profile": sys.argv[3], "target": sys.argv[4]}, f, indent=2)
     f.write("\n")' \
   "$OUT_DIR/.tntmux-library.json" "$STATIC_LIB" "$PROFILE" "$TARGET"
+
+# Mirror untracked build outputs inside macos/Generated/ so SwiftPM targets stay self-contained
+# without committing generated code or escaping the package root.
+if [ -d "$SRC_ROOT/macos" ]; then
+  STAGE_DIR=$(mktemp -d "$SRC_ROOT/macos/.Generated.tmp.XXXXXX")
+  trap 'rm -rf "$STAGE_DIR"' EXIT
+  mkdir -p "$STAGE_DIR/CTntmuxFFI/include" "$STAGE_DIR/TntmuxFFI" "$STAGE_DIR/lib"
+  cp "${HEADERS[@]}" "$STAGE_DIR/CTntmuxFFI/include/"
+  cp "${MODULEMAPS[0]}" "$STAGE_DIR/CTntmuxFFI/include/module.modulemap"
+  printf '/* Empty translation unit so SwiftPM compiles CTntmuxFFI cleanly. */\n' \
+    >"$STAGE_DIR/CTntmuxFFI/shim.c"
+  cp "${SWIFT_FILES[@]}" "$STAGE_DIR/TntmuxFFI/"
+  cp "$STATIC_LIB" "$STAGE_DIR/lib/libtntmux_ffi.a"
+  rm -rf "$MACOS_GEN_DIR"
+  mv "$STAGE_DIR" "$MACOS_GEN_DIR"
+  trap - EXIT
+fi
 
 echo "gen-bindings.sh: Swift bindings in $OUT_DIR"
 find "$OUT_DIR" -maxdepth 2 -type f | sort | sed 's/^/  /'
