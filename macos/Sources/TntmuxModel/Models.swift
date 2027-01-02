@@ -207,4 +207,30 @@ public struct AppPreferences: Sendable, Equatable, Codable {
         self.rightOptionBehavior = rightOptionBehavior
         self.autoSendCrashReports = autoSendCrashReports
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case sizingPolicy, hoverDebounceMillis, releaseGraceSeconds
+        case capUnfocusedOutputTo30Fps, defaultFontSizePoints
+        case leftOptionBehavior, rightOptionBehavior, autoSendCrashReports
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sizingPolicy =
+            try c.decodeIfPresent(WindowSizingPolicy.self, forKey: .sizingPolicy) ?? .hoverAndFocus
+        hoverDebounceMillis =
+            try c.decodeIfPresent(Int.self, forKey: .hoverDebounceMillis) ?? 200
+        releaseGraceSeconds =
+            try c.decodeIfPresent(Int.self, forKey: .releaseGraceSeconds) ?? 10
+        capUnfocusedOutputTo30Fps =
+            try c.decodeIfPresent(Bool.self, forKey: .capUnfocusedOutputTo30Fps) ?? true
+        defaultFontSizePoints =
+            try c.decodeIfPresent(Double.self, forKey: .defaultFontSizePoints) ?? 13.0
+        leftOptionBehavior =
+            try c.decodeIfPresent(OptionKeyBehavior.self, forKey: .leftOptionBehavior) ?? .meta
+        rightOptionBehavior =
+            try c.decodeIfPresent(OptionKeyBehavior.self, forKey: .rightOptionBehavior) ?? .macOS
+        autoSendCrashReports =
+            try c.decodeIfPresent(Bool.self, forKey: .autoSendCrashReports) ?? false
+    }
 }

@@ -24,6 +24,8 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
     }
 
     public var onRequestFontMetricsChanged: (() -> Void)?
+    public var onPointerHoverEntered: ((_ isTopMost: Bool, _ isSuppressed: Bool) -> Void)?
+    public var onPointerHoverExited: (() -> Void)?
 
     private var markedTextStorage: String = ""
     private var markedSelectedRange: NSRange = NSRange(location: NSNotFound, length: 0)
@@ -39,9 +41,15 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
     private var dividerSentCells: Int32 = 0
 
     private var scrollWheelAccumulatorY: CGFloat = 0
+    private var hoverTrackingArea: NSTrackingArea?
     private var mouseMoveTrackingArea: NSTrackingArea?
     private var isWindowVisible: Bool = true
     private var isPointerHovered: Bool = false
+
+    public var isDraggingAnyGesture: Bool {
+        draggingDivider != nil || selectingPaneId != nil || remotePrimaryPressedPaneId != nil
+            || !remoteSecondaryPressedPaneByButton.isEmpty
+    }
 
     public init(
         model: SessionWindowModel,
@@ -97,6 +105,7 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
         super.viewDidMoveToWindow()
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
         metalHost?.updateDrawableSize(bounds.size, backingScale: scale)
+        installBackgroundHoverTrackingArea()
         updateWindowPresentationState(
             isVisible: isWindowVisible,
             isKey: window?.isKeyWindow ?? false,
@@ -120,6 +129,34 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
         refreshMouseMovedTrackingArea()
     }
 
+    /// Evaluates whether the pointer is currently inside this view and this window is top-most
+    /// under the pointer with no modal sheet, menu, or active drag suppressing hover claims.
+    public func evaluatePointerHoverState() -> (
+        pointerInside: Bool, isTopMost: Bool, isSuppressed: Bool
+    ) {
+        guard let window else { return (false, false, true) }
+        let screenPoint = NSEvent.mouseLocation
+        let windowPoint = window.convertPoint(fromScreen: screenPoint)
+        let localPoint = convert(windowPoint, from: nil)
+        let pointerInside = bounds.contains(localPoint)
+        let topWindowNumber = NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0)
+        let isTopMost = topWindowNumber == window.windowNumber
+        let isSuppressed =
+            window.attachedSheet != nil || NSApp.modalWindow != nil || isDraggingAnyGesture
+            || NSEvent.pressedMouseButtons != 0
+            || RunLoop.current.currentMode == .eventTracking
+        return (pointerInside, isTopMost, isSuppressed)
+    }
+
+    public override func mouseEntered(with event: NSEvent) {
+        let status = evaluatePointerHoverState()
+        onPointerHoverEntered?(status.isTopMost, status.isSuppressed)
+    }
+
+    public override func mouseExited(with event: NSEvent) {
+        onPointerHoverExited?()
+    }
+
     public func updateFontSize(_ points: CGFloat) {
         metalHost?.updateFontSize(points)
         syncLayoutToRenderer()
@@ -127,11 +164,33 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
     }
 
     public func teardown() {
+        if let hoverArea = hoverTrackingArea {
+            removeTrackingArea(hoverArea)
+            hoverTrackingArea = nil
+        }
         if let area = mouseMoveTrackingArea {
             removeTrackingArea(area)
             mouseMoveTrackingArea = nil
         }
         metalHost?.teardown()
+    }
+
+    /// Installs the ADR 0010 background pointer enter/exit tracking area (`.mouseEnteredAndExited`,
+    /// `.activeAlways`, `.inVisibleRect` — never `.mouseMoved` in background).
+    private func installBackgroundHoverTrackingArea() {
+        if let existing = hoverTrackingArea {
+            removeTrackingArea(existing)
+            hoverTrackingArea = nil
+        }
+        guard window != nil else { return }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        hoverTrackingArea = area
     }
 
     // MARK: - Keyboard & IME (`NSTextInputClient`)

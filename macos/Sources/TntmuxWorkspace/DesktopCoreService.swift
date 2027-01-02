@@ -42,6 +42,17 @@ public final class DesktopCoreService: Sendable {
         return try parseSshConfig(path: paths.userSshConfigFile.path, homeDir: home.path)
     }
 
+    /// Installs the credential source used by `RusshTransport` during SSH authentication.
+    public func setCredentialSource(_ source: CredentialSource) {
+        core.setCredentialSource(source: source)
+    }
+
+    /// Suspends every active session and SSH connection (for example on macOS system sleep) while
+    /// keeping the core usable for fast reconnection after wake.
+    public func suspend() throws {
+        try core.suspend()
+    }
+
     /// Cleanly drains every session and stops the Rust runtime.
     public func shutdown() {
         core.shutdown()
