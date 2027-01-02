@@ -14,3 +14,5 @@ behavior. Git keeps the wording and order of earlier versions.
 | [0006](0006-keep-keyboard-policy-in-app-code.md)     | Keyboard model, termlib, and plugins |
 | [0007](0007-preserve-performance.md)                 | Performance and battery              |
 | [0008](0008-accept-remote-clipboard-writes.md)       | Remote clipboard writes              |
+| [0009](0009-macos-app-architecture.md)               | macOS app architecture (Proposed)    |
+| [0010](0010-macos-hover-window-sizing.md)            | macOS hover window sizing (Proposed) |

@@ -21,6 +21,7 @@
 (?-i)Compose
 (?-i)Continue output
 (?-i)Copilot CLI
+(?-i)CoreText
 (?-i)Ctrl
 (?-i)DNS
 (?-i)DSA
@@ -76,6 +77,8 @@
 (?-i)Show password
 (?-i)Skia
 (?-i)Status: Accepted
+(?-i)Status: Proposed
+(?-i)SwiftPM
 (?-i)TCP
 (?-i)TNTmux
 (?-i)Tailscale
