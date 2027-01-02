@@ -28,6 +28,7 @@ async fn connection_pool_single_flights_and_keys_full_host_identity() {
         key_id: Some("key".into()),
         allow_device_key: false,
         password_id: None,
+        identity_agent: None,
     };
     let (first, second, third) = tokio::join!(
         pool.get(&host, &permit),
@@ -43,6 +44,11 @@ async fn connection_pool_single_flights_and_keys_full_host_identity() {
     permitted.allow_device_key = true;
     let keyed = pool.get(&permitted, &permit).await.unwrap();
     assert!(!Arc::ptr_eq(&first, &keyed));
+
+    let mut custom_agent = host.clone();
+    custom_agent.identity_agent = Some("/tmp/agent.sock".into());
+    let agent_conn = pool.get(&custom_agent, &permit).await.unwrap();
+    assert!(!Arc::ptr_eq(&first, &agent_conn));
     assert!(Arc::ptr_eq(
         &keyed,
         &pool.get(&permitted, &permit).await.unwrap()
@@ -56,20 +62,20 @@ async fn connection_pool_single_flights_and_keys_full_host_identity() {
         &first_saved,
         &pool.get(&saved, &permit).await.unwrap()
     ));
-    assert_eq!(transport.connects.load(Ordering::SeqCst), 4);
+    assert_eq!(transport.connects.load(Ordering::SeqCst), 5);
 
     let mut other_user = host.clone();
     other_user.user = Some("two".into());
     let other = pool.get(&other_user, &permit).await.unwrap();
     assert!(!Arc::ptr_eq(&first, &other));
-    assert_eq!(transport.connects.load(Ordering::SeqCst), 5);
+    assert_eq!(transport.connects.load(Ordering::SeqCst), 6);
 
     // Another of the app's keys is another connection.
     let mut other_key = host.clone();
     other_key.key_id = Some("other-key".into());
     let other = pool.get(&other_key, &permit).await.unwrap();
     assert!(!Arc::ptr_eq(&first, &other));
-    assert_eq!(transport.connects.load(Ordering::SeqCst), 6);
+    assert_eq!(transport.connects.load(Ordering::SeqCst), 7);
 }
 
 #[tokio::test]

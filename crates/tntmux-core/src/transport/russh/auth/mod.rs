@@ -6,6 +6,7 @@ mod signing;
 mod signing_tests;
 
 use std::ffi::OsStr;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,6 +37,26 @@ pub(super) enum PlannedMethod {
     DeviceKey,
     /// The saved password's id.
     Password(String),
+}
+
+/// Resolves the SSH agent socket path from a host's optional `identity_agent` setting and
+/// `SSH_AUTH_SOCK`. `"none"` disables agent auth; `"SSH_AUTH_SOCK"` or unset falls back to the
+/// environment socket.
+pub(super) fn resolve_agent_socket(
+    identity_agent: Option<&str>,
+    env_sock: Option<&OsStr>,
+) -> Option<PathBuf> {
+    let from_env = || env_sock.filter(|s| !s.is_empty()).map(PathBuf::from);
+    let Some(raw) = identity_agent.map(str::trim).filter(|s| !s.is_empty()) else {
+        return from_env();
+    };
+    if raw.eq_ignore_ascii_case("none") {
+        return None;
+    }
+    if raw.eq_ignore_ascii_case("SSH_AUTH_SOCK") {
+        return from_env();
+    }
+    Some(PathBuf::from(raw))
 }
 
 /// The pure plan: `none` always first (Tailscale SSH authorizes by
@@ -206,6 +227,8 @@ pub(super) struct RusshAuthDriver<'a> {
     /// The connect's silence clock: agent work is local, not server silence.
     pub(super) clock: Arc<HandshakeClock>,
     pub(super) credentials: Option<&'a dyn Credentials>,
+    /// Explicit Unix socket path for `IdentityAgent` (or `SSH_AUTH_SOCK`).
+    pub(super) agent_sock: Option<PathBuf>,
 }
 
 impl RusshAuthDriver<'_> {
@@ -250,7 +273,7 @@ impl AuthDriver for RusshAuthDriver<'_> {
     async fn try_agent(&mut self) -> (bool, usize) {
         self.clock.requesting();
         let local = self.clock.local();
-        let Ok(mut agent) = AgentClient::connect_env().await else {
+        let Ok(mut agent) = connect_agent(self.agent_sock.as_deref()).await else {
             return (false, 0);
         };
         let identities = agent.request_identities().await.unwrap_or_default();
@@ -347,6 +370,24 @@ impl AuthDriver for RusshAuthDriver<'_> {
         );
         self.settle(ok).await
     }
+}
+
+#[cfg(unix)]
+async fn connect_agent(
+    socket: Option<&std::path::Path>,
+) -> Result<AgentClient<tokio::net::UnixStream>, russh::keys::Error> {
+    if let Some(path) = socket {
+        AgentClient::connect_uds(path).await
+    } else {
+        AgentClient::connect_env().await
+    }
+}
+
+#[cfg(not(unix))]
+async fn connect_agent(
+    _socket: Option<&std::path::Path>,
+) -> Result<AgentClient<tokio::io::DuplexStream>, russh::keys::Error> {
+    AgentClient::connect_env().await
 }
 
 pub(super) fn local_signing_algorithm_allowed(algorithm: russh::keys::Algorithm) -> bool {

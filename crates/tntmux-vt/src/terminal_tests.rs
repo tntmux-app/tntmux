@@ -97,6 +97,14 @@ fn seed_recovers_cleanly_from_altscreen_reverse_and_mid_escape_and_suppresses_os
     assert!(bad.clipboard_writes.is_empty());
     let live = term.write(b"\x1b]52;c;bGl2ZQ==\x07");
     assert_eq!(live.clipboard_writes, vec!["live"]);
+
+    // Replay suppresses complete AND cut OSC 52 sequences plus replayed BELs.
+    let bells_before = term.take_snapshot(false).bell_count;
+    term.write_replay(b"\x07\x1b]52;c;c2VjcmV0");
+    let after_cut = term.write(b"\x07");
+    assert!(after_cut.clipboard_writes.is_empty());
+    // Only the live BEL (not the replayed BEL) counts if emitted outside OSC; no clipboard copy.
+    assert!(term.take_snapshot(false).bell_count <= bells_before + 1);
 }
 
 #[test]

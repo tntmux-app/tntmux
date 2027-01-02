@@ -56,6 +56,8 @@
 
 mod core;
 mod credentials;
+#[cfg(feature = "desktop")]
+mod desktop;
 mod diagnostics;
 mod errors;
 mod events;
@@ -64,11 +66,16 @@ mod raw_output;
 mod records;
 mod runtime;
 mod session;
+#[cfg(feature = "desktop")]
+mod vt_lease;
 
 #[cfg(test)]
 mod core_tests;
 #[cfg(test)]
 mod credentials_tests;
+#[cfg(feature = "desktop")]
+#[cfg(test)]
+mod desktop_tests;
 #[cfg(test)]
 mod diagnostics_tests;
 #[cfg(test)]
@@ -85,10 +92,17 @@ mod raw_output_tests;
 mod runtime_tests;
 #[cfg(test)]
 mod session_tests;
+#[cfg(feature = "desktop")]
+#[cfg(test)]
+mod vt_lease_tests;
 
 pub use crate::core::TntmuxCore;
 pub use crate::credentials::{CredentialFailure, CredentialSource, KeyHolding, SavedKey};
+#[cfg(feature = "desktop")]
+pub use crate::desktop::{DesktopCoreConfig, SshConfigHostRecord, TailscalePeer, parse_ssh_config};
 pub use crate::diagnostics::{DiagnosticListener, install_diagnostic_listener};
+#[cfg(feature = "desktop")]
+pub use crate::errors::HostKeyTrustSource;
 pub use crate::errors::{
     BusyReason, InvalidArgumentReason, RejectionReason, RetryClass, TimeoutOperation, TntmuxError,
 };
@@ -112,5 +126,11 @@ pub use crate::records::snapshots::{
     PaneSnapshot, SessionSnapshot, WindowGrid, WindowSnapshot,
 };
 pub use crate::session::SessionHandle;
+#[cfg(feature = "desktop")]
+pub use crate::vt_lease::{
+    VT_CELL_STRIDE, VtCursorShape, VtCursorSnapshot, VtEventListener, VtLinkSpan, VtMouseTracking,
+    VtPaneLayout, VtPromptMark, VtPromptMarkKind, VtRenderSnapshot, VtScrollbackRow,
+    VtSessionLayout, VtSnapshotRow, VtWindowLayout, vt_cell_stride,
+};
 
 uniffi::setup_scaffolding!();

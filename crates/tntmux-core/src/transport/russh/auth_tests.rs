@@ -5,7 +5,8 @@ use async_trait::async_trait;
 use russh::keys::HashAlg;
 
 use super::auth::{
-    AuthDriver, PlannedMethod, local_signing_algorithm_allowed, planned_methods, run_auth_chain,
+    AuthDriver, PlannedMethod, local_signing_algorithm_allowed, planned_methods,
+    resolve_agent_socket, run_auth_chain,
 };
 use super::fixtures_tests::{CHECK_BANNER, no_banner, test_key};
 use super::handler::{AuthBanners, SessionEnd};
@@ -44,6 +45,27 @@ fn device_key_permission_matrix() {
             }
         }
     }
+}
+
+#[test]
+fn resolve_agent_socket_honors_explicit_path_none_and_env_fallback() {
+    use std::path::PathBuf;
+    let env = Some(OsStr::new("/tmp/env.sock"));
+    assert_eq!(
+        resolve_agent_socket(Some("/tmp/1password.sock"), env),
+        Some(PathBuf::from("/tmp/1password.sock"))
+    );
+    assert_eq!(resolve_agent_socket(Some("none"), env), None);
+    assert_eq!(resolve_agent_socket(Some("NONE"), env), None);
+    assert_eq!(
+        resolve_agent_socket(Some("SSH_AUTH_SOCK"), env),
+        Some(PathBuf::from("/tmp/env.sock"))
+    );
+    assert_eq!(
+        resolve_agent_socket(None, env),
+        Some(PathBuf::from("/tmp/env.sock"))
+    );
+    assert_eq!(resolve_agent_socket(Some("  "), Some(OsStr::new(""))), None);
 }
 
 // --- planned_methods (the auth chain's pure plan) ---

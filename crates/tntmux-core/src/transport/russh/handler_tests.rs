@@ -72,15 +72,24 @@ async fn mismatch_and_revoked_are_terminal_typed() {
     let mut h = handler_with(Ok(VerifyOutcome::Mismatch {
         expected: vec!["SHA256:a".into()],
         got: "SHA256:b".into(),
+        source: crate::hostkey::TrustSource::Tailnet,
     }));
     assert!(matches!(
         russh::client::Handler::check_server_key(&mut h, &test_key().into()).await,
-        Err(TransportError::HostKeyMismatch { .. })
+        Err(TransportError::HostKeyMismatch {
+            source: crate::hostkey::TrustSource::Tailnet,
+            ..
+        })
     ));
-    let mut h = handler_with(Ok(VerifyOutcome::Revoked));
+    let mut h = handler_with(Ok(VerifyOutcome::Revoked {
+        source: crate::hostkey::TrustSource::KnownHosts,
+    }));
     assert!(matches!(
         russh::client::Handler::check_server_key(&mut h, &test_key().into()).await,
-        Err(TransportError::HostKeyRevoked { .. })
+        Err(TransportError::HostKeyRevoked {
+            source: crate::hostkey::TrustSource::KnownHosts,
+            ..
+        })
     ));
 }
 

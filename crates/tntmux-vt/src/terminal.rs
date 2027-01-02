@@ -425,6 +425,20 @@ impl VtTerminal {
         }
     }
 
+    /// Feeds replayed terminal output bytes (such as post-capture snapshot deltas) into `libvterm`
+    /// while suppressing OSC 52 clipboard writes (including cut sequences) and bell increments.
+    pub fn write_replay(&mut self, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        let saved_bells = self.state.bell_count;
+        self.state.osc52.set_replaying(true);
+        let _ = self.write(bytes);
+        self.state.osc52.set_replaying(false);
+        self.state.bell_count = saved_bells;
+        self.state.bell_in_call = false;
+    }
+
     /// Resets the terminal to a fresh baseline and replays a tmux `capture-pane` seed with OSC 52
     /// clipboard writes suppressed.
     pub fn seed(&mut self, seed: &SeedState<'_>) {

@@ -316,6 +316,7 @@ async fn openssh_sidecar_agent_auth() {
             key_id: None, // agent only: proves the agent link of the chain
             allow_device_key: false,
             password_id: None,
+            identity_agent: None,
         })
         .await
         .expect("connect via sidecar (agent auth)");

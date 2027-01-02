@@ -338,8 +338,10 @@ and in the PR, and get a maintainer's approval before you merge it.
   crosses the FFI only when a sign-in reaches it, and Rust never stores it. Only
   public halves of keys are ever shown.
 - **Host keys.** Android verifies against its app-owned `known_hosts` files and
-  prompts on first contact. The desktop tailnet verifier checks the keys
-  Tailscale distributes, and other desktop host keys follow `known_hosts`.
+  prompts on first contact. macOS chains optional `TailnetVerifier` pins ahead
+  of one `KnownHostsVerifier` spanning read-only `~/.ssh/known_hosts` and the
+  app's backup-excluded `host_pins`. It attributes mismatches and revocations to
+  their trust source and prompts only on `Unknown`.
 - **Quoting** is a security boundary ([Remote commands](#remote-commands)).
 
 [Host keys and authentication](docs/security/host-keys-and-auth.md) has the

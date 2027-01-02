@@ -29,8 +29,10 @@ def main():
             "--lib",
         ]
     )
-    if sys.platform == "darwin" and (ROOT / "macos/Package.swift").is_file():
-        run(["swift", "test", "--package-path", "macos"])
+    if sys.platform == "darwin":
+        run(["bash", "scripts/macos/gen-bindings.sh"])
+        if (ROOT / "macos/Package.swift").is_file():
+            run(["swift", "test", "--package-path", "macos"])
 
 
 if __name__ == "__main__":

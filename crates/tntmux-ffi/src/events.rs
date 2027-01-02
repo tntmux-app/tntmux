@@ -258,7 +258,7 @@ impl SignInPrompts for SignInRelay {
     }
 }
 
-fn shielded<F: FnOnce()>(what: &str, callback: F) {
+pub(super) fn shielded<F: FnOnce()>(what: &str, callback: F) {
     if catch_unwind(AssertUnwindSafe(callback)).is_err() {
         log::warn!(target: tntmux_core::diagnostics::TARGET, "ffi.listener_panic callback={what}");
     }

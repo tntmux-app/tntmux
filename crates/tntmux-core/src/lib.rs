@@ -14,6 +14,8 @@ pub mod failure;
 pub mod hostkey;
 pub mod keys;
 pub mod ops;
+#[cfg(feature = "desktop-tools")]
+pub mod ssh_config;
 pub mod transport;
 
 /// SSH key and signature types, as the transport's credentials use them.

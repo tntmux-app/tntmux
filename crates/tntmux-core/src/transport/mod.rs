@@ -57,6 +57,10 @@ pub struct Host {
     /// after the app device key; the secret itself is fetched only when the
     /// chain reaches it, so `Host` (a pool and session key) never holds it.
     pub password_id: Option<String>,
+    /// Explicit SSH agent Unix socket path (for example, 1Password, Secretive,
+    /// or another macOS agent) or `"none"` to suppress agent auth; unset falls
+    /// back to `SSH_AUTH_SOCK`.
+    pub identity_agent: Option<String>,
 }
 
 /// The id the [`Credentials`] know the app's device key by.
@@ -410,8 +414,8 @@ pub enum TransportError {
         source: std::io::Error,
     },
     /// No pin for this host key (`docs/security/host-keys-and-auth.md`,
-    /// "Rules for every policy": a typed error on desktop, promptable only
-    /// under the Android TOFU policy).
+    /// "Rules for every policy": promptable only under the Android and
+    /// macOS TOFU policies; a typed error elsewhere).
     HostKeyUnknown {
         first_contact: Box<crate::hostkey::FirstContact>,
     },
@@ -424,6 +428,8 @@ pub enum TransportError {
         expected: Vec<String>,
         /// Fingerprint of the presented key.
         got: String,
+        /// Which trust source held the disagreeing pin.
+        source: crate::hostkey::TrustSource,
     },
     /// The presented key is explicitly revoked (`@revoked`). Terminal.
     HostKeyRevoked {
@@ -431,6 +437,8 @@ pub enum TransportError {
         port: u16,
         algorithm: String,
         fingerprint: String,
+        /// Which trust source held the `@revoked` entry.
+        source: crate::hostkey::TrustSource,
     },
     /// The trust source itself could not be read, so verification fails
     /// closed (`docs/security/host-keys-and-auth.md`, "Rules for every
@@ -544,6 +552,7 @@ impl std::fmt::Display for TransportError {
                 algorithm,
                 expected,
                 got,
+                ..
             } => write!(
                 f,
                 "HOST KEY MISMATCH for {host}:{port} ({algorithm}): pinned {expected:?}, server presented {got} — possible interception; recovery is an explicit pin reset"
@@ -553,6 +562,7 @@ impl std::fmt::Display for TransportError {
                 port,
                 algorithm,
                 fingerprint,
+                ..
             } => {
                 write!(
                     f,
@@ -769,6 +779,7 @@ mod tests {
             algorithm: "ssh-ed25519".into(),
             expected: vec!["SHA256:old".into()],
             got: "SHA256:new".into(),
+            source: crate::hostkey::TrustSource::KnownHosts,
         };
         assert_eq!(
             mismatch.to_string(),
@@ -779,6 +790,7 @@ mod tests {
             port: 22,
             algorithm: "ssh-ed25519".into(),
             fingerprint: "SHA256:bad".into(),
+            source: crate::hostkey::TrustSource::KnownHosts,
         };
         assert_eq!(
             revoked.to_string(),

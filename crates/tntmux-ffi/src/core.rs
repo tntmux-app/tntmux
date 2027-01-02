@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tntmux_core::client::{CoreClient, CoreError};
-use tntmux_core::hostkey::{HostPinStore, KnownHostsVerifier};
+use tntmux_core::hostkey::{HostKeyVerifier, HostPinStore, KnownHostsVerifier};
 use tntmux_core::transport::{Host, RusshTransport};
 use tntmux_core::{energy, ops};
 
@@ -48,6 +48,8 @@ pub struct TntmuxCore {
     pub(super) sign_in: Arc<SignInRelay>,
     credentials: Arc<CredentialRelay>,
     raw_output: Arc<raw_output::RawOutput>,
+    #[cfg(feature = "desktop")]
+    pub(super) discovery: Arc<tntmux_core::discovery::TailscaleDiscovery>,
 }
 
 #[uniffi::export]
@@ -73,24 +75,7 @@ impl TntmuxCore {
         }
         let known_hosts =
             KnownHostsVerifier::new(known_hosts_files.into_iter().map(PathBuf::from).collect());
-        let energy = energy::EnergyStats::new();
-        let sign_in = Arc::new(SignInRelay::default());
-        let credentials = Arc::new(CredentialRelay::default());
-        let transport = RusshTransport::new(Arc::new(known_hosts))
-            .with_sign_in_prompts(sign_in.clone())
-            .with_credentials(credentials.clone());
-        let (_, client) = energy_wired(transport, &energy);
-        Ok(Arc::new(Self {
-            runtime: RuntimeOwner::new()?,
-            client,
-            dispatchers: Mutex::new(Vec::new()),
-            shutdown_lock: Mutex::new(()),
-            pin_store,
-            energy,
-            sign_in,
-            credentials,
-            raw_output: Arc::default(),
-        }))
+        Self::from_verifier(Arc::new(known_hosts), pin_store)
     }
 
     /// Registers `address`, the app's C-ABI callback, to receive the pane output of sessions
@@ -343,6 +328,8 @@ impl TntmuxCore {
         Ok(Arc::new(SessionHandle {
             runtime: Arc::clone(&self.runtime),
             lease: Arc::new(lease),
+            #[cfg(feature = "desktop")]
+            vt: None,
         }))
     }
 }
@@ -388,6 +375,32 @@ impl TntmuxCore {
 }
 
 impl TntmuxCore {
+    pub(super) fn from_verifier(
+        verifier: Arc<dyn HostKeyVerifier>,
+        pin_store: Option<Arc<HostPinStore>>,
+    ) -> Result<Arc<Self>, TntmuxError> {
+        let energy = energy::EnergyStats::new();
+        let sign_in = Arc::new(SignInRelay::default());
+        let credentials = Arc::new(CredentialRelay::default());
+        let transport = RusshTransport::new(verifier)
+            .with_sign_in_prompts(sign_in.clone())
+            .with_credentials(credentials.clone());
+        let (_, client) = energy_wired(transport, &energy);
+        Ok(Arc::new(Self {
+            runtime: RuntimeOwner::new()?,
+            client,
+            dispatchers: Mutex::new(Vec::new()),
+            shutdown_lock: Mutex::new(()),
+            pin_store,
+            energy,
+            sign_in,
+            credentials,
+            raw_output: Arc::default(),
+            #[cfg(feature = "desktop")]
+            discovery: Arc::new(tntmux_core::discovery::TailscaleDiscovery::for_desktop()),
+        }))
+    }
+
     pub(super) fn finish_shutdown(
         &self,
         deadline: tokio::time::Instant,
@@ -455,6 +468,6 @@ fn nonempty(value: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
-fn nonempty_owned(value: String) -> Option<String> {
+pub(super) fn nonempty_owned(value: String) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }

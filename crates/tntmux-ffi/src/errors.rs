@@ -6,11 +6,37 @@ use tntmux_core::failure::{
     RetryClass as CoreRetryClass,
 };
 use tntmux_core::hostkey::PinStoreError;
+#[cfg(feature = "desktop")]
+use tntmux_core::hostkey::TrustSource;
 use tntmux_core::transport::{CredentialError, TransportError};
 
 use crate::HostKeyFirstContact;
 #[cfg(doc)]
 use crate::{CredentialFailure, CredentialSource, SessionHandle, TntmuxCore};
+
+/// Which trust source produced a terminal [`TntmuxError::HostKeyMismatch`] or
+/// [`TntmuxError::HostKeyRevoked`] verdict on desktop.
+#[cfg(feature = "desktop")]
+#[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostKeyTrustSource {
+    /// Tailscale control-plane distributed `sshHostKeys`.
+    Tailnet,
+    /// User-managed OpenSSH `known_hosts` file (read-only to TNTmux).
+    KnownHosts,
+    /// TNTmux's writable TOFU pin store (`host_pins`).
+    AppPinStore,
+}
+
+#[cfg(feature = "desktop")]
+impl From<TrustSource> for HostKeyTrustSource {
+    fn from(value: TrustSource) -> Self {
+        match value {
+            TrustSource::Tailnet => Self::Tailnet,
+            TrustSource::KnownHosts => Self::KnownHosts,
+            TrustSource::AppPinStore => Self::AppPinStore,
+        }
+    }
+}
 
 /// Whether a failed request is worth retrying, as the core classifies the failure.
 #[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,6 +289,9 @@ pub enum TntmuxError {
         expected: Vec<String>,
         /// The presented key's fingerprint.
         got: String,
+        /// Which trust source held the disagreeing pin.
+        #[cfg(feature = "desktop")]
+        source: HostKeyTrustSource,
         /// When to retry the request.
         retry: RetryClass,
     },
@@ -276,6 +305,9 @@ pub enum TntmuxError {
         algorithm: String,
         /// The revoked key's SHA-256 fingerprint.
         fingerprint: String,
+        /// Which trust source held the `@revoked` entry.
+        #[cfg(feature = "desktop")]
+        source: HostKeyTrustSource,
         /// When to retry the request.
         retry: RetryClass,
     },
@@ -396,12 +428,18 @@ fn map_transport(error: TransportError, retry: RetryClass) -> TntmuxError {
             algorithm,
             expected,
             got,
+            #[cfg(feature = "desktop")]
+            source,
+            #[cfg(not(feature = "desktop"))]
+                source: _,
         } => TntmuxError::HostKeyMismatch {
             host,
             port,
             algorithm,
             expected,
             got,
+            #[cfg(feature = "desktop")]
+            source: source.into(),
             retry,
         },
         TransportError::HostKeyRevoked {
@@ -409,11 +447,17 @@ fn map_transport(error: TransportError, retry: RetryClass) -> TntmuxError {
             port,
             algorithm,
             fingerprint,
+            #[cfg(feature = "desktop")]
+            source,
+            #[cfg(not(feature = "desktop"))]
+                source: _,
         } => TntmuxError::HostKeyRevoked {
             host,
             port,
             algorithm,
             fingerprint,
+            #[cfg(feature = "desktop")]
+            source: source.into(),
             retry,
         },
         TransportError::HostKeySource(_) => TntmuxError::HostKeySource { retry },

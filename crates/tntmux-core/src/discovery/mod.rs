@@ -139,6 +139,11 @@ impl TailscaleDiscovery {
         Self::with_binary("tailscale")
     }
 
+    /// Desktop constructor resolving standard macOS app-bundle and Homebrew paths before `PATH`.
+    pub fn for_desktop() -> Self {
+        Self::with_binary(crate::hostkey::resolve_tailscale_binary())
+    }
+
     /// Override the binary name. Tests point this at a stub or at a
     /// nonexistent name to prove degradation.
     pub fn with_binary(binary: impl Into<String>) -> Self {
@@ -400,6 +405,7 @@ mod tests {
     /// error doesn't stick for the TTL.
     #[tokio::test]
     async fn errors_are_not_cached() {
+        let _ = TailscaleDiscovery::for_desktop();
         let d = TailscaleDiscovery::with_binary("tntmux-no-such-tailscale");
         assert!(d.peers().await.is_err());
         assert!(d.peers().await.is_err());

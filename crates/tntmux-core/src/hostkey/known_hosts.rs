@@ -24,20 +24,39 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use ssh_key::known_hosts::{Entry, HostPatterns, KnownHosts, Marker};
 
-use super::{FirstContact, HostKey, HostKeyError, HostKeyVerifier, VerifyOutcome};
+use super::{FirstContact, HostKey, HostKeyError, HostKeyVerifier, TrustSource, VerifyOutcome};
 
 pub struct KnownHostsVerifier {
-    paths: Vec<PathBuf>,
+    paths: Vec<(PathBuf, TrustSource)>,
 }
 
 impl KnownHostsVerifier {
     /// Verify against explicit files, in order (revocation still wins
     /// across all of them, matching OpenSSH's UserKnownHostsFile list).
     pub fn new(paths: Vec<PathBuf>) -> Self {
+        Self {
+            paths: paths
+                .into_iter()
+                .map(|path| (path, TrustSource::KnownHosts))
+                .collect(),
+        }
+    }
+
+    /// Verify against explicit files with per-file trust-source attribution
+    /// (for example, read-only `~/.ssh/known_hosts` as [`TrustSource::KnownHosts`]
+    /// alongside TNTmux's writable `host_pins` as [`TrustSource::AppPinStore`]).
+    pub fn with_sources(paths: Vec<(PathBuf, TrustSource)>) -> Self {
         Self { paths }
     }
 
-    fn verify_content(content: &str, host: &str, port: u16, key: &HostKey, state: &mut MatchState) {
+    fn verify_content(
+        content: &str,
+        host: &str,
+        port: u16,
+        key: &HostKey,
+        source: TrustSource,
+        state: &mut MatchState,
+    ) {
         let candidate = candidate_name(host, port);
         for entry in KnownHosts::new(content) {
             let Ok(entry) = entry else {
@@ -50,7 +69,7 @@ impl KnownHostsVerifier {
             match entry.marker() {
                 Some(Marker::Revoked) => {
                     if same_key {
-                        state.revoked = true;
+                        state.record_revoked(source);
                     }
                 }
                 Some(Marker::CertAuthority) => {}
@@ -61,6 +80,7 @@ impl KnownHostsVerifier {
                         state
                             .same_alg_fingerprints
                             .push(HostKey::from(entry.public_key().clone()).fingerprint_sha256());
+                        state.record_mismatch(source);
                     } else {
                         state
                             .other_algorithms
@@ -74,16 +94,34 @@ impl KnownHostsVerifier {
 
 #[derive(Default)]
 struct MatchState {
-    revoked: bool,
+    revoked_source: Option<TrustSource>,
     trusted: bool,
     same_alg_fingerprints: Vec<String>,
+    mismatch_source: Option<TrustSource>,
     other_algorithms: Vec<String>,
+}
+
+impl MatchState {
+    fn prefer_source(current: Option<TrustSource>, incoming: TrustSource) -> TrustSource {
+        match current {
+            Some(TrustSource::KnownHosts) | Some(TrustSource::Tailnet) => current.unwrap(),
+            _ => incoming,
+        }
+    }
+
+    fn record_revoked(&mut self, source: TrustSource) {
+        self.revoked_source = Some(Self::prefer_source(self.revoked_source, source));
+    }
+
+    fn record_mismatch(&mut self, source: TrustSource) {
+        self.mismatch_source = Some(Self::prefer_source(self.mismatch_source, source));
+    }
 }
 
 impl HostKeyVerifier for KnownHostsVerifier {
     fn verify(&self, host: &str, port: u16, key: &HostKey) -> Result<VerifyOutcome, HostKeyError> {
         let mut state = MatchState::default();
-        for path in &self.paths {
+        for (path, source) in &self.paths {
             let content = match std::fs::read_to_string(path) {
                 Ok(c) => c,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
@@ -94,7 +132,7 @@ impl HostKeyVerifier for KnownHostsVerifier {
                     )));
                 }
             };
-            Self::verify_content(&content, host, port, key, &mut state);
+            Self::verify_content(&content, host, port, key, *source, &mut state);
         }
         Ok(state.into_outcome(host, port, key))
     }
@@ -105,14 +143,15 @@ impl MatchState {
         // Precedence: revocation > pin match > same-algorithm
         // disagreement > unknown. A revoked key stays revoked even if
         // another (for example, stale) entry still lists it as good.
-        if self.revoked {
-            VerifyOutcome::Revoked
+        if let Some(source) = self.revoked_source {
+            VerifyOutcome::Revoked { source }
         } else if self.trusted {
             VerifyOutcome::Trusted
         } else if !self.same_alg_fingerprints.is_empty() {
             VerifyOutcome::Mismatch {
                 expected: self.same_alg_fingerprints,
                 got: key.fingerprint_sha256(),
+                source: self.mismatch_source.unwrap_or(TrustSource::KnownHosts),
             }
         } else {
             VerifyOutcome::Unknown {
@@ -214,7 +253,14 @@ mod tests {
 
     fn run(content: &str, host: &str, port: u16, k: &HostKey) -> VerifyOutcome {
         let mut state = MatchState::default();
-        KnownHostsVerifier::verify_content(content, host, port, k, &mut state);
+        KnownHostsVerifier::verify_content(
+            content,
+            host,
+            port,
+            k,
+            TrustSource::KnownHosts,
+            &mut state,
+        );
         state.into_outcome(host, port, k)
     }
 
@@ -241,9 +287,14 @@ mod tests {
         let content = line("example.com", ED25519_A);
         let got = run(&content, "example.com", 22, &key(ED25519_B));
         match got {
-            VerifyOutcome::Mismatch { expected, got } => {
+            VerifyOutcome::Mismatch {
+                expected,
+                got,
+                source,
+            } => {
                 assert_eq!(expected, vec![key(ED25519_A).fingerprint_sha256()]);
                 assert_eq!(got, key(ED25519_B).fingerprint_sha256());
+                assert_eq!(source, TrustSource::KnownHosts);
             }
             other => panic!("expected Mismatch, got {other:?}"),
         }
@@ -304,13 +355,17 @@ mod tests {
         let content = format!("@revoked example.com {ED25519_A}\nexample.com {ED25519_A}\n");
         assert_eq!(
             run(&content, "example.com", 22, &key(ED25519_A)),
-            VerifyOutcome::Revoked
+            VerifyOutcome::Revoked {
+                source: TrustSource::KnownHosts
+            }
         );
         // …and over an EARLIER good entry too (order-independent).
         let content = format!("example.com {ED25519_A}\n@revoked example.com {ED25519_A}\n");
         assert_eq!(
             run(&content, "example.com", 22, &key(ED25519_A)),
-            VerifyOutcome::Revoked
+            VerifyOutcome::Revoked {
+                source: TrustSource::KnownHosts
+            }
         );
     }
 
@@ -397,5 +452,44 @@ mod tests {
             verifier.verify("example.com", 22, &key(ED25519_A)),
             Err(HostKeyError::Source(_))
         ));
+    }
+
+    #[test]
+    fn multi_source_attributes_revocation_and_mismatch_accurately() {
+        let dir = std::env::temp_dir().join(format!(
+            "tntmux-kh-sources-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let user_kh = dir.join("known_hosts");
+        let app_pins = dir.join("host_pins");
+        std::fs::write(&user_kh, format!("@revoked rev.example {ED25519_A}\n")).unwrap();
+        std::fs::write(
+            &app_pins,
+            format!("rev.example {ED25519_A}\npin.example {ED25519_A}\n"),
+        )
+        .unwrap();
+
+        let verifier = KnownHostsVerifier::with_sources(vec![
+            (user_kh.clone(), TrustSource::KnownHosts),
+            (app_pins.clone(), TrustSource::AppPinStore),
+        ]);
+        // @revoked in ~/.ssh/known_hosts wins over an app pin and attributes KnownHosts.
+        assert_eq!(
+            verifier.verify("rev.example", 22, &key(ED25519_A)).unwrap(),
+            VerifyOutcome::Revoked {
+                source: TrustSource::KnownHosts
+            }
+        );
+        // Mismatch solely in app_pins attributes AppPinStore.
+        assert!(matches!(
+            verifier.verify("pin.example", 22, &key(ED25519_B)).unwrap(),
+            VerifyOutcome::Mismatch {
+                source: TrustSource::AppPinStore,
+                ..
+            }
+        ));
+        std::fs::remove_dir_all(dir).ok();
     }
 }
