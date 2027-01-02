@@ -159,6 +159,12 @@ public final class SessionWindowModel {
                             listener: bridge
                         )
                         openedHandle = handle
+                        handle.setVtAppearance(
+                            fgRgb: TerminalPalette.defaultForegroundRGB,
+                            bgRgb: TerminalPalette.defaultBackgroundRGB,
+                            palette: TerminalPalette.ansi16,
+                            boldHighbright: TerminalPalette.boldHighbright
+                        )
                         _ = try? handle.enableFlowControl(pauseAfterSecs: 2)
                         let layout = try handle.setVtOutputWindow(window: targetWindowId)
                         return .success((handle, layout))

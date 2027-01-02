@@ -13,8 +13,8 @@ public struct TerminalTheme: Sendable, Equatable {
     public var linkUnderlineColor: SIMD4<Float>
 
     public init(
-        background: SIMD4<Float> = TerminalTheme.rgba(rgb: 0x0D0E12),
-        foreground: SIMD4<Float> = TerminalTheme.rgba(rgb: 0xE6E8EE),
+        background: SIMD4<Float> = TerminalTheme.rgba(rgb: TerminalPalette.defaultBackgroundRGB),
+        foreground: SIMD4<Float> = TerminalTheme.rgba(rgb: TerminalPalette.defaultForegroundRGB),
         cursorColor: SIMD4<Float> = TerminalTheme.rgba(rgb: 0x6CB4FF),
         selectionColor: SIMD4<Float> = SIMD4<Float>(0.24, 0.45, 0.78, 0.42),
         dividerColor: SIMD4<Float> = TerminalTheme.rgba(rgb: 0x2B2F3A),

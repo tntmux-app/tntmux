@@ -124,6 +124,48 @@ final class ModelAndCellTests: XCTestCase {
         XCTAssertNil(passwordCore.keyId)
     }
 
+    func testTerminalPaletteHasSixteenReadableAnsiSlotsOnDarkBackground() {
+        XCTAssertEqual(TerminalPalette.ansi16.count, 16)
+        for index in 1..<16 {
+            let color = TerminalPalette.ansi16[index]
+            XCTAssertGreaterThanOrEqual(
+                wcagContrast(color, TerminalPalette.defaultBackgroundRGB),
+                4.5,
+                "ANSI slot \(index) (#\(String(color, radix: 16))) failed AA contrast on default bg"
+            )
+            XCTAssertGreaterThanOrEqual(
+                wcagContrast(color, 0x000000),
+                4.5,
+                "ANSI slot \(index) (#\(String(color, radix: 16))) failed AA contrast on pure black"
+            )
+        }
+        // Normal and bright blue remain readable against ANSI black as well.
+        XCTAssertGreaterThanOrEqual(
+            wcagContrast(TerminalPalette.ansi16[4], TerminalPalette.ansi16[0]),
+            4.5
+        )
+        XCTAssertGreaterThanOrEqual(
+            wcagContrast(TerminalPalette.ansi16[12], TerminalPalette.ansi16[0]),
+            4.5
+        )
+    }
+
+    private func wcagContrast(_ c1: UInt32, _ c2: UInt32) -> Double {
+        let l1 = relativeLuminance(c1)
+        let l2 = relativeLuminance(c2)
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+    }
+
+    private func relativeLuminance(_ rgb: UInt32) -> Double {
+        func linearize(_ channel: UInt32) -> Double {
+            let srgb = Double(channel & 0xFF) / 255.0
+            return srgb <= 0.03928 ? srgb / 12.92 : pow((srgb + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linearize(rgb >> 16)
+            + 0.7152 * linearize(rgb >> 8)
+            + 0.0722 * linearize(rgb)
+    }
+
     private func appendPackedCell(
         into data: inout Data,
         codepoints: [UInt32],
