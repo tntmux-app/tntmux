@@ -526,6 +526,86 @@ final class MetalRendererTests: XCTestCase {
         XCTAssertEqual(batch.glyphs.count, 14)
     }
 
+    func testDirtyRowBufferRendersScrollbackOverlayAndHidesCursorWhileScrolled() {
+        let atlas = CoreTextGlyphAtlas(device: nil, fontSizePoints: 13.0, backingScale: 2.0)
+        let buffer = DirtyRowBuffer()
+
+        let liveSnap = makeSnapshot(
+            generation: 1,
+            rows: 2,
+            cols: 4,
+            fullRedraw: true,
+            rowSlots: [0, 1],
+            dirtyRows: [
+                VtSnapshotRow(
+                    row: 0,
+                    slot: 0,
+                    softWrapped: false,
+                    cellsPacked: makePackedRow(text: "LIVE", cols: 4)
+                ),
+                VtSnapshotRow(
+                    row: 1,
+                    slot: 1,
+                    softWrapped: false,
+                    cellsPacked: makePackedRow(text: "BOTM", cols: 4)
+                ),
+            ]
+        )
+        buffer.apply(
+            snapshot: liveSnap,
+            metrics: atlas.cellMetrics,
+            theme: .default,
+            atlasVersion: atlas.atlasVersion
+        ) { atlas.entry(for: $0) }
+
+        let historyRow = VtScrollbackRow(
+            softWrapped: false,
+            cellsPacked: makePackedRow(text: "HIST", cols: 4)
+        )
+        buffer.setScrollbackOverlay(
+            rows: [historyRow],
+            offsetRows: 1,
+            metrics: atlas.cellMetrics,
+            theme: .default,
+            atlasVersion: atlas.atlasVersion
+        ) { atlas.entry(for: $0) }
+
+        var scrolledBatch = FrameInstanceBatch()
+        buffer.appendInstances(
+            into: &scrolledBatch,
+            paneOrigin: .zero,
+            metrics: atlas.cellMetrics,
+            theme: .default,
+            selection: nil,
+            cursorShown: true,
+            isFocusedPane: true
+        )
+        // Row 0 renders "HIST" (4 glyphs), row 1 renders shifted live row 0 "LIVE" (4 glyphs),
+        // and cursor is suppressed while viewing scrollback history.
+        XCTAssertEqual(scrolledBatch.glyphs.count, 8)
+        XCTAssertEqual(scrolledBatch.decorations.count, 0)
+
+        // Returning to live bottom restores the cursor immediately.
+        buffer.setScrollbackOverlay(
+            rows: [],
+            offsetRows: 0,
+            metrics: atlas.cellMetrics,
+            theme: .default,
+            atlasVersion: atlas.atlasVersion
+        ) { atlas.entry(for: $0) }
+        var liveBatch = FrameInstanceBatch()
+        buffer.appendInstances(
+            into: &liveBatch,
+            paneOrigin: .zero,
+            metrics: atlas.cellMetrics,
+            theme: .default,
+            selection: nil,
+            cursorShown: true,
+            isFocusedPane: true
+        )
+        XCTAssertEqual(liveBatch.decorations.count, 1)
+    }
+
     func testFramePacingZeroIdleRendersAndUnfocusedThirtyFpsCap() {
         var pacing = FramePacingController(
             isVisible: true,

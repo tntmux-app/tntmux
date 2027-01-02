@@ -265,6 +265,34 @@ public final class MetalTerminalLayerHost {
         markNeedsRender(interactive: false)
     }
 
+    /// Updates the local scrollback history overlay for `paneId` (`offsetRows == 0` returns to live).
+    public func updateScrollback(
+        forPane paneId: UInt64,
+        rows historyRows: [VtScrollbackRow],
+        offsetRows: Int,
+        interactive: Bool = true
+    ) {
+        guard let buffer = paneBuffers[paneId] else { return }
+        if offsetRows <= 0 && !buffer.hasScrollbackOverlay {
+            return
+        }
+        let activeAtlas = atlas
+        let versionBefore = activeAtlas.atlasVersion
+        buffer.setScrollbackOverlay(
+            rows: historyRows,
+            offsetRows: offsetRows,
+            metrics: activeAtlas.cellMetrics,
+            theme: theme,
+            atlasVersion: activeAtlas.atlasVersion
+        ) { key in
+            activeAtlas.entry(for: key)
+        }
+        if activeAtlas.atlasVersion != versionBefore {
+            rebuildAllPaneBuffers()
+        }
+        markNeedsRender(interactive: interactive)
+    }
+
     private func rebuildAllPaneBuffers(excluding skippedPaneId: UInt64? = nil) {
         let activeAtlas = atlas
         let metrics = activeAtlas.cellMetrics

@@ -56,6 +56,12 @@ public final class DirtyRowBuffer {
 
     private var slots: [RowSlotData] = []
     private var rowLinks: [Int: [VtLinkSpan]] = [:]
+    private var scrollbackOverlaySlots: [RowSlotData] = []
+    private var scrollbackOffsetRows: Int = 0
+
+    public var hasScrollbackOverlay: Bool {
+        scrollbackOffsetRows > 0 || !scrollbackOverlaySlots.isEmpty
+    }
 
     public init() {}
 
@@ -187,6 +193,51 @@ public final class DirtyRowBuffer {
         lastRebuiltRowCount = rebuilt
         lastReusedRowCount = max(0, rows - rebuilt)
         totalRebuiltRows += rebuilt
+        if !scrollbackOverlaySlots.isEmpty {
+            for idx in 0..<scrollbackOverlaySlots.count {
+                let packed = scrollbackOverlaySlots[idx].rawPackedCells
+                guard !packed.isEmpty else { continue }
+                scrollbackOverlaySlots[idx] = buildSlot(
+                    packedBytes: packed,
+                    cols: cols,
+                    metrics: metrics,
+                    theme: theme,
+                    reverseVideo: lastReverseVideo,
+                    resolveGlyph: resolveGlyph
+                )
+            }
+        }
+    }
+
+    /// Configures a local scrollback history overlay (`offsetRows > 0`) displayed above the top of
+    /// the live screen; pass `offsetRows == 0` to return to live rendering with zero overhead.
+    public func setScrollbackOverlay(
+        rows historyRows: [VtScrollbackRow],
+        offsetRows: Int,
+        metrics: CellMetrics,
+        theme: TerminalTheme,
+        atlasVersion: @autoclosure () -> UInt64,
+        resolveGlyph: (GlyphKey) -> GlyphAtlasEntry
+    ) {
+        let clampedOffset = max(0, offsetRows)
+        guard clampedOffset > 0, !historyRows.isEmpty, rows > 0 else {
+            scrollbackOffsetRows = 0
+            scrollbackOverlaySlots.removeAll(keepingCapacity: false)
+            return
+        }
+        let visibleHistory = min(rows, historyRows.count)
+        scrollbackOffsetRows = clampedOffset
+        scrollbackOverlaySlots = (0..<visibleHistory).map { idx in
+            buildSlot(
+                packedBytes: Data(historyRows[idx].cellsPacked),
+                cols: cols,
+                metrics: metrics,
+                theme: theme,
+                reverseVideo: lastReverseVideo,
+                resolveGlyph: resolveGlyph
+            )
+        }
+        lastAtlasVersion = atlasVersion()
     }
 
     /// Emits screen-space background, glyph, and decoration instances for this pane.
@@ -219,12 +270,22 @@ public final class DirtyRowBuffer {
             )
         }
 
+        let overlayCount = scrollbackOffsetRows > 0 ? min(rows, scrollbackOverlaySlots.count) : 0
         for row in 0..<rows {
-            guard row < rowSlots.count else { continue }
-            let slotIndex = Int(rowSlots[row])
-            guard slotIndex >= 0, slotIndex < slots.count else { continue }
             let rowY = Float(paneOrigin.y) + Float(row) * cellH
-            let slot = slots[slotIndex]
+            let slot: RowSlotData
+            let liveRowIndex: Int?
+            if row < overlayCount {
+                slot = scrollbackOverlaySlots[row]
+                liveRowIndex = nil
+            } else {
+                let shiftedLiveRow = row - overlayCount
+                guard shiftedLiveRow >= 0, shiftedLiveRow < rowSlots.count else { continue }
+                let slotIndex = Int(rowSlots[shiftedLiveRow])
+                guard slotIndex >= 0, slotIndex < slots.count else { continue }
+                slot = slots[slotIndex]
+                liveRowIndex = shiftedLiveRow
+            }
 
             for var bg in slot.backgrounds {
                 bg.rect.x += originX
@@ -255,7 +316,7 @@ public final class DirtyRowBuffer {
                 batch.decorations.append(deco)
             }
 
-            if let links = rowLinks[row] {
+            if let liveRowIndex, let links = rowLinks[liveRowIndex] {
                 for link in links {
                     let startCol = max(0, min(cols, Int(link.startCol)))
                     let endCol = max(startCol, min(cols, Int(link.endCol)))
@@ -274,7 +335,9 @@ public final class DirtyRowBuffer {
             }
         }
 
-        if cursor.visible && cursorShown && Int(cursor.row) < rows && Int(cursor.col) < cols {
+        if overlayCount == 0 && cursor.visible && cursorShown && Int(cursor.row) < rows
+            && Int(cursor.col) < cols
+        {
             appendCursor(
                 into: &batch,
                 paneOrigin: paneOrigin,
