@@ -73,7 +73,8 @@ mod vt_lease;
 mod core_tests;
 #[cfg(test)]
 mod credentials_tests;
-#[cfg(all(test, feature = "desktop"))]
+#[cfg(feature = "desktop")]
+#[cfg(test)]
 mod desktop_tests;
 #[cfg(test)]
 mod diagnostics_tests;
@@ -91,7 +92,8 @@ mod raw_output_tests;
 mod runtime_tests;
 #[cfg(test)]
 mod session_tests;
-#[cfg(all(test, feature = "desktop"))]
+#[cfg(feature = "desktop")]
+#[cfg(test)]
 mod vt_lease_tests;
 
 pub use crate::core::TntmuxCore;
