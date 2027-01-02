@@ -174,7 +174,7 @@ public final class CrashReportStore: @unchecked Sendable {
     }
 
     public func deleteAllReports() throws {
-        try lock.withLock {
+        lock.withLock {
             let fm = FileManager.default
             guard
                 let items = try? fm.contentsOfDirectory(

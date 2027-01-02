@@ -3,7 +3,7 @@ import Foundation
 /// Tier 1 diagnostic text sanitizer stripping user paths, private hostnames, IP addresses, and
 /// SSH/Tailscale secret markers before local crash persistence or Sentry upload.
 public enum DiagnosticsSanitizer {
-    private nonisolated(unsafe) static let patterns: [(regex: NSRegularExpression, replacement: String)] = {
+    private static let patterns: [(regex: NSRegularExpression, replacement: String)] = {
         let specs: [(String, String)] = [
             // macOS and POSIX home directory paths.
             (#"/Users/[^/\s:,;)\"']+"#, "<home>"),

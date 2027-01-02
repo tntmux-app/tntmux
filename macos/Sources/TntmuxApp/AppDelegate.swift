@@ -148,31 +148,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let currentFlavor = flavor
         let osVersion = SentryClient.numericOsVersionString()
 
-        Task.detached(priority: .utility) { [weak self] in
-            _ = DiagnosticReportsScanner.scanAndImport(
-                bundleIdentifier: bundleId,
-                into: crashStore
-            )
-            if shouldAutoSend, let dsn {
-                let unsent = crashStore.listReports().filter { !$0.sentToSentry }
-                for report in unsent {
-                    let result = await client.send(
-                        dsn: dsn,
-                        report: report,
-                        flavor: currentFlavor,
-                        osVersion: osVersion,
-                        automatic: true
-                    )
-                    if case .sent = result {
-                        try? crashStore.markSent(id: report.id)
-                    } else if case .rateLimited = result {
-                        break
+        Task { @MainActor [weak self] in
+            await Task.detached(priority: .utility) {
+                _ = DiagnosticReportsScanner.scanAndImport(
+                    bundleIdentifier: bundleId,
+                    into: crashStore
+                )
+                if shouldAutoSend, let dsn {
+                    let unsent = crashStore.listReports().filter { !$0.sentToSentry }
+                    for report in unsent {
+                        let result = await client.send(
+                            dsn: dsn,
+                            report: report,
+                            flavor: currentFlavor,
+                            osVersion: osVersion,
+                            automatic: true
+                        )
+                        if case .sent = result {
+                            try? crashStore.markSent(id: report.id)
+                        } else if case .rateLimited = result {
+                            break
+                        }
                     }
                 }
-            }
-            await MainActor.run {
-                self?.settingsViewModel?.refreshCrashReports()
-            }
+            }.value
+            self?.settingsViewModel?.refreshCrashReports()
         }
     }
 
