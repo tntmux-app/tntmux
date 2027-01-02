@@ -140,7 +140,7 @@ final class DiagnosticsAndSentryTests: XCTestCase {
         // Build 80 usedImages so the crashing frame references index 75 (> 64).
         var imageJsonItems: [String] = []
         for idx in 0..<80 {
-            let uuid = String(format: "%08x0000111122223333444455556666", idx)
+            let uuid = String(format: "%08x111122223333444455556666", idx)
             let name = idx == 75 ? "TargetLib" : "DummyLib\(idx)"
             imageJsonItems.append(
                 """
