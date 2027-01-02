@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 import TntmuxFFI
 import TntmuxModel
@@ -8,7 +9,9 @@ import TntmuxWorkspace
 /// Standalone `NSWindowController` hosting one remote tmux window (`tabbingMode = .disallowed`).
 ///
 /// Wires direct `cols × rows` window resize (250 ms debounce), `Cmd+`/`-`/`0` font scaling,
-/// flow-control **Throttled / Resume** controls, pane edit commands, and modal trust sheets.
+/// ADR 0010 background hover/focus sizing (`HoverSizingStateMachine`), ADR 0007 5-second occlusion
+/// output pause and sleep/wake recovery (`OcclusionPauseStateMachine`), flow-control banners,
+/// pane edit commands, and modal trust/password sheets.
 @MainActor
 public final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     public struct WindowTargetKey: Hashable, Sendable {
@@ -18,22 +21,36 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         public let windowId: UInt64
     }
 
+    public let persistenceId: String
     public let targetKey: WindowTargetKey
     public let model: SessionWindowModel
     public let terminalView: TntmuxTerminalView
 
     public var onWindowWillClose: ((WindowTargetKey) -> Void)?
     public var onRequestOpenConnections: (() -> Void)?
+    public var onWindowGeometryOrIdentityChanged: (() -> Void)?
+    public var onHostPasswordSavedChanged: ((String, Bool) -> Void)?
+
+    public private(set) var hoverSizing: HoverSizingStateMachine
+    public private(set) var occlusionPause = OcclusionPauseStateMachine()
 
     private let coreService: DesktopCoreService
+    private let credentialSource: MacOSCredentialSource?
     private let bannerHost: NSHostingView<TerminalBannerView>
     private let bannerHeightConstraint: NSLayoutConstraint
     private var fontSizePoints: CGFloat
-    private var trustSheetWindow: NSWindow?
+    private var modalSheetWindow: NSWindow?
     private var delegateProxy: MultiDelegateProxy?
+    private var hoverTimerItem: DispatchWorkItem?
+    private var occlusionTimerItem: DispatchWorkItem?
+    private var isTerminatingApp: Bool = false
+    private var lastReportedConnectionState: WindowConnectionState = .disconnected
+    private var lastSavedRecordSnapshot: SavedOpenWindow?
 
     public init(
+        persistenceId: String = UUID().uuidString.lowercased(),
         coreService: DesktopCoreService,
+        credentialSource: MacOSCredentialSource? = nil,
         host: SavedHost,
         sessionId: String,
         sessionName: String,
@@ -44,7 +61,9 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         frame: NSRect = NSRect(x: 140, y: 140, width: 920, height: 600),
         fontSizePoints: Double? = nil
     ) {
+        self.persistenceId = persistenceId
         self.coreService = coreService
+        self.credentialSource = credentialSource
         self.targetKey = WindowTargetKey(
             hostId: host.id,
             socketName: host.socketName,
@@ -53,6 +72,12 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         )
         let resolvedFont = CGFloat(fontSizePoints ?? preferences.defaultFontSizePoints)
         self.fontSizePoints = resolvedFont
+        self.hoverSizing = HoverSizingStateMachine(
+            policy: preferences.sizingPolicy,
+            overrideMode: .followPolicy,
+            hoverDebounceMillis: preferences.hoverDebounceMillis,
+            releaseGraceSeconds: preferences.releaseGraceSeconds
+        )
         self.model = SessionWindowModel(
             coreService: coreService,
             host: host,
@@ -70,12 +95,15 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         self.bannerHost = NSHostingView(rootView: TerminalBannerView.empty)
         self.bannerHeightConstraint = bannerHost.heightAnchor.constraint(equalToConstant: 0)
 
+        let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+        let contentRect = NSWindow.contentRect(forFrameRect: frame, styleMask: styleMask)
         let window = NSWindow(
-            contentRect: frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            contentRect: contentRect,
+            styleMask: styleMask,
             backing: .buffered,
             defer: false
         )
+        window.setFrame(frame, display: false)
         window.tabbingMode = .disallowed
         window.isReleasedWhenClosed = false
         window.backgroundColor = NSColor(red: 0.051, green: 0.055, blue: 0.071, alpha: 1.0)
@@ -86,7 +114,23 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         assembleContentView(in: window)
 
         terminalView.onRequestFontMetricsChanged = { [weak self] in
-            self?.sendCurrentWindowGrid(acquire: false, debounced: false)
+            guard let self else { return }
+            if self.hoverSizing.isPinHeld {
+                self.sendCurrentWindowGrid(acquire: false, debounced: false)
+            }
+            self.notifySavedRecordChangedIfNeeded()
+        }
+        terminalView.onPointerHoverEntered = { [weak self] isTopMost, isSuppressed in
+            guard let self else { return }
+            self.driveHoverSizing(
+                .pointerEntered(isTopMost: isTopMost, isInteractionSuppressed: isSuppressed)
+            )
+            self.syncRendererPresentation()
+        }
+        terminalView.onPointerHoverExited = { [weak self] in
+            guard let self else { return }
+            self.driveHoverSizing(.pointerExited)
+            self.syncRendererPresentation()
         }
         let proxy = MultiDelegateProxy(terminal: terminalView, controller: self)
         self.delegateProxy = proxy
@@ -98,30 +142,82 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         fatalError("init(coder:) is not supported")
     }
 
+    /// Captures the current standalone window geometry, font size, and checked session identity for
+    /// durable persistence in `windows.json`.
+    public func makeSavedRecord() -> SavedOpenWindow {
+        let frame = window?.frame ?? NSRect(x: 140, y: 140, width: 920, height: 600)
+        let id = model.sessionIdentity ?? model.expectedIdentity
+        return SavedOpenWindow(
+            id: persistenceId,
+            hostId: model.host.id,
+            socketName: model.host.socketName,
+            sessionId: model.sessionId,
+            sessionName: model.sessionName,
+            windowId: model.windowId,
+            windowName: model.windowTitle,
+            serverPid: id?.serverPid,
+            serverStarted: id?.serverStarted,
+            sessionCreated: id?.sessionCreated,
+            frameX: Double(frame.origin.x),
+            frameY: Double(frame.origin.y),
+            frameWidth: Double(frame.size.width),
+            frameHeight: Double(frame.size.height),
+            fontSizePoints: Double(fontSizePoints)
+        )
+    }
+
     /// Shows the window and connects its desktop VT session lease.
-    public func showAndConnect() {
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-        window?.layoutIfNeeded()
-        window?.makeFirstResponder(terminalView)
-        let initialGrid: WindowGrid?
-        if terminalView.bounds.width > 0 && terminalView.bounds.height > 0 {
-            let grid = terminalView.currentGridSize
-            initialGrid = WindowGrid(columns: UInt16(grid.columns), rows: UInt16(grid.rows))
+    ///
+    /// Pass `activateKey: false` when restoring background windows on launch so unfocused restored
+    /// windows attach passively in `.following` without stealing tmux size from another client.
+    public func showAndConnect(activateKey: Bool = true) {
+        if activateKey {
+            showWindow(nil)
+            window?.makeKeyAndOrderFront(nil)
+            window?.makeFirstResponder(terminalView)
         } else {
-            initialGrid = nil
+            window?.orderFront(nil)
         }
-        model.connect(initialGrid: initialGrid)
+        window?.layoutIfNeeded()
+
+        if !isCurrentlyVisible {
+            driveHoverSizing(.windowOccluded)
+            driveOcclusionPause(.becameOccluded)
+        } else if activateKey {
+            driveHoverSizing(.windowBecameKey)
+        } else {
+            driveHoverSizing(.policyChanged(hoverSizing.policy))
+        }
+
+        // Connect without a stale pre-connect `initialGrid`; once `.live` arrives,
+        // `reconcileLiveStateWithMachines()` applies the current live pin and occlusion state.
+        model.connect(initialGrid: nil)
+        syncRendererPresentation()
         refreshBanner()
     }
 
-    /// Scales font size (`Cmd+` / `Cmd-`) and refits remote `cols × rows`.
+    /// Updates global preferences on this open window.
+    public func applyPreferences(_ preferences: AppPreferences) {
+        terminalView.preferences = preferences
+        hoverSizing.hoverDebounceSeconds = max(0, Double(preferences.hoverDebounceMillis) / 1000.0)
+        hoverSizing.releaseGraceSeconds = max(0, Double(preferences.releaseGraceSeconds))
+        driveHoverSizing(.policyChanged(preferences.sizingPolicy))
+        syncRendererPresentation()
+    }
+
+    /// Sets this window's View-menu sizing override (**Fit to window**, **Follow window size**, or
+    /// **Use Default Policy**).
+    public func setSizingOverride(_ overrideMode: WindowSizingOverride) {
+        driveHoverSizing(.overrideChanged(overrideMode))
+    }
+
+    /// Scales font size (`Cmd+` / `Cmd-`) and refits remote `cols × rows` when pinned.
     public func adjustFontSize(delta: CGFloat) {
         fontSizePoints = min(max(fontSizePoints + delta, 8.0), 48.0)
         terminalView.updateFontSize(fontSizePoints)
     }
 
-    /// Resets font size (`Cmd0`) to `defaultSize` and refits remote `cols × rows`.
+    /// Resets font size (`Cmd0`) to `defaultSize` and refits remote `cols × rows` when pinned.
     public func resetFontSize(to defaultSize: CGFloat = 13.0) {
         fontSizePoints = defaultSize
         terminalView.updateFontSize(fontSizePoints)
@@ -161,8 +257,42 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
         }
     }
 
+    // MARK: - Power & sleep lifecycle hooks
+
+    public func handleDisplaySlept() {
+        driveHoverSizing(.displaySlept)
+        syncRendererPresentation()
+    }
+
+    public func handleScreenLocked() {
+        driveHoverSizing(.screenLocked)
+        syncRendererPresentation()
+    }
+
+    public func handleSystemWillSleep() {
+        driveHoverSizing(.systemWillSleep)
+        driveOcclusionPause(.systemWillSleep)
+        syncRendererPresentation()
+    }
+
+    public func handleSystemDidWake() {
+        let visible = isCurrentlyVisible
+        let key = window?.isKeyWindow ?? false
+        driveHoverSizing(.systemDidWake(isVisible: visible, isKey: key))
+        driveOcclusionPause(.systemDidWake(isVisible: visible))
+        syncRendererPresentation()
+    }
+
+    public func prepareForAppTermination() {
+        isTerminatingApp = true
+        driveHoverSizing(.appWillTerminate)
+        detachAndTeardown()
+    }
+
     public func detachAndTeardown() {
-        dismissTrustSheet()
+        cancelHoverTimer()
+        cancelOcclusionTimer()
+        dismissModalSheet()
         model.disconnect()
         terminalView.teardown()
     }
@@ -170,25 +300,167 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     // MARK: - NSWindowDelegate
 
     public func windowDidResize(_ notification: Notification) {
-        sendCurrentWindowGrid(acquire: false, debounced: true)
+        if hoverSizing.isPinHeld {
+            sendCurrentWindowGrid(acquire: false, debounced: true)
+        }
+        notifySavedRecordChangedIfNeeded()
+    }
+
+    public func windowDidMove(_ notification: Notification) {
+        notifySavedRecordChangedIfNeeded()
     }
 
     public func windowDidBecomeKey(_ notification: Notification) {
-        terminalView.updateWindowPresentationState(isVisible: true, isKey: true, isHovered: false)
+        driveHoverSizing(.windowBecameKey)
+        driveOcclusionPause(.becameVisible)
+        syncRendererPresentation()
         window?.makeFirstResponder(terminalView)
     }
 
     public func windowDidResignKey(_ notification: Notification) {
-        terminalView.updateWindowPresentationState(
-            isVisible: window?.occlusionState.contains(.visible) ?? true,
-            isKey: false,
-            isHovered: false
+        driveHoverSizing(.windowResignedKey)
+        syncRendererPresentation()
+    }
+
+    public func windowDidMiniaturize(_ notification: Notification) {
+        driveHoverSizing(.windowMinimized)
+        driveOcclusionPause(.becameOccluded)
+        syncRendererPresentation()
+    }
+
+    public func windowDidDeminiaturize(_ notification: Notification) {
+        let hover = terminalView.evaluatePointerHoverState()
+        driveHoverSizing(
+            .occlusionExposed(
+                pointerInside: hover.pointerInside,
+                isTopMost: hover.isTopMost,
+                isInteractionSuppressed: hover.isSuppressed
+            )
         )
+        driveOcclusionPause(.becameVisible)
+        syncRendererPresentation()
+    }
+
+    public func windowDidChangeOcclusionState(_ notification: Notification) {
+        if isCurrentlyVisible {
+            let hover = terminalView.evaluatePointerHoverState()
+            driveHoverSizing(
+                .occlusionExposed(
+                    pointerInside: hover.pointerInside,
+                    isTopMost: hover.isTopMost,
+                    isInteractionSuppressed: hover.isSuppressed
+                )
+            )
+            driveOcclusionPause(.becameVisible)
+        } else {
+            driveHoverSizing(.windowOccluded)
+            driveOcclusionPause(.becameOccluded)
+        }
+        syncRendererPresentation()
     }
 
     public func windowWillClose(_ notification: Notification) {
+        driveHoverSizing(.windowClosed)
         detachAndTeardown()
-        onWindowWillClose?(targetKey)
+        if !isTerminatingApp {
+            onWindowWillClose?(targetKey)
+        }
+    }
+
+    // MARK: - State machine drivers
+
+    private var isCurrentlyVisible: Bool {
+        guard let window else { return false }
+        return !window.isMiniaturized && window.occlusionState.contains(.visible)
+    }
+
+    private func driveHoverSizing(_ event: HoverSizingEvent) {
+        let commands = hoverSizing.handle(event, now: CACurrentMediaTime())
+        for command in commands {
+            switch command {
+            case .acquirePin:
+                sendCurrentWindowGrid(acquire: true, debounced: false)
+            case .releasePin:
+                model.releaseWindowSize()
+            case .scheduleTimer(let delaySeconds):
+                scheduleHoverTimer(after: delaySeconds)
+            case .cancelTimer:
+                cancelHoverTimer()
+            }
+        }
+    }
+
+    private func scheduleHoverTimer(after delaySeconds: Double) {
+        cancelHoverTimer()
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.hoverTimerItem = nil
+                if case .hoverDebounce = self.hoverSizing.state {
+                    let status = self.terminalView.evaluatePointerHoverState()
+                    if !status.pointerInside || !status.isTopMost || status.isSuppressed {
+                        self.driveHoverSizing(.pointerExited)
+                        self.syncRendererPresentation()
+                        return
+                    }
+                }
+                self.driveHoverSizing(.timerFired)
+                self.syncRendererPresentation()
+            }
+        }
+        hoverTimerItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, delaySeconds), execute: item)
+    }
+
+    private func cancelHoverTimer() {
+        hoverTimerItem?.cancel()
+        hoverTimerItem = nil
+    }
+
+    private func driveOcclusionPause(_ event: OcclusionPauseStateMachine.Event) {
+        let commands = occlusionPause.handle(event, now: CACurrentMediaTime())
+        for command in commands {
+            switch command {
+            case .schedulePauseTimer(let delaySeconds):
+                scheduleOcclusionTimer(after: delaySeconds)
+            case .cancelPauseTimer:
+                cancelOcclusionTimer()
+            case .pauseOutput:
+                model.pauseOutputForOcclusion()
+            case .resumeOutput:
+                model.resumeOutputAfterOcclusion()
+            case .reconnectAfterWake:
+                // Reconnect without freezing a pre-connect grid; `.live` reconciles live pin and
+                // occlusion state cleanly.
+                model.connect(initialGrid: nil)
+            }
+        }
+    }
+
+    private func scheduleOcclusionTimer(after delaySeconds: Double) {
+        cancelOcclusionTimer()
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.occlusionTimerItem = nil
+                self.driveOcclusionPause(.timerFired)
+            }
+        }
+        occlusionTimerItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, delaySeconds), execute: item)
+    }
+
+    private func cancelOcclusionTimer() {
+        occlusionTimerItem?.cancel()
+        occlusionTimerItem = nil
+    }
+
+    private func syncRendererPresentation() {
+        terminalView.updateWindowPresentationState(
+            isVisible: isCurrentlyVisible,
+            isKey: window?.isKeyWindow ?? false,
+            isHovered: hoverSizing.isHovered
+        )
     }
 
     // MARK: - Private helpers
@@ -217,6 +489,7 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     }
 
     private func sendCurrentWindowGrid(acquire: Bool, debounced: Bool) {
+        guard terminalView.bounds.width > 0 && terminalView.bounds.height > 0 else { return }
         let grid = terminalView.currentGridSize
         model.requestWindowSize(
             WindowGrid(columns: UInt16(grid.columns), rows: UInt16(grid.rows)),
@@ -228,9 +501,45 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     fileprivate func handleModelStateChanged() {
         window?.title = "\(model.host.displayName) — \(model.windowTitle)"
         refreshBanner()
-        if case .trustRequired(let prompt) = model.connectionState {
-            presentTrustSheet(prompt)
+        notifySavedRecordChangedIfNeeded()
+
+        let previousState = lastReportedConnectionState
+        lastReportedConnectionState = model.connectionState
+        if model.connectionState == .live && previousState != .live {
+            reconcileLiveStateWithMachines()
         }
+
+        switch model.connectionState {
+        case .trustRequired(let prompt):
+            presentTrustSheet(prompt)
+        case .passwordRequired(let host):
+            presentPasswordSheet(for: host)
+        default:
+            break
+        }
+    }
+
+    /// Reconciles live session pin and occlusion state once an async connect reaches `.live`,
+    /// closing any window where hover/focus/occlusion changed while SSH connect was in flight.
+    private func reconcileLiveStateWithMachines() {
+        if hoverSizing.isPinHeld && !model.holdsWindowSize {
+            sendCurrentWindowGrid(acquire: true, debounced: false)
+        } else if !hoverSizing.isPinHeld && model.holdsWindowSize {
+            model.releaseWindowSize()
+        }
+
+        if occlusionPause.phase == .pausedForOcclusion && !model.isOutputPausedForOcclusion {
+            model.pauseOutputForOcclusion()
+        } else if occlusionPause.phase == .streaming && model.isOutputPausedForOcclusion {
+            model.resumeOutputAfterOcclusion()
+        }
+    }
+
+    private func notifySavedRecordChangedIfNeeded() {
+        let current = makeSavedRecord()
+        guard current != lastSavedRecordSnapshot else { return }
+        lastSavedRecordSnapshot = current
+        onWindowGeometryOrIdentityChanged?()
     }
 
     private func refreshBanner() {
@@ -291,6 +600,19 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
                 onSecondary: nil
             )
             bannerHeightConstraint.constant = 32
+        case .passwordRequired:
+            bannerHost.rootView = TerminalBannerView(
+                kind: .info,
+                message: "SSH password required",
+                primaryTitle: "Enter Password",
+                secondaryTitle: nil,
+                onPrimary: { [weak self] in
+                    guard let self else { return }
+                    self.presentPasswordSheet(for: self.model.host)
+                },
+                onSecondary: nil
+            )
+            bannerHeightConstraint.constant = 32
         case .disconnected:
             bannerHost.rootView = .empty
             bannerHeightConstraint.constant = 0
@@ -298,7 +620,7 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
     }
 
     private func presentTrustSheet(_ prompt: TrustPromptPresentation) {
-        guard let parentWindow = window, trustSheetWindow == nil else { return }
+        guard let parentWindow = window, modalSheetWindow == nil else { return }
         let sheetView = TrustPromptSheet(
             prompt: prompt,
             onAcceptFirstContact: { [weak self] details in
@@ -307,33 +629,67 @@ public final class TerminalWindowController: NSWindowController, NSWindowDelegat
                 Task { @MainActor in
                     do {
                         _ = try await browser.acceptFirstContact(details)
-                        self.dismissTrustSheet()
+                        self.dismissModalSheet()
                         self.showAndConnect()
                     } catch let error as TntmuxError {
-                        self.dismissTrustSheet()
+                        self.dismissModalSheet()
                         self.model.reportError(HostBrowserService.describe(error))
                     } catch {
-                        self.dismissTrustSheet()
+                        self.dismissModalSheet()
                         self.model.reportError("Could not save the host key pin.")
                     }
                 }
             },
             onDismiss: { [weak self] in
-                self?.dismissTrustSheet()
+                self?.dismissModalSheet()
             }
         )
         let hosting = NSHostingController(rootView: sheetView)
         let sheetWin = NSWindow(contentViewController: hosting)
         sheetWin.styleMask = [.titled]
-        trustSheetWindow = sheetWin
+        modalSheetWindow = sheetWin
         parentWindow.beginSheet(sheetWin)
     }
 
-    private func dismissTrustSheet() {
-        if let sheet = trustSheetWindow, let parent = window {
+    private func presentPasswordSheet(for host: SavedHost) {
+        guard let parentWindow = window, modalSheetWindow == nil, let credentialSource else {
+            return
+        }
+        let sheetView = PasswordPromptSheet(
+            host: host,
+            onSubmit: { [weak self] password, saveInKeychain in
+                guard let self else { return }
+                if saveInKeychain {
+                    do {
+                        try credentialSource.vault.savePassword(password, hostId: host.id)
+                        credentialSource.clearEphemeralPassword(forHostId: host.id)
+                        self.onHostPasswordSavedChanged?(host.id, true)
+                    } catch {
+                        credentialSource.cacheEphemeralPassword(password, forHostId: host.id)
+                    }
+                } else {
+                    credentialSource.cacheEphemeralPassword(password, forHostId: host.id)
+                }
+                self.dismissModalSheet()
+                self.showAndConnect()
+            },
+            onCancel: { [weak self] in
+                self?.dismissModalSheet()
+                self?.model.reportError("Password authentication canceled.")
+            }
+        )
+        let hosting = NSHostingController(rootView: sheetView)
+        let sheetWin = NSWindow(contentViewController: hosting)
+        sheetWin.styleMask = [.titled]
+        modalSheetWindow = sheetWin
+        parentWindow.beginSheet(sheetWin)
+    }
+
+    private func dismissModalSheet() {
+        if let sheet = modalSheetWindow, let parent = window {
             parent.endSheet(sheet)
         }
-        trustSheetWindow = nil
+        modalSheetWindow = nil
     }
 }
 

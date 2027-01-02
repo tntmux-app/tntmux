@@ -6,15 +6,18 @@ import TntmuxModel
 public struct HostSessionDiscoveryResult: Sendable {
     public let sessions: [SessionWindows]
     public let trustPrompt: TrustPromptPresentation?
+    public let passwordRequired: Bool
     public let errorMessage: String?
 
     public init(
         sessions: [SessionWindows] = [],
         trustPrompt: TrustPromptPresentation? = nil,
+        passwordRequired: Bool = false,
         errorMessage: String? = nil
     ) {
         self.sessions = sessions
         self.trustPrompt = trustPrompt
+        self.passwordRequired = passwordRequired
         self.errorMessage = errorMessage
     }
 }
@@ -59,6 +62,9 @@ public final class HostBrowserService: Sendable {
             } catch let error as TntmuxError {
                 if let prompt = TrustPromptPresentation.from(error: error) {
                     return HostSessionDiscoveryResult(trustPrompt: prompt)
+                }
+                if case .Auth = error, host.authFlavor == .password {
+                    return HostSessionDiscoveryResult(passwordRequired: true)
                 }
                 return HostSessionDiscoveryResult(errorMessage: Self.describe(error))
             } catch {

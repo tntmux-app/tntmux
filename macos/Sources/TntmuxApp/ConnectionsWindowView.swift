@@ -14,13 +14,24 @@ final class ConnectionsManagerViewModel: ObservableObject {
     @Published var isLoadingSessions: Bool = false
     @Published var errorMessage: String?
     @Published var trustPrompt: TrustPromptPresentation?
+    @Published var passwordPromptHost: SavedHost?
     @Published var editingHost: SavedHost?
     @Published var showingNewHostEditor: Bool = false
 
     private let browser: HostBrowserService
+    private let credentialSource: MacOSCredentialSource?
+    private let onHostsChanged: ([SavedHost]) -> Void
 
-    init(coreService: DesktopCoreService) {
+    init(
+        coreService: DesktopCoreService,
+        credentialSource: MacOSCredentialSource? = nil,
+        initialHosts: [SavedHost] = [],
+        onHostsChanged: @escaping ([SavedHost]) -> Void = { _ in }
+    ) {
         self.browser = HostBrowserService(coreService: coreService)
+        self.credentialSource = credentialSource
+        self.savedHosts = initialHosts
+        self.onHostsChanged = onHostsChanged
     }
 
     func refreshDiscovery() {
@@ -45,6 +56,7 @@ final class ConnectionsManagerViewModel: ObservableObject {
             self.isLoadingSessions = false
             self.sessions = result.sessions
             self.trustPrompt = result.trustPrompt
+            self.passwordPromptHost = result.passwordRequired ? host : nil
             self.errorMessage = result.errorMessage
         }
     }
@@ -55,13 +67,45 @@ final class ConnectionsManagerViewModel: ObservableObject {
         } else {
             savedHosts.append(host)
         }
+        onHostsChanged(savedHosts)
         editingHost = nil
         showingNewHostEditor = false
         selectAndLoadHost(host)
     }
 
+    func markPasswordSaved(hostId: String, saved: Bool) {
+        guard let idx = savedHosts.firstIndex(where: { $0.id == hostId }) else { return }
+        if savedHosts[idx].passwordSaved != saved {
+            savedHosts[idx].passwordSaved = saved
+            onHostsChanged(savedHosts)
+        }
+    }
+
+    func submitPassword(_ password: String, saveInKeychain: Bool, for host: SavedHost) {
+        guard let credentialSource else {
+            passwordPromptHost = nil
+            return
+        }
+        if saveInKeychain {
+            do {
+                try credentialSource.vault.savePassword(password, hostId: host.id)
+                credentialSource.clearEphemeralPassword(forHostId: host.id)
+                markPasswordSaved(hostId: host.id, saved: true)
+            } catch {
+                credentialSource.cacheEphemeralPassword(password, forHostId: host.id)
+            }
+        } else {
+            credentialSource.cacheEphemeralPassword(password, forHostId: host.id)
+        }
+        passwordPromptHost = nil
+        selectAndLoadHost(host)
+    }
+
     func deleteHost(_ host: SavedHost) {
         savedHosts.removeAll { $0.id == host.id }
+        try? credentialSource?.vault.deletePassword(hostId: host.id)
+        credentialSource?.clearEphemeralPassword(forHostId: host.id)
+        onHostsChanged(savedHosts)
         if selectedHost?.id == host.id {
             selectedHost = nil
             sessions = []
@@ -263,6 +307,17 @@ struct ConnectionsWindowView: View {
                     onDismiss: { viewModel.trustPrompt = nil }
                 )
             }
+        }
+        .sheet(item: $viewModel.passwordPromptHost) { host in
+            PasswordPromptSheet(
+                host: host,
+                onSubmit: { password, save in
+                    viewModel.submitPassword(password, saveInKeychain: save, for: host)
+                },
+                onCancel: {
+                    viewModel.passwordPromptHost = nil
+                }
+            )
         }
     }
 

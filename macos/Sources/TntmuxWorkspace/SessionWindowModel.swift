@@ -8,6 +8,7 @@ public enum WindowConnectionState: Sendable, Equatable {
     case connecting
     case live
     case trustRequired(TrustPromptPresentation)
+    case passwordRequired(SavedHost)
     case error(String)
     case closed(String)
 }
@@ -60,7 +61,9 @@ public final class SessionWindowModel {
     public private(set) var paneSnapshots: [UInt64: VtRenderSnapshot] = [:]
     public private(set) var scrollbackOffsetRows: Int = 0
     public private(set) var holdsWindowSize: Bool = false
+    public private(set) var isOutputPausedForOcclusion: Bool = false
     public private(set) var windowTitle: String
+    public private(set) var sessionIdentity: SessionIdentity?
 
     public var prefixTable = TmuxPrefixTable()
 
@@ -75,6 +78,8 @@ public final class SessionWindowModel {
     private var pendingGrid: WindowGrid?
     private var dividerResizeInFlight: Bool = false
     private var pendingDividerMove: (dividerId: UInt32, cells: Int32)?
+    private var outputVisibilityInFlight: Bool = false
+    private var desiredOutputPaused: Bool?
 
     public init(
         coreService: DesktopCoreService,
@@ -91,6 +96,7 @@ public final class SessionWindowModel {
         self.sessionName = sessionName
         self.windowId = windowId
         self.expectedIdentity = expectedIdentity
+        self.sessionIdentity = expectedIdentity
         self.windowTitle = windowName.isEmpty ? sessionName : windowName
     }
 
@@ -127,7 +133,7 @@ public final class SessionWindowModel {
         let hostConfig = host.toCoreHostConfig()
         let socketName = host.socketName
         let sessionTarget = sessionId
-        let expected = expectedIdentity
+        let expected = sessionIdentity ?? expectedIdentity
         let targetWindowId = windowId
 
         let bridge = VtListenerBridge(owner: self, generation: activeGeneration)
@@ -181,6 +187,8 @@ public final class SessionWindowModel {
                 self.listenerBridge = nil
                 if let prompt = TrustPromptPresentation.from(error: error) {
                     self.connectionState = .trustRequired(prompt)
+                } else if case .Auth = error, self.host.authFlavor == .password {
+                    self.connectionState = .passwordRequired(self.host)
                 } else {
                     self.connectionState = .error(HostBrowserService.describe(error))
                 }
@@ -327,6 +335,59 @@ public final class SessionWindowModel {
         let targetWindow = windowId
         Task.detached(priority: .userInitiated) {
             _ = try? handle.sizeWindow(windowId: targetWindow, grid: nil, acquire: false)
+        }
+    }
+
+    /// Pauses remote tmux pane output after the window has remained occluded past grace.
+    ///
+    /// Serialized with [`resumeOutputAfterOcclusion`] so rapid hide/show transitions always settle
+    /// on the latest desired visibility without out-of-order RPCs.
+    public func pauseOutputForOcclusion() {
+        setDesiredOutputPaused(true)
+    }
+
+    /// Resumes remote tmux pane output once an occluded window becomes visible again.
+    public func resumeOutputAfterOcclusion() {
+        setDesiredOutputPaused(false)
+    }
+
+    private func setDesiredOutputPaused(_ paused: Bool) {
+        guard let handle = sessionHandle else { return }
+        if !outputVisibilityInFlight && isOutputPausedForOcclusion == paused {
+            return
+        }
+        desiredOutputPaused = paused
+        if outputVisibilityInFlight {
+            return
+        }
+        drainNextOutputVisibility(for: handle)
+    }
+
+    private func drainNextOutputVisibility(for handle: SessionHandle) {
+        guard sessionHandle === handle, let targetPaused = desiredOutputPaused else { return }
+        desiredOutputPaused = nil
+        if isOutputPausedForOcclusion == targetPaused {
+            return
+        }
+        outputVisibilityInFlight = true
+        let targetWindow: UInt64? = targetPaused ? nil : windowId
+        Task { [weak self] in
+            let layout: VtSessionLayout? = await Task.detached(
+                priority: targetPaused ? .utility : .userInitiated
+            ) {
+                try? handle.setVtOutputWindow(window: targetWindow)
+            }.value
+            guard let self, self.sessionHandle === handle else { return }
+            self.outputVisibilityInFlight = false
+            if let layout {
+                self.isOutputPausedForOcclusion = targetPaused
+                if !targetPaused {
+                    self.installSessionLayout(layout, forceFullSnapshots: true)
+                }
+            }
+            if self.desiredOutputPaused != nil {
+                self.drainNextOutputVisibility(for: handle)
+            }
         }
     }
 
@@ -635,6 +696,19 @@ public final class SessionWindowModel {
 
     fileprivate func handleClosed(reason: CloseReason, generation: UInt64) {
         guard generation == leaseGeneration else { return }
+        // Clear the dead handle and per-lease flags so subsequent sizing/visibility hooks cannot
+        // target a closed session lease.
+        sessionHandle = nil
+        holdsWindowSize = false
+        isOutputPausedForOcclusion = false
+        outputVisibilityInFlight = false
+        desiredOutputPaused = nil
+        resyncInFlight = false
+        resyncPending = false
+        dividerResizeInFlight = false
+        pendingDividerMove = nil
+        pendingResizeTask?.cancel()
+        pendingResizeTask = nil
         switch reason {
         case .detached:
             connectionState = .disconnected
@@ -710,6 +784,9 @@ public final class SessionWindowModel {
             delegate?.sessionWindowModelDidUpdateState(self)
             return
         }
+        if let identity = sessionLayout.identity {
+            sessionIdentity = identity
+        }
         windowLayout = window
         if !window.name.isEmpty {
             windowTitle = window.name
@@ -770,6 +847,9 @@ public final class SessionWindowModel {
         resyncPending = false
         dividerResizeInFlight = false
         pendingDividerMove = nil
+        outputVisibilityInFlight = false
+        desiredOutputPaused = nil
+        isOutputPausedForOcclusion = false
         if let handle = sessionHandle {
             sessionHandle = nil
             holdsWindowSize = false
