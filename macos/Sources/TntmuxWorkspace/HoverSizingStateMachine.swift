@@ -163,7 +163,7 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
                     state = .following
                     return []
                 }
-                return pinImmediately(as: .pinnedByHover)
+                return pinImmediately(as: .pinnedByHover, cancelPendingTimer: false)
 
             case .releaseGrace(let deadline):
                 guard now >= deadline else {
@@ -173,7 +173,7 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
                     state = isKey ? .pinnedByFocus : .pinnedByHover
                     return []
                 }
-                return releaseImmediately()
+                return releaseImmediately(cancelPendingTimer: false)
 
             case .following, .pinnedByHover, .pinnedByFocus:
                 return []
@@ -297,13 +297,18 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
         }
     }
 
-    private mutating func pinImmediately(as target: HoverSizingState) -> [HoverSizingCommand] {
+    private mutating func pinImmediately(
+        as target: HoverSizingState,
+        cancelPendingTimer: Bool = true
+    ) -> [HoverSizingCommand] {
         var commands: [HoverSizingCommand] = []
-        switch state {
-        case .hoverDebounce, .releaseGrace:
-            commands.append(.cancelTimer)
-        default:
-            break
+        if cancelPendingTimer {
+            switch state {
+            case .hoverDebounce, .releaseGrace:
+                commands.append(.cancelTimer)
+            default:
+                break
+            }
         }
         state = target
         if !isPinHeld {
@@ -325,13 +330,17 @@ public struct HoverSizingStateMachine: Sendable, Equatable {
         return [.scheduleTimer(delaySeconds: releaseGraceSeconds)]
     }
 
-    private mutating func releaseImmediately() -> [HoverSizingCommand] {
+    private mutating func releaseImmediately(cancelPendingTimer: Bool = true)
+        -> [HoverSizingCommand]
+    {
         var commands: [HoverSizingCommand] = []
-        switch state {
-        case .hoverDebounce, .releaseGrace:
-            commands.append(.cancelTimer)
-        default:
-            break
+        if cancelPendingTimer {
+            switch state {
+            case .hoverDebounce, .releaseGrace:
+                commands.append(.cancelTimer)
+            default:
+                break
+            }
         }
         state = .following
         if isPinHeld {
