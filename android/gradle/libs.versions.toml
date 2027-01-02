@@ -33,7 +33,7 @@ ktfmt = "0.65"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.11.0"
 robolectric = "4.17"
-robolectric-sdk = "17-robolectric-15733970-i7"
+robolectric-sdk = "17-robolectric-16653203-i7"
 spotless = "8.11.0"
 
 [libraries]
