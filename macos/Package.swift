@@ -74,7 +74,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TntmuxRendererTests",
-            dependencies: ["TntmuxRenderer", "TntmuxModel"]
+            dependencies: ["TntmuxRenderer", "TntmuxModel", "TntmuxFFI"]
         ),
     ]
 )
