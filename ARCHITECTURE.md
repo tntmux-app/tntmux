@@ -1,10 +1,9 @@
 # TNTmux architecture
 
-TNTmux is an Android app for remote tmux sessions. Its Rust core drives tmux's
-control mode over SSH exec channels. Its Kotlin app arranges the sessions'
-windows as tiles on one desktop, drawn on one GL surface. The app owns
-presentation, input routing, and the connections' lifetime. tmux owns the
-sessions, and the layout of the panes in each window.
+TNTmux is an Android and macOS (alpha) app for remote tmux sessions. Its Rust
+core drives tmux's control mode over SSH exec channels. Android arranges windows
+as tiles on one GL surface; macOS hosts each tmux window in a standalone Metal
+window. The app owns presentation and connections; tmux owns sessions and panes.
 
 ```text
 Android app and its foreground workspace service
@@ -48,6 +47,7 @@ The rest of the docs:
 | [`energy.rs`](crates/tntmux-core/src/energy.rs)           | Energy counters                                                                                    |
 | [`diagnostics.rs`](crates/tntmux-core/src/diagnostics.rs) | Operational warnings for the app's log sink                                                        |
 | [`tntmux-ffi`](crates/tntmux-ffi)                         | The UniFFI boundary, and the Tokio runtime behind it                                               |
+| [`tntmux-vt`](crates/tntmux-vt)                           | Pinned `libvterm` C wrapper, damage tracking, scrollback, and snapshots (`desktop`)                |
 | [`tntmux-testkit`](crates/tntmux-testkit)                 | In-memory SSH peers and control streams, for client tests                                          |
 | [`tntmux-harness`](crates/tntmux-harness)                 | Real sshd and tmux versions in Docker, for transport tests                                         |
 
@@ -104,11 +104,18 @@ Where to start:
 | Keyboard and program plugins          | [`:terminal:input`](android/terminal/input/src/main/kotlin/com/tntmux/terminal/input), and [the program registry](android/programs/src/main/kotlin/com/tntmux/programs/Programs.kt)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Saved records                         | [`:core:model`](android/core/model/src/main/kotlin/com/tntmux/core/model) and [`:core:data`](android/core/data/src/main/kotlin/com/tntmux/core/data)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
+### macOS (alpha)
+
+[`macos/`](macos/Package.swift) layers `TntmuxFFI`, `TntmuxModel`,
+`TntmuxWorkspace`, `TntmuxRenderer`, and `TntmuxApp` over `tntmux-ffi` and
+`tntmux-vt` ([macOS design](docs/macos/design.md)).
+
 ### Scripts
 
 | Path                                 | Holds                                                                                                                                                     |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Root `build.gradle.kts`              | The isolated Kotlin formatter. The Android build starts in `android/`                                                                                     |
+| `scripts/macos/`                     | Swift binding generation, `.app`/`.dmg` packaging, `.dSYM` Sentry upload, and macOS CI proofs                                                             |
 | `scripts/dev/`                       | The developer loop: worktrees, focused tests, changed-line coverage, and the pre-push check                                                               |
 | `scripts/ci/`                        | CI's change selection, job plans, and coverage and contribution checks                                                                                    |
 | `scripts/check-repo-policy.py`       | The repository's policy check, with its helpers in `scripts/ci/`, such as `module_packages.py`, `package_cycles.py`, and `unsafe_policy.py`               |

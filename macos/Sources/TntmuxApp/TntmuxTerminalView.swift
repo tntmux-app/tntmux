@@ -86,6 +86,30 @@ public final class TntmuxTerminalView: NSView, @preconcurrency NSTextInputClient
         true
     }
 
+    // MARK: - On-demand VoiceOver Accessibility
+
+    public override func isAccessibilityElement() -> Bool {
+        true
+    }
+
+    public override func accessibilityRole() -> NSAccessibility.Role? {
+        .textArea
+    }
+
+    public override func accessibilityRoleDescription() -> String? {
+        "terminal"
+    }
+
+    public override func accessibilityLabel() -> String? {
+        "\(model.host.displayName) — \(model.windowTitle)"
+    }
+
+    /// Lazily queries visible terminal text from `tntmux-vt` only when VoiceOver or another
+    /// assistive client requests the element value, adding zero overhead during normal rendering.
+    public override func accessibilityValue() -> Any? {
+        model.focusedPaneVisibleLines().joined(separator: "\n")
+    }
+
     public var cellMetrics: CellMetrics {
         metalHost?.cellMetrics ?? CellMetrics(cellWidth: 8, cellHeight: 16, baselineOffset: 12)
     }

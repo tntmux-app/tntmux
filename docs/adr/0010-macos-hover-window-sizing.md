@@ -1,6 +1,6 @@
 # Claim remote tmux window size on macOS pointer hover
 
-- Status: Proposed
+- Status: Accepted (alpha)
 - Date: 2027-01-02
 
 ## Context

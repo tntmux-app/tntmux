@@ -1,6 +1,6 @@
 # Build the macOS app with Rust emulation and Metal rendering
 
-- Status: Proposed
+- Status: Accepted (alpha)
 - Date: 2027-01-02
 
 ## Context

@@ -15,10 +15,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coreService: DesktopCoreService?
     private var powerMonitor: PowerAndOcclusionMonitor?
 
+    private var crashStore: CrashReportStore?
+    private var diagnosticListener: MacOSDiagnosticListener?
+    private var sentryClient = SentryClient()
+    private var sentryDsn: SentryDsn?
+    private let energySalt: Data = Data(UUID().uuidString.utf8)
+
     private var preferences = AppPreferences()
     private var savedHosts: [SavedHost] = []
     private var connectionsWindow: NSWindow?
     private var connectionsViewModel: ConnectionsManagerViewModel?
+    private var settingsWindow: NSWindow?
+    private var settingsViewModel: SettingsViewModel?
     private var openTerminals: [TerminalWindowController.WindowTargetKey: TerminalWindowController] =
         [:]
     private var openTerminalOrder: [TerminalWindowController.WindowTargetKey] = []
@@ -26,6 +34,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingPersistWorkItem: DispatchWorkItem?
     private var suspendTask: Task<Bool, Never>?
     private var sleepEpoch: UInt64 = 0
+
+    private var appVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+            ?? "0.0.1"
+    }
+
+    private var appBuildNumber: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Standalone windows per tmux window; never merge windows into native macOS tabs.
@@ -46,6 +63,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.preferences = (try? pStore.load()) ?? AppPreferences()
         self.savedHosts = (try? hStore.load()) ?? []
 
+        // Install diagnostics and panic sink before initializing `TntmuxCore`.
+        let cStore = CrashReportStore(directoryURL: paths.crashesDir)
+        self.crashStore = cStore
+        let diagListener = MacOSDiagnosticListener(
+            store: cStore,
+            appVersion: appVersion,
+            buildNumber: appBuildNumber
+        )
+        self.diagnosticListener = diagListener
+        _ = installDiagnosticListener(listener: diagListener)
+
+        if let rawDsn = Bundle.main.object(forInfoDictionaryKey: "TntmuxSentryDSN") as? String {
+            self.sentryDsn = SentryDsn.parse(rawDsn)
+        }
+
         let keychain = MacOSKeychainStore(flavor: flavor)
         let creds = MacOSCredentialSource(vault: keychain)
         self.credentialSource = creds
@@ -64,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             installPowerMonitor()
         }
+
+        scanDiagnosticReportsAndAutoSendIfOptedIn()
 
         let restoredCount = restoreSavedOpenWindows()
         if restoredCount == 0 {
@@ -103,11 +137,182 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coreService = nil
     }
 
+    // MARK: - Diagnostics, Crash Scan & Sentry
+
+    private func scanDiagnosticReportsAndAutoSendIfOptedIn() {
+        guard let crashStore else { return }
+        let bundleId = flavor.bundleIdentifier
+        let shouldAutoSend = preferences.autoSendCrashReports
+        let dsn = sentryDsn
+        let client = sentryClient
+        let currentFlavor = flavor
+        let osVersion = SentryClient.numericOsVersionString()
+
+        Task.detached(priority: .utility) { [weak self] in
+            _ = DiagnosticReportsScanner.scanAndImport(
+                bundleIdentifier: bundleId,
+                into: crashStore
+            )
+            if shouldAutoSend, let dsn {
+                let unsent = crashStore.listReports().filter { !$0.sentToSentry }
+                for report in unsent {
+                    let result = await client.send(
+                        dsn: dsn,
+                        report: report,
+                        flavor: currentFlavor,
+                        osVersion: osVersion,
+                        automatic: true
+                    )
+                    if case .sent = result {
+                        try? crashStore.markSent(id: report.id)
+                    } else if case .rateLimited = result {
+                        break
+                    }
+                }
+            }
+            await MainActor.run {
+                self?.settingsViewModel?.refreshCrashReports()
+            }
+        }
+    }
+
+    private func buildSupportReportText(includeTier2Setup: Bool) -> String {
+        let energy =
+            coreService?.energySnapshot(salt: energySalt)
+            ?? EnergySnapshot(
+                instance: 0,
+                takenUnixMs: 0,
+                hosts: [],
+                dormantHours: [],
+                notifications: [],
+                ends: []
+            )
+        let warnings = diagnosticListener?.recentWarnings() ?? []
+        let crashCount = crashStore?.listReports().count ?? 0
+        let setup = SupportReportBuilder.SetupSummary(
+            savedHostCount: savedHosts.count,
+            tailscaleHostCount: savedHosts.filter { $0.authFlavor == .tailscaleSsh }.count,
+            sshKeyHostCount: savedHosts.filter { $0.authFlavor == .sshKey }.count,
+            passwordHostCount: savedHosts.filter { $0.authFlavor == .password }.count,
+            openWindowCount: openTerminals.count,
+            sizingPolicy: preferences.sizingPolicy,
+            capUnfocused30Fps: preferences.capUnfocusedOutputTo30Fps
+        )
+        return SupportReportBuilder.buildReport(
+            flavor: flavor,
+            appVersion: appVersion,
+            buildNumber: appBuildNumber,
+            osVersion: SentryClient.numericOsVersionString(),
+            energy: energy,
+            recentWarnings: warnings,
+            storedCrashCount: crashCount,
+            includeTier2Setup: includeTier2Setup,
+            setup: setup
+        )
+    }
+
+    private func sendCrashReportManually(_ report: CrashReportRecord) async -> SentryUploadResult {
+        guard let dsn = sentryDsn else {
+            return .failed("Sentry DSN is not configured in this build")
+        }
+        let result = await sentryClient.send(
+            dsn: dsn,
+            report: report,
+            flavor: flavor,
+            osVersion: SentryClient.numericOsVersionString(),
+            automatic: false
+        )
+        if case .sent = result {
+            try? crashStore?.markSent(id: report.id)
+        }
+        return result
+    }
+
+    // MARK: - Preferences & Cross-Platform Backup
+
+    private func updatePreferences(_ updated: AppPreferences) {
+        preferences = updated
+        try? preferencesStore?.save(updated)
+        for controller in openTerminals.values {
+            controller.applyPreferences(updated)
+        }
+    }
+
+    private func exportBackupData() throws -> Data {
+        let windows = currentSavedOpenWindowsSnapshot()
+        return try ConfigBackupCodec.encode(
+            hosts: savedHosts,
+            windows: windows,
+            preferences: preferences
+        )
+    }
+
+    private func applyBackupImport(
+        _ doc: ConfigBackupDocument,
+        mode: BackupImportMode
+    ) throws {
+        cancelPendingPersist()
+        let previousHosts = savedHosts
+        let currentWindows = currentSavedOpenWindowsSnapshot()
+        let plan = try ConfigBackupCodec.planImport(
+            doc,
+            mode: mode,
+            existingHosts: previousHosts,
+            existingWindows: currentWindows,
+            existingPreferences: preferences
+        )
+
+        // Persist durable files first so a disk write failure leaves live windows and Keychain
+        // untouched.
+        try hostStore?.save(plan.hosts)
+        try preferencesStore?.save(plan.preferences)
+        try windowStore?.save(plan.windows)
+
+        if mode == .replace {
+            let survivingPasswordHostIds = Set(
+                plan.hosts.filter { $0.authFlavor == .password }.map(\.id)
+            )
+            for previous in previousHosts where !survivingPasswordHostIds.contains(previous.id) {
+                try? credentialSource?.vault.deletePassword(hostId: previous.id)
+                credentialSource?.clearEphemeralPassword(forHostId: previous.id)
+            }
+            // Close every previously open standalone window before restoring the replaced set so
+            // no window retains stale host metadata or credentials.
+            let previousControllers = Array(openTerminals.values)
+            openTerminals.removeAll()
+            openTerminalOrder.removeAll()
+            for controller in previousControllers {
+                controller.prepareForAppTermination()
+                controller.window?.close()
+            }
+        }
+
+        savedHosts = plan.hosts
+        connectionsViewModel?.applyImportedHosts(plan.hosts, resetSelection: mode == .replace)
+
+        preferences = plan.preferences
+        for controller in openTerminals.values {
+            controller.applyPreferences(plan.preferences)
+        }
+        settingsViewModel?.preferences = plan.preferences
+
+        _ = restoreSavedOpenWindows(fromRecords: plan.windows)
+    }
+
     // MARK: - Persistence & Restore
 
-    private func restoreSavedOpenWindows() -> Int {
-        guard let coreService, let windowStore else { return 0 }
-        let saved = (try? windowStore.load()) ?? []
+    private func restoreSavedOpenWindows(fromRecords explicitRecords: [SavedOpenWindow]? = nil)
+        -> Int
+    {
+        guard let coreService else { return 0 }
+        let saved: [SavedOpenWindow]
+        if let explicitRecords {
+            saved = explicitRecords
+        } else if let windowStore {
+            saved = (try? windowStore.load()) ?? []
+        } else {
+            return 0
+        }
         guard !saved.isEmpty else { return 0 }
 
         let hostsById = Dictionary(uniqueKeysWithValues: savedHosts.map { ($0.id, $0) })
@@ -115,7 +320,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Pre-filter restorable unique records in saved order so we know the exact last restored
         // window (made key) and never truncate windows.json mid-restore.
-        var restorable: [(record: SavedOpenWindow, host: SavedHost, key: TerminalWindowController.WindowTargetKey)] = []
+        var restorable:
+            [(
+                record: SavedOpenWindow, host: SavedHost,
+                key: TerminalWindowController.WindowTargetKey
+            )] = []
         var seenKeys = Set<TerminalWindowController.WindowTargetKey>()
         for record in saved {
             guard let host = hostsById[record.hostId] else { continue }
@@ -201,8 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingPersistWorkItem = nil
     }
 
-    private func persistOpenWindowsSnapshotNow() {
-        guard !isRestoringWindows else { return }
+    private func currentSavedOpenWindowsSnapshot() -> [SavedOpenWindow] {
         let keyWindow = NSApp.keyWindow
         var ordered = openTerminalOrder.compactMap { openTerminals[$0] }
         // Place the currently key terminal window last so relaunch restores it as key.
@@ -210,8 +418,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let keyController = ordered.remove(at: keyIdx)
             ordered.append(keyController)
         }
-        let records = ordered.map { $0.makeSavedRecord() }
-        try? windowStore?.save(records)
+        return ordered.map { $0.makeSavedRecord() }
+    }
+
+    private func persistOpenWindowsSnapshotNow() {
+        guard !isRestoringWindows else { return }
+        try? windowStore?.save(currentSavedOpenWindowsSnapshot())
     }
 
     // MARK: - Power & Sleep Monitor
@@ -303,6 +515,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: rootView)
         window.makeKeyAndOrderFront(nil)
         connectionsWindow = window
+    }
+
+    @objc func openSettingsWindow(_ sender: Any? = nil) {
+        showSettingsWindow(tab: nil)
+    }
+
+    @objc func openDiagnosticsSettings(_ sender: Any? = nil) {
+        showSettingsWindow(tab: .diagnostics)
+    }
+
+    @objc func copyTier1SupportReport(_ sender: Any? = nil) {
+        let report = buildSupportReportText(includeTier2Setup: false)
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(report, forType: .string)
+    }
+
+    private func showSettingsWindow(tab: SettingsTab?) {
+        if let existing = settingsWindow, let vm = settingsViewModel {
+            vm.preferences = preferences
+            vm.refreshDeviceKey()
+            vm.refreshCrashReports()
+            if let tab { vm.selectedTab = tab }
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
+
+        let vm = SettingsViewModel(
+            flavor: flavor,
+            initialPreferences: preferences,
+            sentryConfigured: sentryDsn != nil,
+            coreService: coreService,
+            credentialSource: credentialSource,
+            crashStore: crashStore,
+            onPreferencesChanged: { [weak self] updated in
+                self?.updatePreferences(updated)
+            },
+            onExportBackupData: { [weak self] in
+                guard let self else { return Data() }
+                return try self.exportBackupData()
+            },
+            onCommitBackupImport: { [weak self] doc, mode in
+                try self?.applyBackupImport(doc, mode: mode)
+            },
+            onBuildSupportReport: { [weak self] includeTier2 in
+                self?.buildSupportReportText(includeTier2Setup: includeTier2) ?? ""
+            },
+            onSendCrashReport: { [weak self] report in
+                guard let self else { return .failed("App shutting down") }
+                return await self.sendCrashReportManually(report)
+            }
+        )
+        if let tab { vm.selectedTab = tab }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.tabbingMode = .disallowed
+        window.isReleasedWhenClosed = false
+        window.title = "\(flavor.displayName) Settings"
+        window.center()
+        window.contentView = NSHostingView(rootView: SettingsWindowView(viewModel: vm))
+        window.makeKeyAndOrderFront(nil)
+
+        settingsViewModel = vm
+        settingsWindow = window
     }
 
     private func openOrFocusTerminalWindow(
@@ -460,6 +741,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         appMenu.addItem(.separator())
+        let settingsMenuItem = appMenu.addItem(
+            withTitle: "Settings…",
+            action: #selector(openSettingsWindow(_:)),
+            keyEquivalent: ","
+        )
+        settingsMenuItem.target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(
+            withTitle: "Hide \(flavor.displayName)",
+            action: #selector(NSApplication.hide(_:)),
+            keyEquivalent: "h"
+        )
+        let hideOthers = NSMenuItem(
+            title: "Hide Others",
+            action: #selector(NSApplication.hideOtherApplications(_:)),
+            keyEquivalent: "h"
+        )
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(
+            withTitle: "Show All",
+            action: #selector(NSApplication.unhideAllApplications(_:)),
+            keyEquivalent: ""
+        )
+        appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: "Quit \(flavor.displayName)",
             action: #selector(NSApplication.terminate(_:)),
@@ -593,9 +899,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             action: #selector(NSWindow.performMiniaturize(_:)),
             keyEquivalent: "m"
         )
+        windowMenu.addItem(
+            withTitle: "Zoom",
+            action: #selector(NSWindow.performZoom(_:)),
+            keyEquivalent: ""
+        )
         windowItem.submenu = windowMenu
+
+        let helpItem = NSMenuItem()
+        mainMenu.addItem(helpItem)
+        let helpMenu = NSMenu(title: "Help")
+        let copySupportItem = helpMenu.addItem(
+            withTitle: "Copy Support Report (Tier 1)",
+            action: #selector(copyTier1SupportReport(_:)),
+            keyEquivalent: ""
+        )
+        copySupportItem.target = self
+        let diagItem = helpMenu.addItem(
+            withTitle: "Diagnostics & Crash Reports…",
+            action: #selector(openDiagnosticsSettings(_:)),
+            keyEquivalent: ""
+        )
+        diagItem.target = self
+        helpItem.submenu = helpMenu
 
         NSApp.mainMenu = mainMenu
         NSApp.windowsMenu = windowMenu
+        NSApp.helpMenu = helpMenu
     }
 }

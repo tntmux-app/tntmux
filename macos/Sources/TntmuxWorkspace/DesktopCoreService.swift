@@ -47,6 +47,11 @@ public final class DesktopCoreService: Sendable {
         core.setCredentialSource(source: source)
     }
 
+    /// Reads in-memory energy counters with hosts salted by `salt` (no I/O, safe after shutdown).
+    public func energySnapshot(salt: Data) -> EnergySnapshot {
+        core.energySnapshot(salt: salt)
+    }
+
     /// Suspends every active session and SSH connection (for example on macOS system sleep) while
     /// keeping the core usable for fast reconnection after wake.
     public func suspend() throws {
