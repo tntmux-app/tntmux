@@ -21,8 +21,8 @@
 //!   terminal. No UI may offer to continue past them; recovery is an
 //!   explicit out-of-band pin reset.
 //! - [`VerifyOutcome::Unknown`] is promptable only under the Android
-//!   TOFU policy. Desktop callers surface it as a typed error with a
-//!   remediation hint.
+//!   and macOS TOFU policies. Non-interactive callers surface it as a
+//!   typed error with a remediation hint.
 
 mod known_hosts;
 mod pin_store;
@@ -32,7 +32,7 @@ mod tailnet;
 pub use known_hosts::KnownHostsVerifier;
 pub use pin_store::{HostPin, HostPinStore, PinStoreError};
 #[cfg(feature = "desktop-tools")]
-pub use tailnet::TailnetVerifier;
+pub use tailnet::{TailnetVerifier, resolve_tailscale_binary};
 
 use ssh_key::{HashAlg, PublicKey};
 
@@ -110,13 +110,25 @@ pub struct FirstContact {
     pub known_other_algorithms: Vec<String>,
 }
 
+/// Which trust source produced a terminal [`VerifyOutcome::Mismatch`] or
+/// [`VerifyOutcome::Revoked`] verdict, so desktop UIs can guide out-of-band remediation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustSource {
+    /// Tailscale control-plane distributed `sshHostKeys`.
+    Tailnet,
+    /// User-managed OpenSSH `known_hosts` file (read-only to TNTmux).
+    KnownHosts,
+    /// TNTmux's writable TOFU pin store (`host_pins`).
+    AppPinStore,
+}
+
 /// Result of verifying one presented host key against one policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerifyOutcome {
     /// Key matches a pin. Proceed.
     Trusted,
     /// No pin for this host (or none for this algorithm). Promptable
-    /// under TOFU only; a typed error on desktop.
+    /// under TOFU only; a typed error on non-TOFU callers.
     Unknown { first_contact: FirstContact },
     /// A pin exists for this host+algorithm and the presented key
     /// differs. Terminal: never promptable.
@@ -125,9 +137,14 @@ pub enum VerifyOutcome {
         expected: Vec<String>,
         /// Fingerprint of the key the server presented.
         got: String,
+        /// Which trust source held the disagreeing pin.
+        source: TrustSource,
     },
     /// The presented key is explicitly revoked (`@revoked`). Terminal.
-    Revoked,
+    Revoked {
+        /// Which trust source held the `@revoked` entry.
+        source: TrustSource,
+    },
 }
 
 /// Verifier failure: could not *evaluate* the policy (missing
@@ -292,8 +309,11 @@ mod tests {
                 VerifyOutcome::Mismatch {
                     expected: vec!["SHA256:a".into()],
                     got: "SHA256:b".into(),
+                    source: TrustSource::Tailnet,
                 },
-                VerifyOutcome::Revoked,
+                VerifyOutcome::Revoked {
+                    source: TrustSource::KnownHosts,
+                },
             ] {
                 // The fallback would trust, so it must never be consulted.
                 let v =

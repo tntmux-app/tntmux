@@ -327,18 +327,24 @@ impl russh::client::Handler for ClientHandler {
             VerifyOutcome::Unknown { first_contact } => Err(TransportError::HostKeyUnknown {
                 first_contact: Box::new(first_contact),
             }),
-            VerifyOutcome::Mismatch { expected, got } => Err(TransportError::HostKeyMismatch {
+            VerifyOutcome::Mismatch {
+                expected,
+                got,
+                source,
+            } => Err(TransportError::HostKeyMismatch {
                 host: self.host.clone(),
                 port: self.port,
                 algorithm: key.algorithm(),
                 expected,
                 got,
+                source,
             }),
-            VerifyOutcome::Revoked => Err(TransportError::HostKeyRevoked {
+            VerifyOutcome::Revoked { source } => Err(TransportError::HostKeyRevoked {
                 host: self.host.clone(),
                 port: self.port,
                 algorithm: key.algorithm(),
                 fingerprint: key.fingerprint_sha256(),
+                source,
             }),
         }
     }

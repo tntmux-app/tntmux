@@ -123,6 +123,7 @@ fn host_for(sshd: &Sshd) -> Host {
         key_id: Some(OWN_KEY_ID.into()),
         allow_device_key: false,
         password_id: None,
+        identity_agent: None,
     }
 }
 
@@ -592,6 +593,7 @@ async fn password_auth_succeeds() {
         key_id: None,
         allow_device_key: false,
         password_id: Some("pw".into()),
+        identity_agent: None,
     };
     assert!(matches!(
         transport_for(learned_verifier(&sshd))
@@ -662,6 +664,7 @@ async fn wrong_password_is_typed_auth_failed() {
         key_id: None,
         allow_device_key: false,
         password_id: Some("pw".into()),
+        identity_agent: None,
     };
     let err = match transport_for(learned_verifier(&sshd))
         .with_credentials(
@@ -728,6 +731,7 @@ async fn device_key_authenticates_before_password() {
         key_id: None,
         allow_device_key: true,
         password_id: Some("pw".into()),
+        identity_agent: None,
     };
     let mut no_password = host.clone();
     no_password.password_id = None;

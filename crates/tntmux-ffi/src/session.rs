@@ -32,6 +32,8 @@ pub(super) const MAX_INPUT_BYTES: usize = 1024 * 1024;
 pub struct SessionHandle {
     pub(super) runtime: Arc<RuntimeOwner>,
     pub(super) lease: Arc<SessionLease>,
+    #[cfg(feature = "desktop")]
+    pub(super) vt: Option<Arc<crate::vt_lease::VtLeaseStore>>,
 }
 
 #[uniffi::export]

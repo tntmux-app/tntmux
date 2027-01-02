@@ -111,6 +111,7 @@ async fn connect(sshd: &Sshd) -> Arc<dyn Connection> {
         key_id: Some("harness".into()),
         allow_device_key: false,
         password_id: None,
+        identity_agent: None,
     })
     .await
     .expect("connect")

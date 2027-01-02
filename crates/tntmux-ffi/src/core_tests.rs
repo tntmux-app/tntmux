@@ -151,9 +151,7 @@ fn refused_connection_is_a_typed_connect_error() {
                 name: std::net::Ipv4Addr::LOCALHOST.to_string(),
                 port: Some(port),
                 user: Some("tntmux".into()),
-                key_id: None,
-                allow_device_key: false,
-                password_id: None,
+                ..HostConfig::default()
             },
             String::new(),
         )

@@ -19,12 +19,15 @@ Their trait is synchronous, so `RusshTransport` calls them from russh's
 - **`Mismatch` and `Revoked` are terminal.** No UI offers to continue anyway. To
   recover, the user resets the pin out of band and then makes a fresh first
   contact ([Mismatch and pin reset](#mismatch-and-pin-reset)).
-- **Only Android's trust-on-first-use policy prompts for `Unknown`.** Elsewhere,
-  `Unknown` is a typed error that tells the user how to pin the key: ssh to the
-  host once, or check its tailnet membership.
-- **Verifier errors fail closed.** When the trust source can't be read (no
-  `tailscale` binary, an unreadable `known_hosts`, or malformed status JSON),
-  the connection stops: such an error is never `Unknown`, and never trusted.
+- **Only the Android and macOS apps prompt for `Unknown` under trust on first
+  use.** Non-interactive callers (such as tests and command-line harnesses)
+  surface `Unknown` as a typed error that tells the user how to pin the key: ssh
+  to the host once, or check its tailnet membership.
+- **Verifier errors fail closed.** When an active trust source can't be read (an
+  unreadable `known_hosts`, or malformed status JSON from a running `tailscale`
+  daemon), the connection stops: such an error is never `Unknown`, and never
+  trusted. On macOS, where Tailscale is optional, an absent `tailscale` binary
+  or a stopped Tailscale daemon falls through to `known_hosts` as `Unknown`.
 - Two keys are equal when their algorithms and key blobs are; comments and
   formatting never matter. A fingerprint shown to the user takes OpenSSH's form,
   `SHA256:<unpadded base64>`, exactly as `ssh-keygen -lf` prints it.
@@ -35,9 +38,13 @@ Their trait is synchronous, so `RusshTransport` calls them from russh's
 --json`, which are full `<alg> <base64>` lines. tailscaled learns these keys
 over Tailscale's authenticated control plane, so a match binds the SSH server to
 the WireGuard identity that the connection already routes to. The distributed
-pins exist before the first contact. A desktop caller can enable `desktop-tools`
-and use `ChainVerifier` to try `TailnetVerifier` before `KnownHostsVerifier`.
-`Unknown` is the only verdict that falls through.
+pins exist before the first contact. Desktop callers enable `desktop-tools` and
+use `ChainVerifier` to try `TailnetVerifier` before `KnownHostsVerifier`.
+`Unknown` is the only verdict that falls through. On macOS,
+`TailnetVerifier::optional_desktop` resolves `Tailscale.app`, Homebrew, and
+`PATH` binaries and returns `Unknown` when Tailscale isn't installed or isn't
+running, while still failing closed on malformed status output from a running
+daemon.
 
 - A peer matches what a user can type: its tailnet short name (`HostName`), its
   MagicDNS name (`DNSName`, ignoring case and a trailing dot), or a Tailscale
@@ -81,20 +88,27 @@ verifiers: the `ssh` binary checks `known_hosts` itself. TNTmux sets
 fails closed ("Host key verification failed") instead of prompting. An
 interactive ssh to the host fixes that.
 
-## Android: trust on first use
+## Android and macOS: trust on first use
 
-Android has no `tailscale` command, so the app can't ask tailscaled for pins.
-Tailnet hosts and other hosts alike use trust on first use, with a pin store in
-the app's private storage. The app matches pins with the core's
-`KnownHostsVerifier`, through the FFI. Kotlin never matches keys itself.
+Android has no `tailscale` command, so every host uses trust on first use with
+the app's private pin store (`filesDir/host_pins`). macOS tries
+`TailnetVerifier` first when Tailscale is running, and falls through to one
+unified `KnownHostsVerifier` spanning read-only `~/.ssh/known_hosts` and the
+app's writable `host_pins` (excluded from Time Machine and iCloud backups). That
+single verifier guarantees `@revoked` entries in `~/.ssh/known_hosts` override
+any app pin and attributes each `Mismatch` or `Revoked` error to its trust
+source (`Tailnet`, `KnownHosts`, or `AppPinStore`) so the UI never mutates
+`~/.ssh/known_hosts`. Neither Kotlin nor Swift matches host keys itself.
 
 ### Pin store
 
-- The store is one `known_hosts` file, `filesDir/host_pins`, and the
+- The store is one `known_hosts` file (`filesDir/host_pins` on Android, or
+  `Application Support/TNTmux/host_pins` on macOS), and the
   [`known_hosts` rules](#desktop-other-hosts) apply to it unchanged. Backups and
   device transfers leave it out: pins are trust decisions, not data to restore
-  silently onto a new phone. They leave out the secrets store and the SSH keys'
-  file too, since the Keystore keys that open them stay on the phone.
+  silently onto a new device. They leave out the secrets store and the SSH keys'
+  file too, since the Keystore or Keychain keys that open them stay on the
+  device.
 - Entries are written unhashed: `[host]:port` or the bare host, the full key,
   and the pin date (`YYYY-MM-DD`) as the comment, so the
   [pin reset](#mismatch-and-pin-reset) can list them. Hashing would hide host
@@ -114,11 +128,12 @@ connects, and **Cancel** stops and writes nothing.
 `FirstContact` also carries the key's canonical OpenSSH fields, which the prompt
 doesn't show. On **Pin & connect**, the core's `HostPinStore` parses that key
 again, and writes only if its algorithm and fingerprint match the prompt's. The
-app names the store in the FFI's `CoreConfig.host_pins_file`, apart from any
-read-only `known_hosts` files, and never builds a `known_hosts` line itself.
-Writes are serialized, bounded in size, mode 0600, and atomic, and they keep
-unrelated lines. The app then connects again from scratch, so a key that changed
-after the prompt is a mismatch.
+app names the store in `CoreConfig.host_pins_file` (or
+`DesktopCoreConfig.host_pins_file` on macOS), apart from any read-only
+`known_hosts` files, and never builds a `known_hosts` line itself. Writes are
+serialized, bounded in size, mode 0600, and atomic, and they keep unrelated
+lines. The app then connects again from scratch, so a key that changed after the
+prompt is a mismatch.
 
 When `known_other_algorithms` isn't empty, the prompt is the warning variant:
 "This host is already pinned with <algorithms>, but is now presenting a
@@ -147,8 +162,10 @@ methods in order; the OpenSSH transport follows the user's ssh configuration.
 1. **`none`.** Tailscale SSH authorizes by tailnet identity and ACL, and accepts
    `none`. The chain always tries it first. On a Tailscale SSH host, it's the
    normal way in, which is why no keys or agent are needed there.
-2. **ssh-agent.** When `SSH_AUTH_SOCK` is set, the chain offers the agent's
-   identities, user certificates included.
+2. **ssh-agent.** When `Host.identity_agent` names a Unix socket (such as
+   1Password or Secretive on macOS) or `SSH_AUTH_SOCK` is set, the chain offers
+   the agent's identities, user certificates included. Setting `identity_agent`
+   to `none` skips agent authentication.
 3. **The host's own key.** The chain offers it only when the host has one
    configured: a key imported into the Android app, which the core asks the app
    for by its id, as it does the device key. An imported RSA key (2048, 3072, or

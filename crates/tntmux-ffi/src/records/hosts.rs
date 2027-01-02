@@ -128,10 +128,19 @@ pub struct HostConfig {
     /// here offers nothing: only `allow_device_key` offers the device key.
     #[uniffi(default = None)]
     pub key_id: Option<String>,
+    /// Explicit SSH agent Unix socket path (for example, 1Password or Secretive on macOS) or
+    /// `"none"` to suppress agent auth; unset falls back to `SSH_AUTH_SOCK`.
+    #[cfg(feature = "desktop")]
+    #[uniffi(default = None)]
+    pub identity_agent: Option<String>,
 }
 
 impl From<&HostConfig> for Host {
     fn from(value: &HostConfig) -> Self {
+        #[cfg(feature = "desktop")]
+        let identity_agent = value.identity_agent.clone();
+        #[cfg(not(feature = "desktop"))]
+        let identity_agent = None;
         Self {
             name: value.name.clone(),
             port: value.port,
@@ -139,6 +148,7 @@ impl From<&HostConfig> for Host {
             key_id: value.key_id.clone(),
             allow_device_key: value.allow_device_key,
             password_id: value.password_id.clone(),
+            identity_agent,
         }
     }
 }

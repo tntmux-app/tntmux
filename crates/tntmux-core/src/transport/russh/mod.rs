@@ -73,7 +73,7 @@ use crate::hostkey::HostKeyVerifier;
 use crate::transport::{
     Connection, Credentials, Host, Transport, TransportError, unreachable_from_io,
 };
-use auth::{RusshAuthDriver, planned_methods, run_auth_chain};
+use auth::{RusshAuthDriver, planned_methods, resolve_agent_socket, run_auth_chain};
 use channel::RusshConnection;
 use handler::{AuthBanners, ClientHandler, SignInWait};
 use handshake::{
@@ -175,9 +175,12 @@ impl Transport for RusshTransport {
             let mut handle = russh::client::connect_stream(config, socket, handler)
                 .await
                 .map_err(map_connect_error)?;
+            let env_agent_sock = std::env::var_os("SSH_AUTH_SOCK");
+            let agent_sock =
+                resolve_agent_socket(host.identity_agent.as_deref(), env_agent_sock.as_deref());
             let methods = planned_methods(
                 host.allow_device_key,
-                std::env::var_os("SSH_AUTH_SOCK").as_deref(),
+                agent_sock.as_deref().map(std::path::Path::as_os_str),
                 host.key_id.as_deref(),
                 self.credentials.is_some(),
                 host.password_id.as_deref(),
@@ -188,6 +191,7 @@ impl Transport for RusshTransport {
                 closed: closed.subscribe(),
                 clock: Arc::clone(&clock),
                 credentials: self.credentials.as_deref(),
+                agent_sock,
             };
             run_auth_chain(&mut driver, &methods, &banners).await?;
             Ok::<_, TransportError>(handle)

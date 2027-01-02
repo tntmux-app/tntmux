@@ -113,8 +113,7 @@ fn host_for(sshd: &tntmux_harness::Sshd) -> HostConfig {
         port: Some(sshd.port()),
         user: Some(tntmux_harness::USER.into()),
         key_id: Some("harness".into()),
-        allow_device_key: false,
-        password_id: None,
+        ..HostConfig::default()
     }
 }
 

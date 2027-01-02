@@ -335,6 +335,7 @@ fn host_key_transport_errors_remain_structured() {
             algorithm: "ssh-ed25519".into(),
             expected: vec!["SHA256:old".into()],
             got: "SHA256:new".into(),
+            source: tntmux_core::hostkey::TrustSource::KnownHosts,
         }),
         TntmuxError::HostKeyMismatch { port: 22, .. }
     ));
@@ -344,6 +345,7 @@ fn host_key_transport_errors_remain_structured() {
             port: 22,
             algorithm: "ssh-ed25519".into(),
             fingerprint: "SHA256:revoked".into(),
+            source: tntmux_core::hostkey::TrustSource::KnownHosts,
         }),
         TntmuxError::HostKeyRevoked { .. }
     ));

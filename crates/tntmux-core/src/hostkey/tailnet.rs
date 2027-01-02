@@ -13,12 +13,50 @@
 //! [`VerifyOutcome::Unknown`]: a sidecar sshd on :2222 is *not*
 //! vouched for by the control plane; that's `known_hosts` territory.
 
-use std::process::Command;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
-use super::{FirstContact, HostKey, HostKeyError, HostKeyVerifier, VerifyOutcome};
+use super::{FirstContact, HostKey, HostKeyError, HostKeyVerifier, TrustSource, VerifyOutcome};
+
+/// Standard locations for the `tailscale` command-line tool outside a GUI app's minimal `PATH`.
+const MACOS_TAILSCALE_PATHS: &[&str] = &[
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/usr/local/bin/tailscale",
+];
+
+/// Documented non-running Tailscale `ipn.State` values that fall through as `Unknown` in optional
+/// desktop mode. Any unrecognized string fails closed as `HostKeyError::Source`.
+const OPTIONAL_NON_RUNNING_STATES: &[&str] = &[
+    "NoState",
+    "NeedsLogin",
+    "NeedsMachineAuth",
+    "Stopped",
+    "Starting",
+    "InUseOtherUser",
+];
+
+/// Resolves the `tailscale` binary path, preferring standard macOS app-bundle and Homebrew
+/// locations when present before falling back to `"tailscale"` on `PATH`.
+pub fn resolve_tailscale_binary() -> String {
+    resolve_tailscale_binary_in(MACOS_TAILSCALE_PATHS)
+}
+
+fn resolve_tailscale_binary_in(candidates: &[&str]) -> String {
+    for candidate in candidates {
+        if Path::new(candidate).is_file() {
+            return (*candidate).to_string();
+        }
+    }
+    "tailscale".to_string()
+}
 
 pub struct TailnetVerifier {
     source: StatusSource,
+    /// When `true`, an absent binary or stopped Tailscale daemon yields `Unknown` so desktop
+    /// `ChainVerifier` falls through to `known_hosts` for non-tailnet hosts while still failing
+    /// closed on malformed JSON from a running daemon.
+    optional: bool,
 }
 
 enum StatusSource {
@@ -30,6 +68,12 @@ enum StatusSource {
     Fixed(String),
 }
 
+#[derive(Debug)]
+enum StatusFetch {
+    Json(String),
+    Unavailable,
+}
+
 impl TailnetVerifier {
     pub fn new() -> Self {
         Self::with_binary("tailscale")
@@ -38,6 +82,21 @@ impl TailnetVerifier {
     pub fn with_binary(binary: impl Into<String>) -> Self {
         Self {
             source: StatusSource::Command(binary.into()),
+            optional: false,
+        }
+    }
+
+    /// Desktop constructor: searches standard macOS/Homebrew paths plus `PATH`, and treats a
+    /// missing binary or stopped Tailscale daemon as `Unknown` so non-tailnet SSH hosts keep working.
+    pub fn optional_desktop() -> Self {
+        Self::with_optional_binary(resolve_tailscale_binary())
+    }
+
+    /// Like [`Self::with_binary`], but treats an absent binary or stopped daemon as `Unknown`.
+    pub fn with_optional_binary(binary: impl Into<String>) -> Self {
+        Self {
+            source: StatusSource::Command(binary.into()),
+            optional: true,
         }
     }
 
@@ -46,29 +105,61 @@ impl TailnetVerifier {
     pub fn from_status_json(json: impl Into<String>) -> Self {
         Self {
             source: StatusSource::Fixed(json.into()),
+            optional: false,
         }
     }
 
-    fn status_json(&self) -> Result<String, HostKeyError> {
+    /// Test constructor for optional mode against fixed status JSON.
+    #[cfg(test)]
+    pub fn optional_from_status_json(json: impl Into<String>) -> Self {
+        Self {
+            source: StatusSource::Fixed(json.into()),
+            optional: true,
+        }
+    }
+
+    fn status_json(&self) -> Result<StatusFetch, HostKeyError> {
         match &self.source {
             #[cfg(test)]
-            StatusSource::Fixed(json) => Ok(json.clone()),
+            StatusSource::Fixed(json) => Ok(StatusFetch::Json(json.clone())),
             StatusSource::Command(binary) => {
-                let out = Command::new(binary)
+                let out = match Command::new(binary)
                     .args(["status", "--json"])
+                    .stdin(Stdio::null())
                     .output()
-                    .map_err(|e| HostKeyError::Source(format!("running {binary}: {e}")))?;
+                {
+                    Ok(out) => out,
+                    Err(e) if self.optional && e.kind() == std::io::ErrorKind::NotFound => {
+                        return Ok(StatusFetch::Unavailable);
+                    }
+                    Err(e) => return Err(HostKeyError::Source(format!("running {binary}: {e}"))),
+                };
                 if !out.status.success() {
+                    let stderr = String::from_utf8_lossy(&out.stderr);
+                    if self.optional && is_stopped_daemon_stderr(&stderr) {
+                        return Ok(StatusFetch::Unavailable);
+                    }
                     return Err(HostKeyError::Source(format!(
                         "{binary} status --json failed: {}",
-                        String::from_utf8_lossy(&out.stderr).trim()
+                        stderr.trim()
                     )));
                 }
-                String::from_utf8(out.stdout)
-                    .map_err(|e| HostKeyError::Source(format!("status output not UTF-8: {e}")))
+                let text = String::from_utf8(out.stdout)
+                    .map_err(|e| HostKeyError::Source(format!("status output not UTF-8: {e}")))?;
+                Ok(StatusFetch::Json(text))
             }
         }
     }
+}
+
+fn is_stopped_daemon_stderr(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    lower.contains("failed to connect to local tailscale")
+        || lower.contains("tailscale is stopped")
+        || lower.contains("tailscale is not running")
+        || lower.contains("is tailscaled running")
+        || lower.contains("is the tailscale app running")
+        || lower.contains("logged out")
 }
 
 impl Default for TailnetVerifier {
@@ -96,12 +187,32 @@ impl HostKeyVerifier for TailnetVerifier {
             return Ok(unknown(Vec::new()));
         }
 
-        let status: serde_json::Value = serde_json::from_str(&self.status_json()?)
+        let raw_json = match self.status_json()? {
+            StatusFetch::Json(text) => text,
+            StatusFetch::Unavailable => return Ok(unknown(Vec::new())),
+        };
+        let status: serde_json::Value = serde_json::from_str(&raw_json)
             .map_err(|e| HostKeyError::Source(format!("bad status JSON: {e}")))?;
-        let peers = status
-            .get("Peer")
-            .and_then(|p| p.as_object())
-            .ok_or_else(|| HostKeyError::Source("status JSON has no Peer map".into()))?;
+        let backend_state = status.get("BackendState").and_then(|s| s.as_str());
+        if self.optional
+            && let Some(backend) = backend_state
+            && backend != "Running"
+        {
+            if OPTIONAL_NON_RUNNING_STATES.contains(&backend) {
+                return Ok(unknown(Vec::new()));
+            }
+            return Err(HostKeyError::Source(format!(
+                "unexpected Tailscale BackendState: {backend}"
+            )));
+        }
+        let peers = match status.get("Peer") {
+            Some(serde_json::Value::Object(map)) => map,
+            // A running solo tailnet with zero peers serializes `"Peer": null`.
+            Some(serde_json::Value::Null) if backend_state == Some("Running") => {
+                return Ok(unknown(Vec::new()));
+            }
+            _ => return Err(HostKeyError::Source("status JSON has no Peer map".into())),
+        };
 
         let Some(peer) = peers.values().find(|p| peer_is(p, host)) else {
             return Ok(unknown(Vec::new()));
@@ -137,6 +248,7 @@ impl HostKeyVerifier for TailnetVerifier {
             return Ok(VerifyOutcome::Mismatch {
                 expected: same_alg_fingerprints,
                 got: key.fingerprint_sha256(),
+                source: TrustSource::Tailnet,
             });
         }
         Ok(unknown(other_algorithms))
@@ -185,10 +297,10 @@ mod tests {
             "{error:?}"
         );
         // Whatever the command prints is the status, as is.
-        assert_eq!(
+        assert!(matches!(
             TailnetVerifier::with_binary("echo").status_json().unwrap(),
-            "status --json\n"
-        );
+            StatusFetch::Json(ref text) if text == "status --json\n"
+        ));
     }
 
     const ED25519_B: &str =
@@ -247,9 +359,14 @@ mod tests {
     fn wrong_key_same_algorithm_is_mismatch() {
         let v = TailnetVerifier::from_status_json(status(&format!("\"{ED25519_A}\"")));
         match v.verify("devbox", 22, &key(ED25519_B)).unwrap() {
-            VerifyOutcome::Mismatch { expected, got } => {
+            VerifyOutcome::Mismatch {
+                expected,
+                got,
+                source,
+            } => {
                 assert_eq!(expected, vec![key(ED25519_A).fingerprint_sha256()]);
                 assert_eq!(got, key(ED25519_B).fingerprint_sha256());
+                assert_eq!(source, TrustSource::Tailnet);
             }
             other => panic!("expected Mismatch, got {other:?}"),
         }
@@ -319,5 +436,81 @@ mod tests {
             v.verify("devbox", 22, &key(ED25519_A)),
             Err(HostKeyError::Source(_))
         ));
+    }
+
+    #[test]
+    fn optional_desktop_falls_through_when_absent_or_stopped_but_fails_closed_on_bad_json() {
+        // Missing binary returns Unknown so ChainVerifier can fall through to known_hosts.
+        let missing = TailnetVerifier::with_optional_binary("/nonexistent/tailscale");
+        assert!(matches!(
+            missing.verify("devbox", 22, &key(ED25519_A)).unwrap(),
+            VerifyOutcome::Unknown { .. }
+        ));
+
+        // Documented non-running backends return Unknown; unrecognized states fail closed.
+        for state in ["Stopped", "NeedsLogin", "NoState", "Starting"] {
+            let stopped = TailnetVerifier::optional_from_status_json(format!(
+                r#"{{"BackendState":"{state}","Peer":null}}"#
+            ));
+            assert!(matches!(
+                stopped.verify("devbox", 22, &key(ED25519_A)).unwrap(),
+                VerifyOutcome::Unknown { .. }
+            ));
+        }
+        for bogus in ["", "running", "CorruptState"] {
+            let corrupt = TailnetVerifier::optional_from_status_json(format!(
+                r#"{{"BackendState":"{bogus}","Peer":{{}}}}"#
+            ));
+            assert!(matches!(
+                corrupt.verify("devbox", 22, &key(ED25519_A)),
+                Err(HostKeyError::Source(_))
+            ));
+        }
+
+        // Running solo tailnet with `"Peer": null` returns Unknown rather than failing closed.
+        let solo =
+            TailnetVerifier::optional_from_status_json(r#"{"BackendState":"Running","Peer":null}"#);
+        assert!(matches!(
+            solo.verify("devbox", 22, &key(ED25519_A)).unwrap(),
+            VerifyOutcome::Unknown { .. }
+        ));
+
+        // Malformed JSON from a running daemon still fails closed.
+        let bad = TailnetVerifier::optional_from_status_json("not json");
+        assert!(matches!(
+            bad.verify("devbox", 22, &key(ED25519_A)),
+            Err(HostKeyError::Source(_))
+        ));
+
+        // Stopped-daemon stderr helper covers common macOS/Linux messages.
+        assert!(is_stopped_daemon_stderr(
+            "failed to connect to local tailscaled"
+        ));
+        assert!(is_stopped_daemon_stderr("Tailscale is not running."));
+        assert!(is_stopped_daemon_stderr("is the Tailscale app running?"));
+        assert!(is_stopped_daemon_stderr("Tailscale is stopped."));
+        assert!(!is_stopped_daemon_stderr("permission denied"));
+
+        // Candidate binary resolution prefers an existing path and falls back to PATH.
+        let dir = std::env::temp_dir().join(format!(
+            "tntmux-ts-bin-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("Tailscale");
+        std::fs::write(&fake, "#!/bin/sh\n").unwrap();
+        let fake_str = fake.to_string_lossy().into_owned();
+        assert_eq!(
+            resolve_tailscale_binary_in(&["/nonexistent/a", &fake_str]),
+            fake_str
+        );
+        assert_eq!(
+            resolve_tailscale_binary_in(&["/nonexistent/a"]),
+            "tailscale"
+        );
+        assert!(!resolve_tailscale_binary().is_empty());
+        let _ = TailnetVerifier::optional_desktop();
+        std::fs::remove_dir_all(dir).ok();
     }
 }
